@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests", "desk"))
 import xs  # noqa: E402
 
 COPY_ENV = {**os.environ, "SENSUS_CAPTURE": xs.R, "NEMFAKEGRAPH": "1"}      # a copy lies elsewhere and would not find the car's library by itself
+STORY_SECONDS = 180                                       # the longest story takes 40, with eleven others beside it
 AT_ONCE, STORIES_AT_ONCE = 3, 3                          # copies; and stories in each of them
 R, C, H, V = "view/resize.c", "view/carplay.c", "view/shell.cpp", "view/video.c"
 BREAKS = [
@@ -32,13 +33,13 @@ BREAKS = [
     # the rest
     (R, "if (small && !flow.waits_since && since(full_at, t) < LEAVE_MS) return;", "", "the pointers are put back before the iPhone has the full area again"),
     (R, " set_area(AREA_FULL); }", " }", "at the end the iPhone is not told the full area"),
-    (R, "if (why != RESIZE_OFF) __atomic", "if (0) __atomic", "after it ended by itself it begins again at once"),
+    (R, "if (why != RESIZE_OFF) ends_by_itself();", "", "after it ended by itself it begins again at once"),
     (R, "  carplay_resize();\n", "", "the full size is not asked for"),
     (R, "if (is == 1 || (!is && !first))", "if (is == 1 || !is)", "another library is only noticed when an iPhone comes"),
     (R, "(is == IN_NO_ACCESS || is == IN_SOMEONE_ELSE || is == IN_BAD_WISH) && ", "0 && ", "what is only so for a moment ends the test"),
     (R, "(is == IN_NO_ACCESS || is == IN_SOMEONE_ELSE || is == IN_BAD_WISH) && (int)(t - trouble_since) < TROUBLE_MS", "is != IN_OTHER_LIBRARY", "what stays wrong is never said"),
     (R, "refused = stays = 0;\n  if (picture)", "stays = 0;\n  if (picture)", "the next iPhone's page still says that the last one refused"),
-    (R, "if (knows && (now.session || now.infos != was.infos)) told = 1;", "if (offered) told = 1;", "an iPhone that leaves at once is not counted"),
+    (R, "if (knows && (now.session || now.infos != was.infos)) told = 1;      /*", "if (offered) told = 1;      /*", "an iPhone that leaves at once is not counted"),
     (R, "refused = 1; stays", "stays", "the iPhone's no is not shown"),
     (R, "if (offered && picture && (tapped", "if ((tapped", "(second line of defence: our code tells nothing to an iPhone that knows of no areas)"),
     (R, "else if (!picture && !stays && !flow.waits_since && now.area_wanted != AREA_FULL)", "else if (0)", "after the camera the small area is still the one that counts"),
@@ -55,7 +56,7 @@ BREAKS = [
     (C, "if (resize_covers((int)f->x - FULL_X, (int)f->y - FULL_Y)) swipe = 0;", "", "a swipe on the buttons goes to the iPhone (the review of 28 Dec)"),
     (R, "t - asked_at > ANSWER_MS ? RESIZE_MUTE : RESIZE_SWITCHING", "RESIZE_SWITCHING", "it waits for an answer for ever"),
     (R, "there = find30(&o, car.library);", "there = 0;", "what an earlier run left is not found"),
-    (R, "it is taken out\", there); leave(RESIZE_OFF, t); }", "it is taken out\", there); }", "what an earlier run left is found and stays"),
+    (R, 'of another version" : ""); leave(RESIZE_OFF, t); }', 'of another version" : ""); }', "what an earlier run left is found and stays"),
     (R, "if (phase == ON && wanted != mode) {", "if (0) {", "the button does not turn it off"),
     (R, "phase = OFF; wanted = NO_TEST; checked = 0;", "phase = OFF; wanted = NO_TEST;", "in a new DiPO.exe nobody looks whether an earlier run has left something"),
     (R, "{ resize_car same = car; resize_look(&same); }", "{ }", "at the end of the app nothing is done"),
@@ -65,7 +66,7 @@ BREAKS = [
     (R, "  return room_there && free_there && flush_there;\n}", "  return 1;\n}", "a function that Windows does not have is called"),
     (C, "      if (ready) resize_end();\n", "", "closing the app leaves our code in use"),
     (C, "resize_quick() ? 40u", "0 ? 40u", "it looks too seldom to be there before the iPhone asks"),
-    (C, "        resize_gone();\n", "", "it is not told that DiPO.exe has ended"),
+    (C, "        resize_gone(); keep_tick(GetTickCount());\n", "", "it is not told that DiPO.exe has ended"),
     (H, ' set("resizing", resize_state);', "", "the page hears nothing"),
     # the steps by themselves
     (R, "steps.since = 0; steps.done = 0; return NO_AREA; }", "return NO_AREA; }", "after the camera it goes on in the middle, or at once"),
@@ -101,7 +102,7 @@ BREAKS = [
     (R, "if (there_still && !car.poke(client + KEPT_SETTINGS, &taken_out, sizeof taken_out))", "if (0)", "the library's second pointer is not put back"),
     (R, " && read_notes(&now) && now.session == session && now.sessions == taken_in;", ";", "a pointer to settings that are gone is put back (the review of 28 Dec)"),
     (R, "    one_owner(is ? now.session : 0, 0, 0); ", "", "at the end of the test one of the library's pointers stays out"),
-    (R, "int is = mode != MAP_TEST &&", "int is = mode == SIZE_TEST &&", "what an earlier run has left is taken out before the iPhone has the full area again"),
+    (R, "int is = !foreign && has_sizes() &&", "int is = !foreign && mode == SIZE_TEST &&", "what an earlier run has left is taken out before the iPhone has the full area again"),
     (R, "see_library(is ? now.session : 0, t);", "see_library(small ? now.session : 0, t);", "stopped in the full area: one of the library's pointers stays out"),
     (R, "{ still = GOES; begin_anew = 0; }", "{ }", "the next iPhone finds a test that is nearly over"),
     (R, "if (car.covered || !car.expected) still_since", "if (car.covered) still_since", "the home screen counts as time without a picture"),
@@ -114,10 +115,10 @@ BREAKS = [
     (R, "still ? RESIZE_SWITCHING : ", "", "the page does not say to wait while the stream begins anew"),
     (C, "    resize_glance(count.pictures, count.keys);\n", "", "it is not looked at more closely after a change"),
     # the iPhone's own button for the size
-    (R, "(mode != BUTTON_TEST || now.button)", "1", "an iPhone from the resize test is taken for one that was asked for its button (the review of 28 Dec)"),
-    (R, "if (mode == BUTTON_TEST) wish = area; else", "", "a tap on the iPhone's button changes nothing"),
-    (R, "if (mode == BUTTON_TEST) wish = area; else", "wish = area;", "in the resize test a tap changes the size, too"),
-    (R, "steps.by_hand = mode == BUTTON_TEST;", "", "the steps of the resize test begin in the button's test"),
+    (R, "(!want[mode].button_on || now.button == want[mode].button_on)", "(mode != TILE_MODE || now.button == want[mode].button_on)", "an iPhone from the resize test is taken for one that was asked for its button (the review of 28 Dec)"),
+    (R, "if (mode == BUTTON_TEST) wish = area;\n    else if (mode != TILE_MODE)", "if (mode != TILE_MODE)", "a tap on the iPhone's button changes nothing"),
+    (R, "if (mode == BUTTON_TEST) wish = area;\n    else if (mode != TILE_MODE)", "if (mode != TILE_MODE) wish = area;\n    if (mode != TILE_MODE)", "in the resize test a tap changes the size, too"),
+    (R, "steps.by_hand = mode == BUTTON_TEST || mode == TILE_MODE;", "", "the steps of the resize test begin in the button's test, and in the tile"),
     (R, "now->ask_area < AREAS, area", "1, area", "an area that there is not is taken as it is"),
     (R, "now->ask_how > ASK_UNKNOWN && now->ask_how", "now->ask_how", "an area that was not understood is taken for the full one"),
     (R, "if (now.asks != was.asks) {", "if (now.asks > 1 && now.asks != was.asks) {", "the first tap is lost"),
@@ -126,22 +127,68 @@ BREAKS = [
     (R, "if (button && is == RESIZE_SMALL) return y >= SMALL_H;", "", "a swipe on the page below the small CarPlay goes to the iPhone"),
     (R, "x < (button ? STATE_END : STOP_END)", "x < STOP_END", "a swipe on our own key for the small size goes to the iPhone"),
     (R, "x < (button ? STATE_END : STOP_END)", "x < STATE_END", "in the resize test swipes beside its button are lost"),
-    (R, ".resize_on = 1, .button_on = 1 }", ".resize_on = 1 }", "the iPhone is not asked for its button"),
+    (R, ".resize_on = 1, .button_on = BUTTON_IN_BOTH }", ".resize_on = 1 }", "the iPhone is not asked for its button"),
     (R, "if (n && car.peek(there + (u32)offsetof(inside, ask_raw), raw, n))", "if (0)", "the log does not have what the iPhone sent"),
     (R, "n = now->ask_bytes < sizeof raw ? now->ask_bytes : sizeof raw;", "n = now->ask_bytes;", "a long command is read over the end"),
     # our icon in CarPlay
     (R, "  w->icon_on = 1;\n", "", "the icon is not wished for"),
     (R, "  resize_home++;\n", "", "the page does not hear of a tap"),
-    (R, "want[mode].dock = (u32)look_is(LOOK_DOCK);", "want[mode].dock = 0;", "the owner's place for the dock is not told"),
+    (R, "want[mode].dock = mode == PINCH_MODE ? DOCK_BY_IPHONE : (u32)look_is(LOOK_DOCK);", "want[mode].dock = 0;", "the owner's place for the dock is not told"),
     (R, "see_icon(&now);\n  was = now;\n  if (asked", "was = now;\n  if (asked", "the resize test does not look for taps"),
     (R, "      if (!kept[i]) { LOGE(\"[icon] %S cannot be read, error %u\", path, GetLastError()); continue; }\n", "", "a picture that is not there is not said"),
     # what another version of the app has left
     (R, "foreign = there && !same30(&o, car.library, there);", "foreign = 0;", "the wishes of another version are written to, at places that are something else there"),
     (R, "; else if (!foreign) {", "; else {", "it is told the full area"),
     (R, "&& now.told_dock == want[mode].dock ", "", "an iPhone that knows another place for the dock is taken as it is"),
+    # the home tile and the pinch, 29 December 2026
+    (R, "&& (again || !refused)) tapped = place;", ") tapped = place;", "a refusing iPhone is asked at each look"),
+    (R, "is == AREA_FULL || is == NO_AREA;", "is != AREA_SMALL;", "full view shows the picture of the tile on its way back"),
+    (R, "still || flow.waits_since || now.area_now != now.area_wanted ? MOVING : (int)now.area_now;", "(int)now.area_wanted;", "the picture is shown before the iPhone has said yes"),
+    (R, "  __atomic_store_n(&tile_anew, 1, __ATOMIC_SEQ_CST);\n", "", "no whole picture is asked for after a move"),
+    (R, "  tile_place = in_tile ? AREA_SMALL : AREA_FULL;\n", "", "the iPhone is never told of the tile"),
+    (R, "return !now->fingers == !want[mode].fingers_on;", "return 1;", "an iPhone that knows one finger only is taken for one with two"),
+    (R, "return !now->fingers == !want[mode].fingers_on;", "return (now->fingers == FINGERS_TOLD) == !!want[mode].fingers_on;", "a library without a touch screen: connect again, for ever"),
+    (R, "mode == PINCH_MODE || look_is(LOOK_FINGERS);", "mode == PINCH_MODE;", "the wish does not get there with the tile"),
+    (R, "((u32)y & SECOND_PART) << SECOND_Y | ((u32)x & SECOND_PART)", "((u32)x & SECOND_PART) << SECOND_Y | ((u32)y & SECOND_PART)", "x and y of the second finger are mixed up"),
+    (H, "tile_on() && !plane_none; }", "tile_on() && video_plane(); }", "the camera ends CarPlay in the tile"),
+    (H, "    tile_told = -1;                                    /* also if", "    /* also if", "a move that ends where it began asks for nothing"),
+    (H, "GetTickCount() - moved_at > FITS_MS", "0", "full view waits for ever for an iPhone that says nothing"),
+    (H, "(!changing && (tile_fits(", "((tile_fits(", "the picture stays on the screen while the app moves"),
+    (H, "return last.y + last.height - TILE_H; }", "return last.y; }", "the picture lies under the unit's banner"),
+    (C, "      where(&a[0], &a[1]);\n", "      a[0] = (u32)carplay_x; a[1] = (u32)carplay_y;\n", "touches in the tile count from full view's corner"),
+    (C, "f->x < x || f->x >= x + TILE_W || f->y < y || f->y >= y + TILE_H", "0", "a swipe below the tile is taken from the unit"),
+    (C, "    if (still_the_second(t, n, now)) { before = pair.seen; done = presses; waits = 0; continue; }\n", "", "the rest of the second finger becomes a drag"),
+    (C, "&& (!k[0] || pinch_told())) {", "&& !k[0]) {", "the second finger is not looked at"),
+    (C, "!(carplay_tile && (t[i].x >= x + TILE_W || t[i].y >= y + TILE_H))", "1", "a finger on our own key beside the tile is a second one"),
+    (C, "    if (!down && !pair.down) continue;\n", "", "(an up of nobody is passed on: it is up already)"),
+    (C, "(pair.down && t[i].finger != pair.finger)", "0", "a third finger takes the second one's place"),
+    (H, " && (fits() || carplay_live != LIVE_YES) && carplay_live > 0", " && fits() && carplay_live > 0", "after the camera no picture is ever drawn in the tile (the review of 29 Dec)"),
+    (C, "    if (carplay_unseen && decoded_at != since) { decoded_at = now; given = count.pictures; }", "    ", "a plane that the app hides is taken for a dead decoder (the review of 29 Dec)"),
+    (C, "      if (carplay_unseen) swipe = 0;", "      ", "a swipe on what is not to be seen is CarPlay's"),
+    (H, "    if (graph30_capture()) plane_none = true;\n", "", "without a video plane CarPlay begins again and again in the tile"),
+    (H, "if (w && !plane_w) hidden_at = graph30_shown();", "", "the page gives way to a black plane"),
+    (C, "  if (pair.down) pinch_second(0, pair.x, pair.y);", "", "(the second finger is not put up by the app as well: DiPO.exe has done it, unless the first one's end got lost)"),
+    (R, "  if (!fresh.at) fresh.at = t | 1;\n", "  return;\n", "an iPhone that sends no whole picture with a change is not asked for one (the review of 29 Dec)"),
+    (R, "if (fresh.changed && since(fresh.at, t) < COMES_BY_ITSELF_MS) return;", "", "it is asked for each time, though one is on its way"),
+    (R, "if (picture && !fresh.picture && tile_place == AREA_SMALL) moved();", "", "nor for one after the camera"),
+    (C, "!video_plane() || carplay_unseen || now - since", "!video_plane() || now - since", "a hidden plane makes the display draw 30 a second for ever (the review of 29 Dec)"),
+    # the iPhone's button in the tile, and the pinch by itself
+    (R, "(!want[mode].button_on || now.button == want[mode].button_on)", "1", "an iPhone that knows the small area of another function is told of the tile"),
+    (R, "else if (tile_place == AREA_SMALL && area == AREA_FULL) {", "else if (tile_place == AREA_SMALL) {", "a tap that asks for the tile, in the tile, leads to full view"),
+    (R, "LOG(\"[tile] full view comes\"); resize_full++;", "resize_home++;", "two quick taps on the button: the second one closes CarPlay"),
+    (R, "[TILE_MODE] = { .small = { 0, 0, TILE_W, TILE_H }, .resize_on = 1, .button_on = BUTTON_IN_SMALL }", "[TILE_MODE] = { .small = { 0, 0, TILE_W, TILE_H }, .resize_on = 1 }", "no button in the tile"),
+    (R, "return look_is(LOOK_FINGERS) ? PINCH_MODE : NO_TEST; }", "return NO_TEST; }", "the pinch ends with the tile"),
+    (R, "  if (mode == PINCH_MODE) look_choose(LOOK_FINGERS, 0);\n", "", "a pinch that cannot be is begun again and again"),
+    (R, "if (offered && now.fingers == FINGERS_REFUSED) {", "if (0) {", "that there is one finger only is not said"),
+    (R, "  if (look_is(LOOK_FINGERS)) look_choose(LOOK_FINGERS, 0);\n", "", "DiPO.exe has ended, and the key says on"),
+    (R, "if (!no_picture(t, offered, &now)) say(offered ? RESIZE_READY : RESIZE_WAITS);", "say(offered ? RESIZE_READY : RESIZE_WAITS);", "no picture comes with two fingers, for ever"),
+    (R, "int from = on ? NO_TEST : PINCH_MODE;", "int from = NO_TEST;", "the pinch cannot be turned off"),
+    (R, "failed_before = carplay_live < 0; ", "", "the pinch ends for a picture that was given up before it began (the review of 29 Dec)"),
+    (H, "set(\"fullTaps\", resize_full); ", "", "the page does not hear of the button"),
 ]
 STORIES = ("resize_stories.py", r"(?m)^def (resize\w*)\(\):")      # tests/break_dim.py has others
 SKIP = shutil.ignore_patterns("__pycache__", "usb")
+ONLY = os.environ.get("ONLY", "")                         # the beginning of the names of the stories that are to notice; all of them take long
 
 
 UNBROKEN = -1                                           # a copy with nothing broken: if a story fails there, what the others "notice" means nothing
@@ -156,12 +203,16 @@ def try_one(i):
         with open(path, "w") as f: f.write(text.replace(old, new))
         b = subprocess.run([sys.executable, "build.py"], cwd=root, env=COPY_ENV, capture_output=True, text=True)
         if b.returncode: return i, "CANNOT", (b.stdout + b.stderr)[-600:]
-        with open(os.path.join(root, "tests", STORIES[0])) as f: stories = re.findall(STORIES[1], f.read())
-        run = lambda s: (s, subprocess.run([sys.executable, os.path.join("tests", "test_unit.py"), s + "@3.0"], cwd=root, env=COPY_ENV, capture_output=True, text=True))
+        stories = []
+        for name in STORIES[0].split():
+            with open(os.path.join(root, "tests", name)) as f: stories += [n for n in re.findall(STORIES[1], f.read()) if re.match(ONLY, n)]
+        def run(s):
+            try: return s, subprocess.run([sys.executable, os.path.join("tests", "test_unit.py"), s + "@3.0"], cwd=root, env=COPY_ENV, capture_output=True, text=True, timeout=STORY_SECONDS).returncode
+            except subprocess.TimeoutExpired: return s + ", which does not come to an end", 1
         with ThreadPoolExecutor(STORIES_AT_ONCE) as pool:
             for done in as_completed([pool.submit(run, s) for s in stories]):
-                story, r = done.result()
-                if r.returncode: pool.shutdown(wait=False, cancel_futures=True); return i, "noticed", story
+                story, bad = done.result()
+                if bad: pool.shutdown(wait=False, cancel_futures=True); return i, "noticed", story
         return i, "NOT NOTICED", ""
 
 

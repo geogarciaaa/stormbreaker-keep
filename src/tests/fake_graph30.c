@@ -35,9 +35,66 @@ struct test_graph {
   int held, left;                      /* the test sets them: the decoder's events are there; and this app may have left them */
   int other_width;                     /* the test sets it. 1: it fails because of the width, and the next opening goes well, 3: that one fails as well */
   unsigned way, since_way[3], times_n, ahead, direct_is, direct_says;  /* how the last picture is drawn, how many in each way; how often times came, and the last one's due time minus its coming; direct.c's state, and what the test wants it to become once it is wanted */
+  int need_key;                        /* after the opening, and after a time without a place, nothing is drawn before a whole picture */
 };
 
 static struct test_graph *const tg = (struct test_graph *)TEST_GRAPH_AT;
+
+/* The second video, for tests/second_stories.py. Its pictures are not decoded here: what went in is noted, and the test knows by it which one it was. */
+#define TEST_SECOND_AT (TEST_GRAPH_AT + 0x800)
+enum { PLACES = 16, TAIL = 8, FIRST_PLACE = 0x60000000, NEXT_PLACE = 0x200000 };
+struct test_second {
+  unsigned run;                        /* the test sets it: the decoder takes a second video; another number: it has begun anew. 0: it does not */
+  unsigned two;                        /* graph30_two at the last opening */
+  unsigned given, whole;               /* pictures; of them with their settings */
+  unsigned lag;                        /* the test sets it: the decoder is so many pictures behind */
+  unsigned bad;                        /* the app has said that the pictures are not right */
+  void *renderer;                      /* the test sets it. 0: there is none */
+  unsigned used;                       /* how often it was used */
+  unsigned stalls;                     /* the test sets it: nothing comes out */
+  unsigned refuses;                    /* the test sets it: so many are not taken */
+  unsigned never;                      /* the test sets it: the decoder does not take two, and that will not change */
+  unsigned asked;                      /* for the renderer */
+  void *event;                         /* what the app wants to have set when a picture is there */
+  struct { unsigned number, n; unsigned char tail[TAIL]; } place[PLACES];
+};
+static struct test_second *const ts = (struct test_second *)TEST_SECOND_AT;
+volatile int graph30_two;
+static void *second_event;
+int graph30_second_never(void) { return ts->never != 0; }
+unsigned graph30_second_run(void) { return !ts->never && ts->two && tg->state == G30_PICTURE && tg->placed_w > 0 ? ts->run : 0; }
+void graph30_second_tell(void *event) { ts->event = second_event = event; }
+void graph30_second_bad(void) { ts->bad++; ts->run = 0; }
+int graph30_second_give(unsigned run, const unsigned char *sets, unsigned nsets, const unsigned char *p, unsigned n, unsigned number)
+{
+  (void)sets;
+  if (!run || run != graph30_second_run()) return 0;
+  if (ts->refuses) { ts->refuses--; return 0; }
+  unsigned k = ts->given % PLACES;
+  ts->place[k].number = number; ts->place[k].n = n; memcpy(ts->place[k].tail, p + n - TAIL, TAIL);
+  ts->given++; ts->whole += nsets != 0;
+  if (second_event) SetEvent(second_event);
+  return 1;
+}
+int graph30_second_done(unsigned number, unsigned *at)
+{
+  unsigned came = ts->stalls || ts->given < ts->lag ? 0 : ts->given - ts->lag;
+  for (unsigned back = 0; back < SECOND_STAYS && back < came; back++) {
+    unsigned k = (came - 1 - back) % PLACES;
+    if (number && ts->place[k].number != number) continue;
+    *at = FIRST_PLACE + k * NEXT_PLACE;
+    return (int)ts->place[k].number;
+  }
+  return 0;
+}
+static int readable(const unsigned char *p, unsigned n) { return p && n; }
+int graph30_with_renderer(renderer_use *use, void *about)
+{
+  ts->asked++;
+  if (!ts->renderer || !graph30_second_run()) return -1;
+  ts->used++;
+  return use(ts->renderer, readable, about);
+}
 
 int graph30_held(void) { return tg->held; }
 int graph30_left_events(void) { return tg->left; }
@@ -51,7 +108,7 @@ int graph30_in_turn(void) { return tg->in_turn; }
 
 /* Configuration NALs are not decoded pictures. The real graph counts only pictures accepted by
  * its renderer; the fake does the same for the slice NALs used by the emulator stream. */
-static int picture_data(const unsigned char *p, unsigned n)
+static int picture_data(const unsigned char *p, unsigned n)      /* 0: none, else the kind: 5 is a whole one */
 {
   unsigned i;
   for (i = 0; i + 3 < n; i++) {
@@ -62,7 +119,7 @@ static int picture_data(const unsigned char *p, unsigned n)
     else continue;
     if (at >= n) continue;
     type = p[at] & 31;
-    if (type >= 1 && type <= 5) return 1;
+    if (type >= 1 && type <= 5) return (int)type;
   }
   return 0;
 }
@@ -76,8 +133,8 @@ int graph30_open(int w, int h, int from, int wide, int pw, int ph)
   tg->w = w; tg->h = h; tg->from = from; tg->wide = wide; tg->pw = pw; tg->ph = ph;
   tg->shown = 0;                       /* graph30_open resets the real renderer's counters */
   tg->state = tg->fails ? G30_FAILED : G30_READY;
-  tg->own = graph30_own_drawing; tg->came = 0;
-  tg->apart = 0;
+  tg->own = graph30_own_drawing; tg->came = 0; tg->need_key = 1;
+  tg->apart = 0; ts->two = (unsigned)graph30_two;
   return tg->fails != 2;
 }
 
@@ -87,10 +144,13 @@ void graph30_give(const unsigned char *p, unsigned n)
   tg->give_n++;
   tg->way = (unsigned)ways_now(); tg->since_way[tg->way]++;
   if (tg->give_ms) { unsigned s = sum_of(p, n); Sleep((DWORD)tg->give_ms); tg->torn += s != sum_of(p, n); }
-  if (!picture_data(p, n)) return;     /* SPS/PPS and other configuration are not pictures */
+  int kind = picture_data(p, n);
+  if (!kind) return;                   /* SPS/PPS and other configuration are not pictures */
+  if (kind == 5) tg->need_key = 0;
   if (!tg->shown && n <= sizeof tg->first64) memcpy(tg->first64, p, n);
   tg->came++;
   if (tg->fails < 2 && !tg->capture) tg->apart = tg->own;
+  if (!tg->capture && (tg->placed_w <= 0 || tg->need_key)) return;      /* as in the real one: without a place on the screen nothing is decoded, and nothing is drawn */
   if (tg->slow < 2 || tg->came % tg->slow) tg->shown++;
   if (!tg->fails) tg->state = G30_PICTURE;
 }
@@ -114,6 +174,7 @@ int graph30_idle(void) { return tg->state == G30_PICTURE; }
 void graph30_place(int x, int y, int w, int h)
 {
   tg->place_n++;
+  if (w <= 0 && tg->placed_w > 0) tg->need_key = 1;
   tg->placed_x = x; tg->placed_y = y; tg->placed_w = w; tg->placed_h = h;
   tg->rows = h;
 }

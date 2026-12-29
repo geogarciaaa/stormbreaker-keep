@@ -6,7 +6,7 @@
 #include "smooth.h"
 
 enum { SMALL_W = GAUGE_W * 3 / 4, SMALL_H = GAUGE_H * 3 / 4, DOTS = GAUGE_W * GAUGE_H, ALL = DOTS * 3 / 2 };
-enum { FADE_MS = 600, FADE_FROM = 40, EACH_W = 16, EACH_H = 16 };      /* how much lighter or darker, of 255, the whole picture has to be; one dot of so many each way is looked at */
+enum { EACH_W = 16, EACH_H = 16 };                     /* one dot of so many each way is looked at */
 
 static u8 *room;                                       /* the picture as it is to be; the one before the change; what is between them */
 static u32 fade_since;                                 /* 0: no change goes on */

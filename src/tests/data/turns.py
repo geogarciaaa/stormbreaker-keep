@@ -76,6 +76,8 @@ class Video:
 
 
 class Both:
+    mix = staticmethod(lambda order: order)                # for turns_test.py: another order of the pictures that one may need
+    ends_none = False                                      # for turns_test.py: says that no kept picture goes, although there are more and more
     def __init__(s, videos): s.videos, s.n = videos, 0      # n: the common stream's number for the next picture
     def slice(s, v, unit):
         r, q, p = Bits(unit), v.sps, v.pps; head = r.u(8); kind, needed = head & 31, head >> 5
@@ -94,7 +96,7 @@ class Both:
                     assert op in (0, 1), "a picture that is kept for long"
                     d = r.ue() + 1; at = (at - d if op == 0 else at + d) % modulo; one = next(k for k in v.kept if k[0] == at)
                     order = order[:i] + [one] + [k for k in order[i:] if k is not one]; i += 1
-            order = order[:refs]; assert len(order) == refs
+            order = s.mix(order[:refs]); assert len(order) == refs
         gone = list(s.gone)
         if kind == IDR: r.u(2)
         elif r.u(1):
@@ -118,9 +120,9 @@ class Both:
             o.ue(3)
         if start: o.u(0, 2)
         else:
-            o.u(bool(gone), 1)
-            for k in gone: o.ue(1); o.ue(s.n - k[1] - 1)
-            if gone: o.ue(0)
+            o.u(bool(gone) or s.ends_none, 1)
+            for k in [] if s.ends_none else gone: o.ue(1); o.ue(s.n - k[1] - 1)
+            if gone or s.ends_none: o.ue(0)
         if cabac is not None: o.ue(cabac)
         o.se(quality)
         if edges: o.ue(edges[0]); [o.se(e) for e in edges[1:]]

@@ -6,6 +6,7 @@
  * The parameter numbers and structures were read out of the unit's DLLs. Structures are arrays of 32-bit words here. */
 #include "unit.h"
 #include "graph30.h"
+#include "second.h"
 
 enum { STATE_LOADED = 1, STATE_IDLE = 2, STATE_RUN = 3, CMD_STATE = 0 };
 enum { P_VIDEO_INIT = 0x01000004, P_PORT = 0x02000001, P_FORMAT = 0x06000001, P_STORE_UNIT = 0x7F005000 };
@@ -163,6 +164,7 @@ static void show_port(const char *when, const u32 *p)
 static int open_graph(int w, int h)
 {
   broken = 0; fed = fed_bytes = ready_told = 0;
+  second_opens();
   int r = graph30_open(w, h, now.x, now.cw, FULL_W, resize_top(now.cw, now.ch) ? now.ch : FULL_H);
   lock_in(&lk); plane = r > 0 ? (graph30_capture() ? 2 : 1) : 0; plane_seen = 0; lock_out(&lk);     /* 1: on the plane. 2: capture - the decoder runs, we draw its pictures */
   return r;
@@ -240,7 +242,7 @@ static int shut(void)
     LOG("[video] letting the 3.0 DirectShow filters go, %u pictures were given to them, %u kB", fed, fed_bytes >> 10);
     int r = graph30_close();
     decoder_closing = 0; stop_pending = 0;
-    if (!r) video_failed = 1;
+    if (r) second_closed(); else video_failed = 1;
     return r;
   }
   int ok = close_omx();
@@ -644,5 +646,5 @@ void video_end(void)
     LOGE("[video] decoder did not finish closing");
     video_failed = 1;
   }
-  if (!graph30_end()) video_failed = 1;
+  if (graph30_end()) second_closed(); else video_failed = 1;
 }

@@ -8,7 +8,7 @@ typedef struct {
   void (*give_back)(u32 at);                           /* such memory, as nothing points to it */
   int (*flush)(u32 at, u32 bytes);                     /* the code there is new: the processor has to look at the memory again; 0: it did not work */
 } outside;
-typedef struct { u32 small[4], map_width, map_height, map_wide_mm, map_high_mm, map_fps, map_safe[4], resize_on, map_on, button_on, icon_on, dock; struct { const u8 *from; u32 bytes, side; } icon[ICONS]; } wishes;      /* small, map_safe: x, y, width, height; icon: PNG pictures. They count when the code is put in place, and stay as they are then */
+typedef struct { u32 small[4], map_width, map_height, map_wide_mm, map_high_mm, map_fps, map_area[4], map_safe[4], resize_on, map_on, button_on, icon_on, dock, fingers_on; struct { const u8 *from; u32 bytes, side; } icon[ICONS]; } wishes;      /* small, map_safe: x, y, width, height; icon: PNG pictures. They count when the code is put in place, and stay as they are then */
 enum { IN_NOT_YET = 0, IN_PLACE = 1, IN_OTHER_LIBRARY = -1, IN_SOMEONE_ELSE = -2, IN_NO_ROOM = -3, IN_NOT_WHOLE = -4, IN_NO_ACCESS = -5, IN_BAD_WISH = -6, IN_OLD_ONE = -7, IN_CROOKED = -8 };
 /* Called again and again: the car makes a new server whenever the iPhone was unplugged. lib: where DipoClient.dll is; there: 0 at first, then where the code is (an app may keep it for
  * its next start: it is looked at before it is used, and given back as 0 or as another place if DiPO.exe has started anew); work: WORK_BYTES of the

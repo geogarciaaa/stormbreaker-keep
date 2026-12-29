@@ -16,11 +16,13 @@ starts = sorted(f[1] - c.base for f in c.f); spans = []
 def function(a):                                        # from the function that a is in, to the next one
     s = max(x for x in starts if x <= a); spans.append((s, min(x for x in starts if x > s)))
 WORDS_OF_IT = {k for k in at if k.startswith('K_')}
-DATA = {'DICT_KEYS', 'DICT_VALUES', 'LIST_VALUES', 'TRUE_AT', 'REQUESTS_AT'}      # tables of addresses and two pointers: nothing there stays the same
+DATA = {'DICT_KEYS', 'DICT_VALUES', 'LIST_VALUES', 'TRUE_AT', 'REQUESTS_AT', 'CLIENT'}      # tables of addresses and two pointers: nothing there stays the same
 for k, a in at.items():
     if k in WORDS_OF_IT: t = d[c.off(c.base + a) + 8:].split(b'\0')[0]; spans.append((a, a + 8 + (len(t) + 4 & ~3)))
+    elif k == 'OWN_SCREEN': spans.append((a, a + 64))      # 62 bytes
     elif k not in DATA: function(a)
-for a in (0x1000B94C, 0x10011128, 0x10004908, 0x100010D4, 0x10009BA4, 0x10008854, 0x10005A70, 0x10005964, 0x1000B5F0, 0x1000F888 + 0x30000, 0x10011F94, 0x10026CAC, 0x10027568, 0x1001CD74, 0x1001C2B4, 0x10008440, 0x10006064, 0x10010354, 0x1000FA74, 0x10002F40, 0x10007F54, 0x10010950): function(a - c.base)       # the callers, whose stacks are read, and what is relied on about queues, the server's settings and the end of a session
+for a in (0x1003B22C, 0x10020B2C, 0x10021B58, 0x10021364, 0x100028E4, 0x10020EB4, 0x100014A0, 0x10020EC8, 0x100426F0, 0x100426A4, 0x1001A478,      # the way of a touch: how the screen is described, made and started, and how its report gets to the iPhone
+          0x1000B94C, 0x10011128, 0x10004908, 0x100010D4, 0x10009BA4, 0x10008854, 0x10005A70, 0x10005964, 0x1000B5F0, 0x1000F888 + 0x30000, 0x10011F94, 0x10026CAC, 0x10027568, 0x1001CD74, 0x1001C2B4, 0x10008440, 0x10006064, 0x10010354, 0x1000FA74, 0x10002F40, 0x10007F54, 0x10010950): function(a - c.base)       # the callers, whose stacks are read, and what is relied on about queues, the server's settings and the end of a session
 # The Windows functions that inside30.c uses are among those that the library itself uses: where Windows puts their addresses, in the order of DO_... in inside30.h
 USES = [('coredll.dll', 492), ('coredll.dll', 497), ('coredll.dll', 553), ('coredll.dll', 496), ('ws2.dll', 'accept'), ('ws2.dll', 'recv'), ('ws2.dll', 'closesocket'), ('ws2.dll', 'select'), ('coredll.dll', 516)]
 places = {}; q = c.off(c.base + struct.unpack_from('<I', d, pe + 24 + 96 + 8)[0]); text = lambda a: d[c.off(c.base + a):].split(b'\0')[0].decode()

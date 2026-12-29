@@ -87,7 +87,7 @@ public:
 
   ViewShell(QQuickView *v, QIVIBuiltInSystemUI *ui)
     : QObject(0), view(v), sysui(ui), timer(0), ticks(0), changing(false), allowed(false), loaded(false), frames(0), blank(0), beat(0),
-      described(0), beats(0), seen(0), shown(0), plane_x(0), plane_y(0), plane_w(0), plane_h(0), plane_mode_seen(0), last() {}
+      described(0), beats(0), seen(0), shown(0), tile_told(-1), moved_at(0), plane_none(false), plane_x(0), plane_y(0), plane_w(0), plane_h(0), plane_mode_seen(0), plane_up(0), hidden_at(0), last() {}
 
   const QMetaObject *metaObject() const override { return &shell_meta; }
   void *qt_metacast(const char *name) override { return name && same(name, "ViewShell") ? this : QObject::qt_metacast(name); }
@@ -110,6 +110,8 @@ public:
   {
     LOG("[view] notifyWillSetWidgetState");
     changing = true;
+    tile_told = -1;                                    /* also if it stays where it is: the picture has to begin with a whole one */
+    plane();                                           /* with the tile the picture leaves the screen before the app moves, and comes back when it is drawn for the new place */
     described = 0;                                     /* given anew after every change, as the unit may have shown another app */
     watch();
     sysui->reportWillSetWidgetStateCompleted(QIVIBuiltInSystemUI::PausingResultNoCapture);
@@ -156,11 +158,13 @@ public:
     else if (what == LOOK_AT + LOOK_LARGE) map_large(v);
     else if (what == 23) map_choose_rate(v);
     else if (what == 24) resize_fill(v);
-    else if (what >= LOOK_AT && what <= LOOK_AT + LOOK_LARGE) look_choose(what - LOOK_AT, v);
+    else if (what >= LOOK_AT && what <= LOOK_AT + LOOK_LARGE) { look_choose(what - LOOK_AT, v); choices_save(); }
     else if (what == 19) gauge_label(v);
-    else if (what == 20) look_choose(LOOK_DOCK, v);
+    else if (what == 20) { look_choose(LOOK_DOCK, v); choices_save(); }
     else if (what == 21) map_keep(v);
     else if (what == 22) carplay_choose_direct(v);     /* 5 and 6 in Mjolnir */
+    else if (what == 25) pinch_turn(v);
+    else if (what == 26) { tile_turn(v); tile_told = -1; show(); }
 #ifdef EMULATED      /* Mjolnir's finer picture is in the code and not on this page; its tests still run */
     else if (what == 5) carplay_choose_high(v);
     else if (what == 99) resize_state = v;
@@ -168,10 +172,18 @@ public:
     else if (what == 4) keeps = v != 0;                /* onBeat sees it: this may come out of show() */
   }
 
+  /* what choices.c has read: the page's keys begin with it */
+  void kept_choices()
+  {
+    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK } };
+    for (unsigned i = 0; i < sizeof ONES / sizeof *ONES; i++) set(ONES[i].name, look_is(ONES[i].what));
+  }
+
   /* the QML is there: show the window if the unit already gave the app its place */
   void start()
   {
     loaded = true;
+    kept_choices();
     beat = startTimer(10, Qt::CoarseTimer);
     if (!sysui) {                                      /* no way to ask the unit: just show it */
       last.x = 10; last.y = 56; last.width = 748; last.height = 856; last.layoutState = 4;
@@ -206,37 +218,65 @@ public:
     show();
   }
 
+  /* ---- CarPlay in the open tile, on the video plane only: view/resize.c has the iPhone draw for it ---- */
+  bool in_tile() { return last.layoutState == 3 && tile_on() && !plane_none; }      /* not video_plane(): while the camera has the screen there is no plane, and CarPlay stays wished for in the tile */
+  int tile_x() { return last.x; }
+  int tile_y() { return last.y + last.height - TILE_H; }      /* at its lower edge: a banner of the unit covers what is above (car logs: y 320 to 499 of 896) */
+  enum { FITS_MS = 5000 };                             /* so long full view waits for a picture that is drawn for it. After that the one that there is is better than none */
+  bool fits() { return !tile_on() || (!changing && (tile_fits(last.layoutState == 3) || (last.layoutState == 4 && GetTickCount() - moved_at > FITS_MS))); }
+  /* after each move; and when the function is turned on, or the plane is there for the first time */
+  void tell_tile()
+  {
+    int is = in_tile() ? 1 : 0;
+    carplay_tile = is ? (u32)tile_y() << 16 | (u32)tile_x() : 0;
+    carplay_full(last.layoutState == 4 || is);
+    if (!tile_on() || changing || is == tile_told) return;
+    tile_told = is; moved_at = GetTickCount();
+    tile_goes(is);
+  }
+
   /* DirectShow needs its place before the first decoded frame arrives. */
   void plane()
   {
     bool hardware = video_plane();
+    if (graph30_capture()) plane_none = true;
     int x = 0, y = 0, w = 0, h = 0;
-    if (hardware && last.layoutState == 4 && carplay_live > 0 && carplay_w > 0 && carplay_h > 0) {
+    if (hardware && last.layoutState == 4 && fits() && carplay_live > 0 && carplay_w > 0 && carplay_h > 0) {
       x = carplay_x; y = carplay_y; w = carplay_w; h = carplay_h;
       if (resize_fills && resize_state == RESIZE_SMALL && h == FULL_H) h = SMALL_HIGH;      /* the page has what is below, see "below" in main.qml */
+    } else if (in_tile() && !changing && (fits() || carplay_live != LIVE_YES) && carplay_live > 0 && carplay_w == FULL_W && carplay_h == FULL_H) {
+      /* the upper left part of the picture, dot by dot: the iPhone draws nothing in the rest. The first picture of a stream is for full view, and has to be drawn all the same, or nobody ever knows that
+       * there is one: after the camera, for one. The page covers it, and then the iPhone is told of the tile */
+      x = tile_x(); y = tile_y(); w = TILE_W; h = TILE_H;
     }
+    carplay_unseen = hardware && !w && tile_on() && carplay_live == LIVE_YES && carplay_w > 0;
     if (plane_mode_seen != hardware) {
       plane_mode_seen = hardware;
       set("planeMode", hardware ? 1 : 0);
     }
+    if (w && !plane_w) hidden_at = graph30_shown();      /* it was away: until a picture is taken again the plane is black */
     if (x != plane_x || y != plane_y || w != plane_w || h != plane_h) {
       plane_x = x; plane_y = y; plane_w = w; plane_h = h;
       graph30_place(x, y, w, h);
     }
+    int up = plane_w > 0 && graph30_shown() != hidden_at;
+    if (up != plane_up) { plane_up = up; set("pictureUp", up); }
   }
 
   /* The camera or a call has ended the phone's picture, and it comes again: its last one stays until then, if there is a copy of it. The page says for how long. */
   bool kept(int *x, int *y, int *w, int *h) { return keeps && last.layoutState == 4 && carplay_live != LIVE_YES && video_kept(x, y, w, h); }
 
-  /* the phone's picture is only there in full view */
+  /* the size of the picture that is to be on the screen */
+  int now_shown() { return (last.layoutState == 4 ? fits() || !video_plane() : in_tile() && fits()) && carplay_live == LIVE_YES ? carplay_w * 4096 + carplay_h : 0; }
+
+  /* the phone's picture is only there in full view, and in the tile if that is wanted */
   void show()
   {
-    bool full = last.layoutState == 4;
-    carplay_full(full);
-    shown = full && carplay_live == LIVE_YES ? carplay_w * 4096 + carplay_h : 0;
+    tell_tile();
+    shown = now_shown();
     int x = 0, y = 0, w = 0, h = 0;
     kept_shown = !shown && kept(&x, &y, &w, &h);
-    if (shown) screen_place(carplay_x, carplay_y, carplay_w, carplay_h, DRAW_PHONE);
+    if (shown && last.layoutState == 4) screen_place(carplay_x, carplay_y, carplay_w, carplay_h, DRAW_PHONE);
     else if (kept_shown) screen_place(x, y, w, h, DRAW_KEPT);
     else screen_place(0, 0, 0, 0, DRAW_PHONE);
     plane();
@@ -270,8 +310,9 @@ private:
   void onBeat()
   {
     SEEN(SEEN_VIEW);
+    tell_tile();
     plane();
-    if (shown != (last.layoutState == 4 && carplay_live == LIVE_YES ? carplay_w * 4096 + carplay_h : 0)) show();
+    if (shown != now_shown()) show();
     unsigned now = GetTickCount();
     if (shown && allowed && seen != video_pictures && (!plane_mode_seen || now - redrawn >= PLANE_REDRAW_MS)) { seen = video_pictures; redrawn = now; trace(PATH_WINDOW); view->quickWindow()->update(); }
     int x, y, w, h;
@@ -283,7 +324,7 @@ private:
 #endif
     set("resizing", resize_state); set("fills", resize_fills);
     set("mapPictures", map_pictures); set("keepMap", map_keeps); set("mapRate", map_rate); set("mapTold", map_told); set("mapNow", map_now); set("mapBest", map_best); set("smooth", carplay_smooth); set("carBest", carplay_best); set("largeMap", look_is(LOOK_LARGE)); set("mapping", map_says()); set("dimWay", dim_way); set("dim", dim_says());
-    set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home);
+    set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home); set("fullTaps", resize_full); set("tileOn", tile_on()); set("pinching", pinch_state); set("pinch", pinch_on()); set("chips", map_chips); set("refused", map_refused);
   }
 
   void watch()
@@ -311,7 +352,11 @@ private:
   unsigned beats, seen;
   unsigned redrawn = 0;                                /* when the window was last drawn again over the video plane */
   int shown;                                           /* the size of the picture that is on the screen, 0: none */
-  int plane_x, plane_y, plane_w, plane_h, plane_mode_seen;
+  int tile_told;                                       /* where the iPhone was last told to draw for: 1 the tile, 0 full view, -1 nothing yet */
+  u32 moved_at;                                        /* and when */
+  bool plane_none;                                     /* the unit's renderer took no picture, and the app has drawn them itself, in this run: the tile needs the video plane */
+  int plane_x, plane_y, plane_w, plane_h, plane_mode_seen, plane_up;
+  unsigned hidden_at;                                  /* the renderer's count when the plane was put up */
   bool keeps = false, kept_shown = false;              /* the page wants the phone's last picture to stay; it is on the screen */
   SystemUI_LayoutInfo last;
 };

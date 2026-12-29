@@ -20,12 +20,19 @@ No vehicle software, CarPlay implementation or Qt libraries are included.
 The IHU 3.0 DirectShow graph, ARM thread entry and graph tests are from aaayd's
 Android Auto+ (https://github.com/aaayd/SensusAndroidAutoPlus), under GPL 3.0;
 see licenses/AndroidAuto-GPL-3.0.txt and licenses/AndroidAuto-THIRD-PARTY.md.
+aaayd, the owner of that project, permitted the use of graph30.c here under version 2.
 That the video surface must be left alone while the reversing camera has the display, and that the filters are made anew
 afterwards, is from the same project (its change 78892d0 of 27 December 2026, by Salru13, who saw it in a car).
 That a phone is not asked in the first moment, the name that keeps two CarPlay apps apart, the fast copy out of the
 decoder's memory, that a lock left by an ended program counts as free, that an unknown display mode may be the camera's
 for as long as it stays, and that the app goes into full view by itself after it was opened, are from nis057489's
 Sensus-CarPlay-Core and CarPlay Full (https://github.com/nis057489/Sensus-CarPlay-Core, GPL 2).
+
+How Stormbreaker gets online to send its logs (view/net.c, view/gate.c, view/permit.cpp, view/permit.h, view/permit_view.h), how it reads the VIN
+(view/report.c), and how it opens Homebrew (view/open.c) come from Mjolnir, and there from aaayd's SPAppstore 1.6.0, Homebrew for Sensus
+(https://github.com/aaayd/SPAppstore). aaayd has permitted their use in Mjolnir, which Stormbreaker is made from.
+The secure connection is made with BearSSL by Thomas Pornin (https://www.bearssl.org, MIT, see bearssl.txt), which is not changed.
+cacert.pem is Mozilla's list of certificate authorities for servers, as in certifi 2026.11.20, under the Mozilla Public License 2.0 (https://www.mozilla.org/MPL/2.0/).
 
 The resize test (resize/, view/resize.c, tests/desk/) uses a method from Sensus-CarPlay-Core by nis057489 (GPL 2). This method puts code adjacent to the CarPlay library
 in the memory, and makes the pointers of the library point to that code. The source code of DiPlay shows that an iPhone accepts more than one area on a screen,

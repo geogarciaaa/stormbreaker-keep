@@ -60,6 +60,10 @@ void box_end(void);                                    /* this run ends properly
 enum { SEEN_VIEW, SEEN_CAR, SEEN_DECODER, SEEN_GRAPH, SEEN_ALL };
 extern volatile u32 box_seen[SEEN_ALL];                /* when these threads last went round */
 #define SEEN(who) (box_seen[who] = GetTickCount())
+#define STEP_SHOWS "CarPlay is to be shown"            /* the step that begins each picture */
+extern int box_end_was;                                /* how the last run ended. BROKE_OFF: badly, or it cannot be told; IN_PICTURE: badly, and CarPlay's picture was up or on its way */
+enum { BOX_WELL, BOX_BROKE_OFF, BOX_IN_PICTURE };
+extern volatile unsigned box_slept;                    /* how often the unit has slept while the app was open */
 
 extern const wchar_t *g_data;                          /* "...\0x000000CA\data\" */
 extern wchar_t g_out[300];                             /* "...\0x000000CA\data\out" */
@@ -100,12 +104,16 @@ void carplay_choose_high(int on);                      /* from the iPhone's next
 extern volatile int carplay_again;                     /* 1: a connected iPhone can be made to connect once more, for another picture size, without the cable */
 extern volatile int carplay_hold;                      /* why the page does not go into full view by itself now: 1 the camera or a call has the screen, 2 the last start ended badly; 0: nothing */
 extern volatile int carplay_call;                      /* 1: a phone call goes on, as far as the menu or the iPhone's session tells */
+extern volatile int carplay_unseen;                    /* 1: there is a picture, and the app keeps it off the screen, as it is not drawn for the place where CarPlay is now: that none is drawn is no fault */
 extern volatile int carplay_covered;                   /* 1: the camera or a call has the screen, also after a start that ended badly */
 extern volatile int carplay_x, carplay_y, carplay_w, carplay_h;      /* where the picture is. carplay_w 0: there is none */
+int carplay_tell(char *to, int cap);                   /* one line about this unit and how reconnects have gone */
 void carplay_start(int opened);                        /* 1: somebody has opened the app, so that full view comes in some seconds */
 void carplay_resize(void);                             /* the full size, for the next iPhone that connects; carplay_start does it too */
 void carplay_show(int on);                             /* SHOW_: it is shown whenever the app is in full view, until SHOW_NOT or until it fails */
-void carplay_full(int on);                             /* whether the app is in full view */
+void carplay_full(int on);                             /* whether the app has a place where CarPlay may be: full view, or the open tile on the home screen */
+enum { TILE_W = 748, TILE_H = 396 };                   /* what the iPhone draws for the tile: all of its width. The tile has 748 x 397 free (car logs) */
+extern volatile u32 carplay_tile;                      /* where the picture is in the tile: x, and y above 16 bits; 0: it is in full view, at carplay_x, carplay_y. One word, as three threads read it */
 void carplay_press(void);                              /* a finger has come down on the picture */
 void carplay_end(void);                                /* before the program ends: the unit's own size again */
 #define WRITE_AT_ONCE 0x80000000u                      /* FILE_FLAG_WRITE_THROUGH: for files that have to be there after a crash */
@@ -140,6 +148,8 @@ enum { RESIZE_BY_BUTTON = 2 };
 void resize_turn(int which);                           /* the buttons on the page. 0: off; 1: the resize test; RESIZE_BY_BUTTON: with the iPhone's own button for the size instead of steps */
 void map_turn(int on);                                 /* that of the map test */
 extern volatile int map_keeps;                         /* "Keep driver display on": it begins with the app, and comes back by itself after a failure, see keep.h */
+extern volatile int map_chips;                         /* for the page: 1: the unit's video chips draw the map now */
+extern volatile int map_refused;                       /* for the page: 1: the connection broke off each time that the map was offered, as with some wireless adapters: CarPlay goes on without it */
 extern volatile int map_rate;                          /* pictures a second that the iPhone is asked for, see rate.h */
 void map_choose_rate(int rate);                        /* from the page; it is kept, and counts from the next map test on */
 void map_large(int on);                                /* "Large text", and it is kept */
@@ -150,10 +160,21 @@ void map_keep(int on);                                 /* that switch */
 void map_first(int careful);                           /* what the switch was at the last run. careful: the app has ended soon after its last start, so nothing begins by itself */
 void map_zoom(int in);                                 /* 1: the iPhone's map shows less, and larger; 0: more, and smaller */
 void resize_to(int small);                             /* a size by hand, instead of the test's own steps: the page's own two keys beside the iPhone's button */
+extern volatile int pinch_state;                       /* of the pinch by itself: RESIZE_OFF, RESIZE_WAITS, RESIZE_READY, or why it has ended */
+void pinch_turn(int on);                               /* two fingers in CarPlay, from the iPhone's next connection on: with the map and with the tile, and by itself while neither is on */
+int pinch_on(void);
+int pinch_told(void);                                  /* 1: this iPhone knows of two fingers */
+void pinch_second(int down, int x, int y);             /* where the second one is, 0 to PINCH_MOST in the whole picture, while the car passes on the first. On any thread */
+enum { PINCH_MOST = 32767 };
+void tile_turn(int on);                                /* CarPlay is to go on in the tile, from the iPhone's next connection on. Ends the other tests, as they do with it */
+int tile_on(void);
+void tile_goes(int in_tile);                           /* the unit has moved the app: the iPhone is to draw for that place. On the page's thread */
+int tile_fits(int in_tile);                            /* 1: what the iPhone sends now is drawn for that place */
 int resize_covers(int x, int y);                       /* whether the page has something of its own at this place, counted from the corner of full view. On any thread */
 void resize_seen(int yes);                             /* what the owner says it looked like */
 void map_seen(int yes);
 extern volatile int resize_home;                       /* counts the taps on our icon in CarPlay: the page is to come */
+extern volatile int resize_full;                       /* and those on the iPhone's own button for the size, in the tile: full view is to come */
 int resize_patient(void);                              /* the size was tapped for just now: a stream that ends may be about to begin again in the other size, by itself. On the thread of carplay.c */
 enum { SMALL_HIGH = 480 };                             /* SMALL_H in resize.c */
 extern volatile int resize_fills;                      /* while CarPlay is small the video plane is only as high as that, and the page is seen below it */
@@ -171,6 +192,13 @@ enum { GAUGE_W = 640, GAUGE_H = 384 };                 /* the iPhone's map */
 int dim_live_open(void);                               /* the iPhone's map, for gauge.c */
 enum { DRAW_OVER, DRAW_DONE, DRAW_SAME };              /* dim_live_draw: the car wants its display; it is shown; nothing in it is new, so nothing was done */
 int dim_live_draw(const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, int all_values);      /* all_values: as in h264/decoder.h */
+typedef int dim_writer(u32 to, void *about);           /* draws GAUGE_W x GAUGE_H dots of four bytes, without gaps, from this address of the chips on. 0: it has not */
+extern volatile int dim_quick;                         /* 1: the shorter rest between two pictures, see dim.c */
+int dim_live_scaled(dim_writer *write, void *about, int solid);      /* gives DRAW_; SAME: `write` has not drawn. solid: the fourth byte of each dot is set afterwards */
+typedef struct { int squares, wrong, lively, lively_wrong, coloured, coloured_wrong, clear, untouched, off[3]; } dim_check;      /* clear: so many of the dots looked at have another fourth byte than 255; untouched: nobody has drawn there; off: how much brighter it is than ours, on average, in blue, green and red */
+int dim_live_fades(void);                              /* the scaler's last picture is much darker or lighter than the one before, and a soft change goes on */
+int dim_live_fade(void);                               /* its next step. Gives DRAW_; SAME: it is not due yet */
+int dim_live_try(dim_writer *write, void *about, const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, int all_values, dim_check *c);      /* the same, where nobody sees it, beside our own drawing of the same picture. 0: it could not be tried */
 enum { TOOK_COMPARE, TOOK_REST, TOOK_DRIVER, TOOK_WRITE, TOOK_ALL };
 void dim_live_took(u32 ms[TOOK_ALL]);                  /* for what the time of dim_live_draw went, since this was asked last */
 int dim_live_look(void);
@@ -187,19 +215,25 @@ u64 rows_new(const u8 *const now[4], u8 *const was[4], int groups);
 void copy_groups(u32 *to, const u32 *from, u32 pieces);
 void larger_row(u8 *to, const u8 *a, const u8 *b, int quarters, int n);
 enum { MIX_ALL = 128 };
+enum { FADE_MS = 600, FADE_FROM = 40, FADE_STEP_MS = 50 };      /* from a light map to a dark one, and back, it goes softly: so long; how much lighter or darker, of 255, the whole picture has to be; and a step so often, also if the iPhone sends nothing new */
 void mix(u8 *to, const u8 *from, const u8 *with, int share, u32 n);
 /* ---- look.c: how the owner wants the iPhone's map to be ---- */
-enum { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_LARGE, LOOK_DOCK, LOOK_CHOICES };      /* the first three count at once, LARGE from the next map test on, DOCK from the next test with the size on: where CarPlay has its dock, DOCK_ in resize/inside30.h */
+enum { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_LARGE, LOOK_DOCK, LOOK_FINGERS, LOOK_SMOOTH, LOOK_CHOICES };      /* FINGERS: a second finger is passed on, for a pinch: from the iPhone's next connection on, while one of the functions is on. The first three count at once, LARGE from the next map test on, DOCK from the next test with the size on: where CarPlay has its dock, DOCK_ in resize/inside30.h */
 enum { VIEW_BOTH, VIEW_MAP, VIEW_TURN, VIEWS };        /* the map with the next turn, the map alone, the next turn alone */
 void look_choose(int what, int value);                 /* from the page */
 int look_is(int what);
+/* What was chosen is still so at the next start, see keep.c */
+void choices_load(void);                               /* choices.c: before the threads begin */
+void choices_save(void);                               /* a tap has changed one of them */
 u32 look_changes(void);                                /* counts them, so that others see that there was one */
 void look_text(char *to, int room);                    /* the address of it, for the iPhone */
 /* ---- gauge.c: decodes the iPhone's map and has it drawn. All but the first three are for the thread of carplay.c ---- */
 enum { GAUGE_LEFT = RESIZE_CAR_ENDED - 5, GAUGE_NO_DISPLAY, GAUGE_NO_PLACE, GAUGE_NO_DECODER };      /* below 0: why it ended. LEFT: the car's map is not back */
 enum { GAUGE_OFF, GAUGE_SHOWS };
+extern volatile int gauge_ask_now;                     /* that is not to wait until some time after the last one: CarPlay has no picture of its own just now that asking could harm */
 extern volatile int gauge_state, gauge_shown, gauge_needs_whole;      /* shown: how many pictures were drawn; needs_whole: nothing can be shown before a whole picture comes */
 int gauge_begin(void);                                 /* 0: it cannot be */
+void gauge_part(const u32 part[4]);                    /* if the map is as large as CarPlay's picture: where in it the iPhone draws, x, y, width, height. Before the first stream */
 void gauge_stream(void);                               /* a new stream begins */
 void gauge_rest(void);                                 /* the iPhone is gone: the car's map comes back, until pictures come again */
 u8 *gauge_room(u32 n);                                 /* where the next picture, of n bytes, is to be written; 0: there is no room */

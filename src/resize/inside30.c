@@ -1,13 +1,14 @@
 /* inside30.c - what the car's own CarPlay library lacks: a main screen with two areas to switch between, and a second screen for the driver display.
  *
  * This code does not run in the app: install30.c copies it into DiPO.exe's memory. No code of the car is changed. The library calls a few functions through
- * pointers in its server and in each session; six of these pointers lead here first, and from here on to where they led before:
+ * pointers in its server and in each session; six of these pointers, and one in its touch screen, lead here first, and from here on to where they led before:
  *
  *   info      the library asks for "nightMode" while it puts the answer to /info together: the areas and the second screen are added to it
  *   session   an iPhone has connected: the session's own pointers, up to four, are set
  *   setup     just before a SETUP is answered: `enabledFeatures`, or the answer for a stream of type 111, is added
  *   over      the session ends: our two threads end first
  *   ui        the icon in CarPlay that leads back to the car was tapped: it is noted for the app
+ *   report    a finger is about to be told to the iPhone: the second one is added to it
  *   control   the iPhone has a command that the library does not know: if it is the one of its button for the size, it is noted for the app
  *
  * Commands to the iPhone are not sent from a thread of ours: the library shuts its line for events when it likes, on the queue that its requests come in on ("AirTunesServerQueue"), and
@@ -26,14 +27,16 @@ typedef u64 (*g3)(u32, u32, u32); typedef u32 (*f5)(u32, u32, u32, u32, u32); ty
 
 /* the library's words, as it keeps them */
 enum { K_TYPE = 0x440D0, K_UUID = 0x44200, K_DISPLAYS = 0x442C4, K_STREAMS = 0x4470C, K_FEATURES = 0x44984, K_NIGHT = 0x44D6C, K_FORCE_KEY = 0x45A38, K_PARAMS = 0x45A6C, K_URL = 0x45AB8,
-  K_PORT = 0x45C18, K_ID = 0x461A8, K_HEIGHT = 0x46518, K_WIDTH = 0x46530, K_HIGH = 0x46544, K_WIDE = 0x4655C, K_FPS = 0x46574, K_ICON_LABEL = 0x44D30, K_ICON_SHOWN = 0x44D18 };
+  K_PORT = 0x45C18, K_ID = 0x461A8, K_HEIGHT = 0x46518, K_WIDTH = 0x46530, K_HIGH = 0x46544, K_WIDE = 0x4655C, K_FPS = 0x46574, K_ICON_LABEL = 0x44D30, K_ICON_SHOWN = 0x44D18, K_HID = 0x442B0, K_SCREEN = 0x441E8 };
 /* its functions; *_TYPE give the number of a kind of thing */
 enum { DICT_NEW = 0x123D4, DICT_KEYS = 0x471A0, DICT_VALUES = 0x471B8, DICT_GET = 0x12420, DICT_SET = 0x14868, DICT_TYPE = 0x13790, DICT_NUMBER = 0x1A564, DICT_TEXT = 0x1A320,
   DICT_TYPED = 0x1A5E4, DICT_SET_NUMBER = 0x1A59C, LIST_NEW = 0x1210C, LIST_VALUES = 0x47178, LIST_ADD = 0x12F34, LIST_COUNT = 0x12134, LIST_TYPE = 0x17CC0, LIST_TYPED = 0x1A2BC,
   TEXT_NEW = 0x125A4, NUMBER_NEW = 0x192FC, RELEASE = 0x12B5C, ADD_STREAM = 0x7214, LISTEN = 0x29FC0, LET_GO = 0x1C0C0, STREAM_KEY = 0xE278, AES_BEGIN = 0x1E5A4, AES_RUN = 0x1E138, AES_END = 0x1E34C,
   SEND_COMMAND = 0x82E0, KEEP = 0x12AF8, SAME = 0x12BF0, TYPE_OF = 0x1208C, PLIST_NEW = 0x1281C, DATA_AT = 0x12240, DATA_BYTES = 0x12218, DATA_NEW = 0x121C8, ASYNC = 0x1D188, REQUESTS_AT = 0x59CC4 };
 /* where the six pointers led before, and from where they are called */
-enum { OLD_INFO = 0x3C8E0, OLD_SESSION = 0x3F704, OLD_SETUP = 0x3D534, OLD_OVER = 0x3CCEC, OLD_CONTROL = 0x3CEC0, OLD_UI = 0x3D440, ASKS_CLIENT = 0x12B8, ASKS_NIGHT = 0x4ED0, BEFORE_ANSWER = 0xBFEC, SETUP_DONE = 0x11510, ANSWER_CAME = 0x5B00 };
+enum { OLD_INFO = 0x3C8E0, OLD_SESSION = 0x3F704, OLD_SETUP = 0x3D534, OLD_OVER = 0x3CCEC, OLD_CONTROL = 0x3CEC0, OLD_UI = 0x3D440, ASKS_CLIENT = 0x12B8, ASKS_NIGHT = 0x4ED0, BEFORE_ANSWER = 0xBFEC, SETUP_DONE = 0x11510, ANSWER_CAME = 0x5B00, OLD_REPORT = 0x1910 };
+/* its touch screen: the client, the place there where the device is, and in the device who sends its reports, for which session; OWN_SCREEN: how it is described */
+enum { CLIENT = 0x5A0D4, C_TOUCH = 0x28, D_REPORT = 0x14, D_SESSION = 0x18, EVENT_REPORT = 2, OWN_SCREEN = 0x58308, OWN_SCREEN_BYTES = 62 };
 enum { S_OVER = 0x20, S_CONTROL = 0x24, S_UI = 0x34, S_SETUP = 0x40, S_FAMILY = 0x50, S_KEY = 0xD4, S_EVENTS = 0x1D0, REQUESTS_QUEUE = 4, QUEUE_KEPT = 4, M_STATUS = 0x2074, M_LINE = 0x9DD0, ALL_WELL = 200, TRUE_AT = 0x595C0 };
 enum { MAIN_STREAM = 110, MAP_STREAM = 111, UTF8 = 0x08000100, OP_PICTURE = 0, OP_SETTINGS = 1, HEAD = 128, KEY_BYTES = 16, STREAM_BUFFER = 176 * 1024,
   LOOK_EVERY_MS = 50, LOOK_EVERY_US = 200000, PLIST_BINARY = 200, END_WITHIN_MS = 2000, CHANGE_WITHIN_MS = 4 * END_WITHIN_MS, WOULD_BLOCK = 10035, WHAT_BITS = 8 };
@@ -96,7 +99,7 @@ HERE static u32 rectangle(inside *p, u32 x, u32 y, u32 w, u32 h, int *ok)
   return d;
 }
 HERE static u32 is_true(inside *p) { return FN(f1, LIB(KEEP))(MEM(LIB(TRUE_AT))); }
-enum { OUTSIDE = 1, BUTTON = 2 };
+enum { OUTSIDE = 1, BUTTON = 2 };                      /* for area() */
 HERE static u32 area(inside *p, const u32 *a, const u32 *seen, int with, int *ok)      /* a: x, y, width, height; seen: what of it can be seen, both from the picture's corner. OUTSIDE: the iPhone may draw outside of that, too; BUTTON: it shows its button for the size there */
 {
   u32 d = rectangle(p, a[0], a[1], a[2], a[3], ok), safe = rectangle(p, seen[0], seen[1], seen[2], seen[3], ok);
@@ -126,7 +129,7 @@ enum { ICONS_WANTED = 1, ICONS_TOLD };                 /* p->icons: they belong 
 HERE static int main_areas(inside *p, u32 screen)
 {
   u32 w = number_of(p, screen, K_WIDTH), h = number_of(p, screen, K_HEIGHT), all_of_it[4], s[4], now = p->screen_up ? p->area_sent : p->area_wanted, first = now == AREA_SMALL ? AREA_SMALL : AREA_FULL;
-  int ok = 1, e = 0, with = p->button ? OUTSIDE | BUTTON : OUTSIDE;
+  int ok = 1, e = 0, in_small = p->button ? OUTSIDE | BUTTON : OUTSIDE, in_full = p->button == BUTTON_IN_SMALL ? OUTSIDE : in_small;
   for (int i = 0; i < 4; i++) s[i] = ((volatile u32 *)p->small)[i];
   if (!s[2] || !s[3] || s[0] >= w || s[1] >= h || s[2] > w - s[0] || s[3] > h - s[1]) { p->error = BAD_AREA; return 0; }
   p->main_id[0] = 0;
@@ -134,8 +137,8 @@ HERE static int main_areas(inside *p, u32 screen)
   if (e || !p->main_id[0]) { p->error = BAD_NO_NAME; return 0; }      /* without its name it could never be switched */
   u32 l = list_new(p), key[MAIN_ADDS], thing[MAIN_ADDS];
   all_of_it[0] = all_of_it[1] = 0; all_of_it[2] = w; all_of_it[3] = h;
-  add_new(p, l, area(p, all_of_it, all_of_it, with, &ok), &ok);      /* "outside", as DiPlay and xcertplay have it, whose iPhones do switch */
-  add_new(p, l, area(p, s, s, with, &ok), &ok);
+  add_new(p, l, area(p, all_of_it, all_of_it, in_full, &ok), &ok);      /* "outside", as DiPlay and xcertplay have it, whose iPhones do switch */
+  add_new(p, l, area(p, s, s, in_small, &ok), &ok);
   u32 dock = p->dock < DOCKS ? p->dock : DOCK_BY_IPHONE;
   if (dock && ok) for (int i = 0; i < AREAS; i++) { u32 d = a_dictionary(p, l, (u32)i); if (d) number_named(p, d, W_EDGE, dock, &ok); else ok = 0; }
   key[0] = text(p, p->word[W_NEXT]); thing[0] = one_number(p, AREAS - 1 - first, &ok);
@@ -152,14 +155,13 @@ HERE static int main_areas(inside *p, u32 screen)
 HERE static const char *url(inside *p) { return p->map_url[p->url_now % URLS]; }
 HERE static u32 map_screen(inside *p)
 {
-  u32 d = dictionary(p), l = list_new(p), all_of_it[4];
+  u32 d = dictionary(p), l = list_new(p);
   int ok = 1;
-  all_of_it[0] = all_of_it[1] = 0; all_of_it[2] = p->map_width; all_of_it[3] = p->map_height;
   number(p, d, K_FEATURES, 0, &ok); number(p, d, K_FPS, p->map_fps, &ok); number(p, d, K_WIDTH, p->map_width, &ok); number(p, d, K_HEIGHT, p->map_height, &ok);
   number(p, d, K_WIDE, p->map_wide_mm, &ok); number(p, d, K_HIGH, p->map_high_mm, &ok);
   set_new(p, d, LIB(K_UUID), text(p, p->map_id), &ok);
   set_named(p, d, W_URL, text(p, url(p)), &ok);
-  add_new(p, l, area(p, all_of_it, p->map_safe, 0, &ok), &ok);
+  add_new(p, l, area(p, p->map_area, p->map_safe, 0, &ok), &ok);
   set_named(p, d, W_AREAS, l, &ok);
   number_named(p, d, W_FIRST, 0, &ok);
   if (!ok) { drop(p, d); return 0; }
@@ -196,6 +198,50 @@ HERE static u32 about_icon(inside *p, u32 name)
   return it;
 }
 
+/* ---- two fingers ---- */
+/* The description and the reports have to fit each other, or no touch works at all. So both change here, at once, or neither: the library has set the device's pointer when the iPhone said hello, before it
+ * answers /info with a session. The list is a new one for each answer; the device keeps the car's own description. */
+HERE static int two_fingers(inside *p, u32 answer)
+{
+  u32 list = a_list(p, answer, K_HID), n = list ? FN(f1, LIB(LIST_COUNT))(list) : 0, client = MEM(LIB(CLIENT)), device = client ? MEM(client + C_TOUCH) : 0, ours = (u32)p->thunk[HOOK_REPORT];
+  if (!device || MEM(device + D_SESSION) != p->session || (MEM(device + D_REPORT) != LIB(OLD_REPORT) && MEM(device + D_REPORT) != ours)) return 0;
+  for (u32 i = 0; i < n; i++) {
+    u32 d = a_dictionary(p, list, i), was = d ? FN(f2, LIB(DICT_GET))(d, LIB(K_SCREEN)) : 0, same = 0;
+    if (!was || FN(f1, LIB(DATA_BYTES))(was) != OWN_SCREEN_BYTES) continue;
+    const volatile u8 *has = (const volatile u8 *)FN(f1, LIB(DATA_AT))(was), *own = (const volatile u8 *)LIB(OWN_SCREEN);
+    while (same < OWN_SCREEN_BYTES && has[same] == own[same]) same++;
+    if (same < OWN_SCREEN_BYTES) continue;
+    int ok = 1;
+    set_new(p, d, LIB(K_SCREEN), FN(f3, LIB(DATA_NEW))(0, (u32)p->screen, SCREEN_BYTES), &ok);
+    if (!ok) { MEM(device + D_REPORT) = LIB(OLD_REPORT); p->fingers = FINGERS_WANTED; return 0; }      /* also if an answer before this one had two */
+    p->fingers = FINGERS_TOLD; SYNC();
+    MEM(device + D_REPORT) = ours;
+    return 1;
+  }
+  return 0;
+}
+HERE static void put_finger(volatile u8 *to, u32 number, u32 down, u32 x, u32 y)
+{
+  to[0] = (u8)number; to[1] = (u8)down; to[2] = (u8)x; to[3] = (u8)(x >> 8); to[4] = (u8)y; to[5] = (u8)(y >> 8);
+}
+/* deviceEvent(device, event, status, report, bytes, session), on the device's own queue. The car reports one finger; the app says where the second one is. The second one ends with the first, as the car
+ * passes nothing on after that; and it never outlives it, even if the app has ended in between. One that is up is reported where it was last. */
+HERE u32 inside_on_report(inside *p, u32 *r)
+{
+  u32 go_on = LIB(OLD_REPORT);
+  const volatile u8 *from = (const volatile u8 *)r[3];
+  if (r[1] != EVENT_REPORT || r[2] || r[13] != ONE_FINGER_BYTES || !p->session || r[14] != p->session || p->fingers != FINGERS_TOLD) return go_on;
+  u32 down = from[0] & 1;
+  if (!down || !p->first_down) p->second = 0;
+  p->first_down = down;
+  u32 second = p->second;
+  if (second & SECOND_DOWN) { p->second_was = second; p->second_reports++; }
+  put_finger(p->report, 0, down, from[1] | (u32)from[2] << 8, from[3] | (u32)from[4] << 8);
+  put_finger(p->report + FINGER_BYTES, 1, second >> 31, p->second_was & SECOND_PART, p->second_was >> SECOND_Y & SECOND_PART);
+  r[3] = (u32)p->report; r[13] = REPORT_BYTES;
+  return go_on;
+}
+
 /* copyProperty(server, name, qualifier, error, client). FUN_100010d4 calls it with 16 bytes of its own on the stack, and behind them r4 to r8 and lr as they were in the function
  * that builds /info, which has the answer in r5 and the session in r8. */
 HERE u32 inside_on_info(inside *p, u32 *r)
@@ -211,6 +257,7 @@ HERE u32 inside_on_info(inside *p, u32 *r)
   if (!screen || FN(f1, LIB(LIST_COUNT))(screens) != 1) { p->error = BAD_NO_SCREEN; return go_on; }
   p->infos++;
   if (p->icons) { p->icons = icons(p, answer) ? ICONS_TOLD : ICONS_WANTED; if (p->icons == ICONS_TOLD) p->icons_offered++; }
+  if (p->fingers && !two_fingers(p, answer)) { p->fingers = FINGERS_REFUSED; p->error = BAD_TOUCH; }      /* then this iPhone has the car's own screen, for one finger */
   if (!(p->resize | p->map)) return go_on;
   u32 map = p->map ? map_screen(p) : 0, key = text(p, p->word[W_EXTENDED]), list = features(p, map != 0, &ok);
   if (!key || !list || (p->map && !map)) ok = 0;
@@ -218,7 +265,7 @@ HERE u32 inside_on_info(inside *p, u32 *r)
     int areas = p->resize && main_areas(p, screen);
     if (areas) p->areas_offered++;
     if (areas || map) set(p, answer, key, list, &ok);
-    if (map) { add(p, screens, map, &ok); if (ok) { p->told_width = p->map_width; p->told_fps = p->map_fps; p->maps_offered++; } }
+    if (map) { add(p, screens, map, &ok); if (ok) { p->told_width = p->map_width; p->told_area = p->map_area[2]; p->told_fps = p->map_fps; p->maps_offered++; } }
   }
   if (!ok) p->error = BAD_NO_MEMORY;
   drop(p, list); drop(p, key); drop(p, map);
@@ -455,10 +502,11 @@ HERE u32 inside_on_session(inside *p, u32 *r)
   p->sessions++;
   if (!begin_change(p)) { p->error = BAD_STILL_TELLING; return 0; }
   int free = let_go(p);
-  if (!free || !(p->resize_on | p->map_on | p->icon_on)) ;          /* not possible, or all off: the session stays as the car has it */
+  if (!free || !(p->resize_on | p->map_on | p->icon_on | p->fingers_on)) ;          /* not possible, or all off: the session stays as the car has it */
   else if (*setup != LIB(OLD_SETUP) || *over != LIB(OLD_OVER) || *control != LIB(OLD_CONTROL) || *ui != LIB(OLD_UI)) p->error = BAD_SESSION;
   else {
-    p->resize = p->resize_on; p->map = p->map_on; p->button = p->resize && p->button_on; p->icons = p->icon_on ? ICONS_WANTED : 0;
+    p->resize = p->resize_on; p->map = p->map_on; p->button = p->resize ? p->button_on : BUTTON_NOWHERE; p->icons = p->icon_on ? ICONS_WANTED : 0;
+    p->fingers = p->fingers_on ? FINGERS_WANTED : 0; p->first_down = p->second = p->second_was = 0;
     p->screen_up = p->show_wanted = p->hide_wanted = p->key_wanted = p->main_key_wanted = p->zoom_wanted = p->areas_offered = p->maps_offered = 0;
     p->told_before = p->told;
     p->session = r[1];
@@ -576,7 +624,7 @@ HERE u32 inside_on_setup(inside *p, u32 *r)
     drop(p, d);
   }
   u32 requests = MEM(LIB(REQUESTS_AT)), queue = requests ? MEM(requests + REQUESTS_QUEUE) : 0;
-  if (!p->telling && (p->queue || queue)) {
+  if ((p->resize | p->map) && !p->telling && (p->queue || queue)) {      /* with the icon or the fingers alone there is nothing to say: no thread of ours */
     /* kept, as the library keeps one: the car may stop its server, and give the queue and the place where it stands back, before the session is over */
     if (!p->queue) { p->queue = queue; __atomic_fetch_add((u32 *)(p->queue + QUEUE_KEPT), 1, __ATOMIC_SEQ_CST); }
     p->stop_telling = 0; SYNC();
@@ -594,3 +642,4 @@ HOOK(inside_tell, inside_on_tell)
 HOOK(inside_answer, inside_on_answer)
 HOOK(inside_control, inside_on_control)
 HOOK(inside_ui, inside_on_ui)
+HOOK(inside_report, inside_on_report)

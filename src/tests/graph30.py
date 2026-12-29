@@ -11,7 +11,7 @@ OUT = os.path.join(HERE, "build", "host")
 MOST_SECONDS = 45
 DOCKER_FAILED, TRIES = 125, 4                          # Docker's own code: it could not be reached, or did not start the container. The test has said nothing then, so it is run again
 ONLY = os.environ.get("GRAPH30_ONLY", "")                # a part of a name: only those
-TESTS = [("graph30_test", 0), ("graph30_test", 1), ("graph30_test", 2), ("graph30_test", 3), ("graph30_test", 4), ("graph30_test", 5), ("graph30_test", 6), ("graph30_test", 7), ("box_test", 0), ("trace_test", 0), ("ways_test", 0), ("direct_test", 0)]      # and which part of it, see main() there
+TESTS = [("graph30_test", 0), ("graph30_test", 1), ("graph30_test", 2), ("graph30_test", 3), ("graph30_test", 4), ("graph30_test", 5), ("graph30_test", 6), ("graph30_test", 7), ("graph30_test", 8), ("box_test", 0), ("trace_test", 0), ("ways_test", 0), ("direct_test", 0)]      # and which part of it, see main() there
 TESTS = [t for t in TESTS if ONLY in "%s:%d" % t]
 FLAGS = ["-O1", "-w", "-I", os.path.join(T, "host30"), '-DAPP_VERSION="test"']
 CC = [sys.executable, "-m", "ziglang", "cc"]

@@ -18,12 +18,15 @@
 > AI wrote most of the code in this folder.
 
 Stormbreaker is a **test app** for the Volvo Sensus head unit **IHU 3.0**. It shows Maps from your iPhone on the **driver display** (DIM), between the gauges.
-When you turn this off, the map of your car comes back.
+When you turn this off, the map of your car comes back. It can also show CarPlay in its tile on the home screen.
 
 | Part | Function | Result in one car, on 28 December 2026 |
 |---|---|---|
-| **Driver display** | Shows Maps from your iPhone between the gauges. | Version 0.1.8: visible for 64 seconds, with 14 to 15 pictures each second. The app asks for 15. It was never late. |
+| **Driver display** | Shows Maps from your iPhone between the gauges. | Version 0.1.8: visible for 64 seconds, with 14 to 15 pictures each second. The app asked for 15. It was never late. |
+| **Smooth display** | The video chips of your head unit draw the driver display, not the processor. The app then asks your iPhone for 30 pictures each second. | Version 0.1.12, on 29 December: the video chips did not start, because the app did not accept the video of CarPlay. The processor drew approximately 10 pictures each second. Version 0.1.13 accepts this video. This is not tested in a car yet. |
 | **Zoom in**, **Zoom out**, **View**, **Arrival time**, **Compass** | Change the driver display while it is on. | Not tested in a car yet. |
+| **Home tile** | Shows CarPlay in the tile on the home screen. You can use CarPlay there. | Version 0.1.12, on 29 December: CarPlay came into the tile, but it did not stay there. Version 0.1.13 corrects this. This is not tested in a car yet. |
+| **Pinch to zoom** | Tells your iPhone about two fingers. Thus you can zoom with two fingers in Maps. | Not tested in a car yet. |
 | **Large text** | Makes streets and letters larger. You see a smaller area. | Not tested in a car yet. |
 | **Icon bar** | Sets the position of the bar with the app icons in CarPlay (the dock): automatic, at the bottom, or at the side of the driver. | Not tested in a car yet. |
 | **Stormbreaker icon in CarPlay** | Goes back to the page of Stormbreaker. The driver display stays on. | Not tested in a car yet. |
@@ -35,7 +38,7 @@ Until version 0.1.9, the page also had four other tests. They gave their results
 | The test picture on the driver display | The picture was visible. |
 | The resize test | CarPlay became smaller and larger two times. A complete picture came after 0.2 to 0.5 seconds. |
 | The size button | The iPhone showed its own button with two arrows. Five taps out of five changed the size. |
-| The video test | The video decoder decoded two videos in turns. All 80 pictures were correct, and one picture took approximately 6 milliseconds. The driver display does not use this method yet. |
+| The video test | The video decoder decoded two videos in turns. All 80 pictures were correct, and one picture took approximately 6 milliseconds. Since version 0.1.12, the driver display uses this method. |
 
 All other functions come from **Mjolnir** (the name was Nemoplay up to version 0.1.13). Mjolnir shows CarPlay in full view, 748 × 856 pixels. Stormbreaker has its own number,
 name and folders. Thus you can install the two apps. **Only one of them can operate at a time.**
@@ -54,16 +57,16 @@ name and folders. Thus you can install the two apps. **Only one of them can oper
 > If a problem occurs, close the app. Then disconnect your iPhone and restart your head unit. The app changes only the memory, and a restart removes all changes.
 
 > [!IMPORTANT]
-> The log does not contain pictures of a map. But it contains times and technical data of your car. Do not give the log to persons that you do not know.
+> The log does not contain pictures of a map. But it contains times and technical data of your car. Do not give the log to persons that you do not know. To send it to the developer, refer to [Share your logs](#share-your-logs).
 
 - Park the car.
 - If a different version of Stormbreaker was open since the last start of your head unit, restart your head unit first.
 - Make sure that Mjolnir and Nemoplay are closed.
 - Open Stormbreaker. The full view opens automatically. If it does not open, tap **Open full view**.
 
-CarPlay opens when you tap **Open CarPlay**, or when you connect your iPhone while **Driver display** is on.
+CarPlay opens when you tap **Open CarPlay**, or when you connect your iPhone while **Driver display**, **Home tile** or **Pinch to zoom** is on. **Driver display** and **Home tile** cannot be on at the same time. **Pinch to zoom** operates alone or with one of them.
 To go back from CarPlay, tap the **Stormbreaker** icon in CarPlay. It is possibly not on the first page of icons. If you do not find it, push the button for the home screen. Then open the full view again.
-The icon stays until you disconnect your iPhone. It goes to Stormbreaker only while **Driver display** is on.
+The icon stays until you disconnect your iPhone. It goes to Stormbreaker only while **Driver display**, **Home tile** or **Pinch to zoom** is on.
 
 The log is in `\HDD3\homebrew\logs\Stormbreaker`.
 
@@ -72,7 +75,7 @@ The log is in `\HDD3\homebrew\logs\Stormbreaker`.
 1. Make the map of your car visible between the gauges.
 2. If you want larger streets and letters, tap **Large text: off**. The text changes to **Large text: on**.
 3. If you want a different position for the icons, tap **Icon bar: auto**. The text changes to **Icon bar: bottom** and then to **Icon bar: side**.
-4. Tap **Driver display: off**. The text changes to **Driver display: on**.
+4. Tap **Driver display: off**. The text changes to **Driver display: on**. **Smooth display** is on at the start. If you want the earlier method, set it to off before this step.
 5. Disconnect your iPhone, if it is connected. Then connect it. CarPlay opens automatically. Your iPhone gets the settings from steps 2 and 3 only when it connects.
 6. Open Apple Maps in CarPlay. Start a route, if possible.
 7. Look between the gauges.
@@ -83,18 +86,55 @@ The log is in `\HDD3\homebrew\logs\Stormbreaker`.
    - **Compass**: on or off.
 9. To stop, tap **Driver display: on** on the same page. The map of your car must come back.
 
+The app keeps your settings. If the driver display is on when you close the app, it is on again at the next start. Then only steps 1, 5 and 6 are necessary.
+Open Stormbreaker first, and connect your iPhone after that.
+**Home tile** and **Pinch to zoom** are off at each start.
+If the driver display stops because of a problem, the app tries again at the next start.
+If the app, your head unit or CarPlay stops suddenly two times while the driver display starts, the driver display is off at the next start. Tap **Driver display: off** to try again.
+
 If the driver display shows the full route, change the view of Apple Maps on the center screen. Apple Maps can show the full route on one screen and the next turn on the other one. This is known from an Audi. We did not see it in this car yet.
 
 | Result | Conclusion |
 |---|---|
 | The map of your car comes back for some seconds, and then the map from your iPhone is there again. | The processor was too slow for a short time. The log has the times. |
+| The map from your iPhone is late or does not move smoothly. | Disconnect your iPhone and connect it again. If this does not help, set **Smooth display** to off and do steps 4 and 5 again. |
 | "Your iPhone did not send a picture for the driver display." | Your iPhone knows about the second screen, but it did not send a map. If **Large text** was on, set it to off. Then turn on the driver display again. The log has more data. |
 | "The app did not find the map of your car on the driver display." | The map is off, or your car shows it in a different way. |
 | "The app cannot show the map of your car again." | Restart your head unit. |
 | "Restart your head unit before you use CarPlay again." | The memory of the CarPlay program was damaged. A restart corrects this. |
 | CarPlay does not connect, or there is no picture. | The method is not correct. The app stops this automatically after one minute. |
 
-The lines about the driver display start with `[map]`, `[gauge]`, `[icon]` and `[dim]` in the log.
+The log also shows when your iPhone or your car gets the sound. This can help if the music stops.
+The lines about the driver display start with `[map]`, `[gauge]`, `[icon]`, `[dim]`, `[second]` and `[two]` in the log.
+If the video chips draw the driver display, the log contains the line `THE UNIT'S CHIPS DRAW THE DRIVER DISPLAY`.
+
+## How to use the home tile
+
+1. Tap **Home tile: off**. The text changes to **Home tile: on**.
+2. Disconnect your iPhone, if it is connected. Then connect it. CarPlay opens automatically in full view.
+3. Push the button for the home screen. CarPlay continues in the tile. Its picture has 748 × 396 pixels.
+4. To go to full view, tap the resize button of your iPhone in CarPlay. You can also tap the **Stormbreaker** icon in CarPlay. To go back to the tile, push the button for the home screen.
+5. To stop, go to full view and tap the **Stormbreaker** icon in CarPlay. Then tap **Home tile: on** on the page of Stormbreaker.
+
+While the size changes, the tile shows the picture of Stormbreaker. It is not black. If this takes more than 3 seconds, you see the key **Open full view**.
+CarPlay stops when you open a different app or a different tile.
+
+| Result | Conclusion |
+|---|---|
+| CarPlay is not in the correct position, or a part of it is not visible. | The video layer is in a different position than we think. Send the log. |
+| A swipe in the tile moves the home screen. | The head unit takes the swipe before CarPlay gets it. |
+| There is no resize button in the tile. | Your iPhone possibly wants the button in the two areas. Tap the **Stormbreaker** icon in CarPlay. Send the log. |
+| The page tells you that your iPhone did not accept the size. | The home tile cannot operate with this iPhone. Full view operates as before. |
+
+## How to use two fingers
+
+1. Set **Pinch to zoom** to on. You can also turn on **Driver display** or **Home tile**, but this is not necessary.
+2. Disconnect your iPhone, if it is connected. Then connect it. Your iPhone gets the data about two fingers only when it connects.
+3. Open Apple Maps in CarPlay, and move two fingers apart. This needs iOS 26 or a later version. Other map apps must have this function too.
+
+If CarPlay ignores your fingers, turn off **Driver display** or **Home tile**, if one of them is on. Then set **Pinch to zoom** to off. Then disconnect your iPhone and connect it again.
+
+The lines about this start with `[touch]` in the log.
 
 ## How the test picture operates
 
@@ -113,12 +153,12 @@ In a car with the IHU 3.0, the second output showed one layer of 640 × 480 on 2
 
 ## How the map from the iPhone gets between the gauges
 
-The app uses the same method as in the resize test. But it tells your iPhone about a second screen of 640 × 384 pixels. Then the iPhone sends its map as a second video.
+The app uses the same method as in the resize test. But it tells your iPhone about a second screen. With **Smooth display: off**, this screen has 640 × 384 pixels. Then the iPhone sends its map as a second video.
 A project for the IHU 3.2, [Sensus-CarPlay-Core](https://github.com/nis057489/Sensus-CarPlay-Core), gets the map of the iPhone in this way.
 
 - [view/resize.c](view/resize.c) gets the video from the program `DiPO.exe`.
-- [view/gauge.c](view/gauge.c) decodes each picture on the processor, because the video decoder of the head unit has the large picture of CarPlay. It uses the H.264 decoder of
-  [FFmpeg](https://ffmpeg.org) in [third_party/ffmpeg](third_party/ffmpeg). CarPlay has priority. The app asks your iPhone for a maximum of 15 pictures each second.
+- [view/gauge.c](view/gauge.c) decodes each picture on the processor, until the video chips can do this. It uses the H.264 decoder of
+  [FFmpeg](https://ffmpeg.org) in [third_party/ffmpeg](third_party/ffmpeg). CarPlay has priority. With **Smooth display: off**, the app asks your iPhone for a maximum of 15 pictures each second.
   If the map is more than 1 second late, the app asks your iPhone for a complete new picture, at most one time in 10 seconds. The map continues, and when the new picture is there, the app goes to it immediately.
   If the map is more than 4 seconds late, the app discards the old pictures. If no complete picture comes in 3 seconds, the map of your car comes back until there is one. The projects mib2q-carplay-rgi and DiPlay use similar rules.
   Your iPhone tells the app how its colors are made. Until version 0.1.7, the app did not read this, and the colors of the map were too strong and too dark.
@@ -126,6 +166,7 @@ A project for the IHU 3.2, [Sensus-CarPlay-Core](https://github.com/nis057489/Se
   The program `NEventWatcher.exe` used the most time. Possibly it only measures how much time is free. The log of version 0.1.9 shows the priority of its threads, and this gives the answer.
 - **Zoom in** and **Zoom out** send the command `changeMapZoomLevel` to your iPhone. This comes from a different project, [DiPlay](https://github.com/shihabal3amri/DiPlay). We did not see its effect in this car yet.
 - [view/look.c](view/look.c) makes the address that tells your iPhone what to show. **View**, **Arrival time** and **Compass** change this address, and the app sends the command `showUI` again. The iPhone stays connected.
+- [view/keep.c](view/keep.c) writes your settings to a file, and reads them at the next start. The driver display can go on without a tap. For this reason, the app leaves a mark when it does something new: at its start, when your iPhone connects, and when the map comes. The app removes the mark after 20 to 60 seconds without a problem. If a mark is there after two starts, the driver display is off at the next start.
   The addresses come from DiPlay and from [mib2q-carplay-rgi](https://github.com/luka-dev/mib2q-carplay-rgi).
 - **Large text** asks your iPhone for a picture of 480 × 288 pixels, and [view/smooth.c](view/smooth.c) makes it larger. Streets and letters are larger, but less sharp. The processor has fewer pixels to decode.
   Your iPhone gets the size when it connects. Thus the button is available only while the driver display is off.
@@ -137,6 +178,25 @@ A project for the IHU 3.2, [Sensus-CarPlay-Core](https://github.com/nis057489/Se
 - If a picture is missing or your iPhone is disconnected, the map of your car comes back. Thus an old map does not stay between the gauges.
 
 [Android Auto+](https://github.com/aaayd/SensusAndroidAutoPlus) shows a live map on an IHU 3.0 with a similar method.
+
+## How the smooth display operates
+
+The head unit has one video decoder and one scaler. The decoder makes pictures from a video. The scaler changes their size and their colors. Until version 0.1.11, only CarPlay used them.
+The decoder accepts only one video at a time. Thus the app makes one video from two.
+
+- Your iPhone gets a second screen that is as large as CarPlay, 748 × 856 pixels. But the iPhone can draw only in a part of it: 640 × 384 pixels, or 480 × 288 pixels with **Large text**.
+- [view/turns.c](view/turns.c) puts the pictures of the two videos into one video, in turns. It writes only the start of each picture again. It does not encode the video again.
+  An iPhone marks some pictures of its video as "long-term". The decoder must keep these pictures until the iPhone replaces them. The app keeps this function for each of the two videos.
+- [view/graph30.c](view/graph30.c) gives a number to each picture. The decoder returns the number with the decoded picture. Thus the app knows which video the picture belongs to.
+- [view/scaler.c](view/scaler.c) tells the scaler to draw the part with the map into the memory of the driver display. The method comes from Mjolnir, where it draws CarPlay. The function is called Odinforce there.
+- [view/second.c](view/second.c) makes sure that the result is correct. At first, the processor draws the map as before. The app compares each eighth picture from the chips with the picture from the processor. You cannot see this.
+  After five correct pictures, the chips draw the map, and the processor stops this work.
+
+If the chips are not available, the processor continues. For example, this occurs when the reversing camera is on. The app then asks your iPhone for a complete picture immediately. In all other conditions, the app asks at most one time in 10 seconds.
+If the pictures are not correct, or if the scaler refuses them, the app writes this into a small file. Then this version of the app does not use the chips again.
+If the app stops two times during the first 20 seconds of this method, the result is the same.
+
+If the map changes from light to dark, or from dark to light, the processor makes a soft change in 0.6 seconds. The map does not move during this time. After that, the chips continue. If the memory of the display is too slow for this, the map changes immediately. The log then shows this.
 
 ## How the resize test operates
 
@@ -164,6 +224,21 @@ This comes from the analysis of iOS 27 by a different project, [mib2q-carplay-rg
 When you tap the button, the iPhone sends the command `requestViewArea`. We learned this from a different project, [xcertplay](https://github.com/shilapi/xcertplay). In this car, the command contains the number of the area as `viewAreaIndex`. The library of the car does not know this command. It only writes the name into its log.
 The code in `DiPO.exe` sees the command before the library does, and writes down which area the iPhone wants. It changes nothing. Then the app tells the iPhone to use this area, in the same way as in the resize test.
 If the app cannot read which area the iPhone wants, it uses the other one, because there are only two. The log contains the first 192 bytes of the command.
+
+## How the home tile operates
+
+When your iPhone connects, it gets two areas: the full one and one of 748 × 396 pixels. The app tells your iPhone which area to use, as in the resize test.
+The iPhone gets the request for its resize button only for the small area. In full view, a tap could do nothing: the head unit has no function that lets an app go to the home screen.
+The picture keeps its size of 748 × 856 pixels. The iPhone draws only in its upper left part. The app shows only this part, pixel by pixel.
+The picture is visible only when the iPhone draws for the current position. If the iPhone does not answer, full view shows the available picture after 5 seconds.
+
+## How two fingers operate
+
+The library of the car tells the iPhone about a touch screen for one finger. The head unit itself can see two fingers.
+The code in `DiPO.exe` replaces the description of the touch screen with one for two fingers. At the same moment, it changes one pointer in the memory of the library. Thus each touch goes through this code.
+The code adds the second finger to the data of the first one. The app gets its position from the memory of `DiPO.exe`.
+If the library is different from the one we know, the code changes nothing, and CarPlay operates with one finger.
+The library sets its own pointer again when an iPhone connects. If the function is off then, the pointer does not change.
 
 ## How the icon and the icon bar operate
 
@@ -197,6 +272,49 @@ with the same messages as the software of the car. [view/chip_test.c](view/chip_
 The test stops if an answer takes more than one second, if you connect your iPhone, or if the camera or a call uses the screen.
 The app writes two small files during the test. If the app stops suddenly, the next start tells you to restart the head unit. Version 0.1.10 also does this, if an earlier version stopped.
 
+## Share your logs
+
+You can send the logs of Stormbreaker to its developer.
+
+1. Open Stormbreaker in full view. If CarPlay is open, tap the **Stormbreaker** icon in CarPlay.
+2. Tap **Share your logs**.
+3. Tap **Share**. The head unit must have an internet connection.
+4. The screen shows the name of your car, for example FALCON. Make a note of this name.
+5. When you write to us about the problem, tell us this name.
+
+If you do not have an internet connection, connect a USB stick. Then tap **Save to USB**. Stormbreaker writes one text file into the folder
+`Stormbreaker-logs` on the stick.
+
+Stormbreaker sends this data:
+
+* The logs of the last three runs, and the record of the last steps of Stormbreaker. They show what Stormbreaker did, when it did this, and where
+  you touched the screen.
+* Technical data of the driver display and of the home tile. For example, it shows how many pictures came, and what your iPhone answered about their size.
+  Stormbreaker removes the hardware address of your iPhone.
+* The names of the files in the data folder of Stormbreaker.
+* A code that Stormbreaker calculates from the VIN of your car (SHA-256). The code of your car is always the same. Mjolnir uses the same code, thus your car has
+  one name for the two apps. Stormbreaker does not send the VIN. But a person who has the code and tries many VINs can find the VIN of your car. If Stormbreaker cannot read the VIN, it uses a random number.
+* The versions of Stormbreaker and of the head unit, the settings of Stormbreaker, and the type of the last problem.
+
+The logs do not contain pictures, text or places from your iPhone. They contain the colors of a small number of points, to find problems with the
+picture. If you typed in CarPlay, the touches can show what you typed.
+
+Stormbreaker sends logs only when you tap **Share**. If you sent logs before, Stormbreaker asks the server for a message one time each day. It
+then sends the code, the version of Stormbreaker and the type of the last problem, but no logs.
+
+The message shows on the page of Stormbreaker. For example, it can tell you about a new version. To open Homebrew (SPAppstore) and update
+Stormbreaker, tap **Update**. To see the message again on a different day, tap **Later**. If there is a message when you open Stormbreaker, CarPlay
+opens after you tap **Later** or **OK**.
+
+Only the developer of Stormbreaker can read the data. The server is from Cloudflare. It does not keep your internet address. If you want us to
+remove your data, tell us the name of your car.
+
+The server keeps the logs for a maximum of 90 days, and one line about each report for one year. It keeps the code and the name of your
+car for one year after your last report. After that, the data stays in the backup of Cloudflare for 30 days.
+
+To send logs or to ask for a message, Stormbreaker opens the firewall of the head unit. It opens TCP port 443 for secure connections and
+UDP port 53 to find the address of its server. After that, it closes the firewall again.
+
 ## How to build and test the app
 
 Install the tools:
@@ -209,15 +327,22 @@ pip install ziglang pillow "unicorn>=2" PySide6
 |---|---|
 | `python build.py` | Makes the package folder, `build/pkg`. |
 | `python tests/test_package.py` | Examines the package. Run `tests/desk/build.sh` first. |
-| `python tests/test_unit.py` | Runs the app in an ARM emulator. Run `tests/desk/build.sh` and `NEMFAKEGRAPH=1 python build.py` first. The tests that start with `resize` and `gauge`, and `dimresize`, also use the library of the car. The tests that start with `chip` use a simulated decoder. |
+| `python tests/test_unit.py` | Runs the app in an ARM emulator. Run `tests/desk/build.sh` and `NEMFAKEGRAPH=1 python build.py` first. The tests that start with `resize` and `gauge`, and `dimresize`, also use the library of the car. The tests that start with `chip` use a simulated decoder. The tests that start with `second` use a simulated decoder and a simulated scaler, and FFmpeg is necessary. |
 | `python tests/test_page.py` | Tests the page. |
+| `python tests/walk_page.py` | Does random steps on the page and compares each state with the rules. |
+| `python tests/pack_test.py` | Tests the code that makes the logs smaller. |
 | `python tests/graph30.py` | Tests the code for the decoder and the video plane. |
+| `python tests/turns_test.py` | Compares each picture of the common video with the same picture of its own video. FFmpeg is necessary. |
 | `python tests/desk/test_desk.py` | Tests the code for `DiPO.exe` with the library of the car and a simulated iPhone. Run `tests/desk/build.sh` first. |
 | `python tests/desk/mutate.py` | Puts errors into the code for `DiPO.exe`, one at a time. The tests must find them. |
 | `python tests/break_resize.py` | Does the same with `view/resize.c`. |
 | `python tests/break_dim.py` | Does the same with `view/dim.c`. |
-| `python tests/break_gauge.py` | Does the same with the map between the gauges. |
+| `python tests/break_gauge.py` | Does the same with the map between the gauges and with `view/keep.c`. |
 | `python tests/break_chip.py` | Does the same with the video test. |
+| `python tests/break_second.py` | Does the same with the smooth display. |
+| `python tests/break_stay.py` | Does the same with the functions that keep the CarPlay page of the car closed after the reversing camera or a call. |
+| `python tests/break_turns.py` | Does the same with the common video. |
+| `python tests/break_report.py` | Does the same with the logs that you send, the messages and the page. |
 | `python tests/data/make_map.py` | Makes the videos for the tests of the map. FFmpeg is necessary. |
 | `python tests/data/make_chip.py` | Makes the three videos for the video test. FFmpeg is necessary. |
 

@@ -2,7 +2,7 @@
 
 The expected values are written out here by hand; none is taken from our code. Every story ends with the same look around: the library's code is as it was, none of our threads or sockets
 is left, and the app's own memory has been taken away since the installation, so that whatever still needs it would have stopped the story."""
-import copy, functools, hashlib, os, time, struct, sys, traceback
+import copy, functools, hashlib, os, time, struct, sys, tempfile, traceback
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import bench, windows
 from car import *
@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); DLL = os.environ.get('DESK_DL
 MAP_UUID = 'b8000000-3030-4d41-8000-0000000000b8'; MAP_URL = 'maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topAligned'
 FRONT = 12288                                           # our code and what it keeps, in whole pages
 ROOM = FRONT + (512 << 10) + (1 << 20) + (64 << 10)     # and behind it the map's pictures, twice, and the icon's
-HOOKS = 10                                              # how many ways lead into our code, inside30.h
+HOOKS = 11                                              # how many ways lead into our code, inside30.h
 COMMAND = ('POST /command RTSP/1.0', 'application/x-apple-binary-plist')
 STORIES = {}
 def story(f): STORIES[f.__name__] = f; return f
@@ -118,6 +118,11 @@ def offer_resize(): offers(with_areas, ['viewAreas'], map=0)
 @story
 def offer_map(): offers(with_map, ['altScreen', 'viewAreas'], resize=0)
 @story
+def offer_inner():                                       # the map has CarPlay's size, and the iPhone draws in the middle of it
+    def inner(i): d = with_map(i); d['displays'][1].update(widthPixels=748, heightPixels=856, widthPhysical=134, heightPhysical=154, viewAreas=[area(48, 240, 640, 384, (144, 256, 448, 352))]); return d
+    offers(inner, ['altScreen', 'viewAreas'], resize=0, size=(748, 856, 134, 154), inner=(48, 240, 640, 384), safe=(144, 256, 448, 352))
+    t = Try(resize=0, size=(748, 856, 134, 154), inner=(48, 240, 640, 384), safe=(144, 256, 448, 352)); t.call(types=((110, 1), (111, 2))); same('what it was told of the size is noted, and of the part in it', t.get('told_width', 'told_area'), (748, 640)); t.end()
+@story
 def offer_both(): offers(lambda i: with_map(with_areas(i)), ['altScreen', 'viewAreas'])
 @story
 def offer_other_area(): offers(lambda i: with_areas(i, small=(100, 56, 500, 300)), ['viewAreas'], map=0, small=(100, 56, 500, 300))
@@ -139,9 +144,9 @@ def offer_area_that_does_not_fit():
     t.call(); same('/info', t.info, p.info); same('error', t.get('error'), 3); t.end()
 
 # ---- the iPhone's button for the size ----
-def with_button(info):
+def with_button(info, first=0):
     d = with_areas(info)
-    for a in d['displays'][0]['viewAreas']: a['viewAreaTransitionControl'] = True
+    for a in d['displays'][0]['viewAreas'][first:]: a['viewAreaTransitionControl'] = True
     return d
 def PNG(n): return b'\x89PNG\r\n\x1a\n' + bytes((i * n + n) & 255 for i in range(90 + n))
 PICTURES = (PNG(7) * 9, 120), (PNG(11) * 21 + b'x', 180), (PNG(5) * 33 + b'xyz', 256)
@@ -152,6 +157,10 @@ def asks(p, *params): return p.good('POST', '/command', {'type': 'requestViewAre
 def noted(t): return t.get('asks', 'ask_area', 'ask_how')
 @story
 def offer_button(): offers(with_button, ['viewAreas'], map=0, button=1)
+@story
+def offer_button_in_small():
+    """only where a tap on it can do something: in the small area, as with the tile"""
+    offers(lambda i: with_button(i, 1), ['viewAreas'], map=0, button=2); offers(lambda i: with_map(with_button(i, 1)), ['altScreen', 'viewAreas'], button=2)
 @story
 def offer_button_and_map(): offers(lambda i: with_map(with_button(i)), ['altScreen', 'viewAreas'], button=1)
 @story
@@ -428,7 +437,7 @@ def session_iphone_comes_back():
         t = Try(); c = t.car; old = t.call(types=((110, 1), (111, 2))); old.answers = not late; t.a.put('area_wanted', 1); t.run(); same('the first', old.commands, [switch(1)]); windows.arrive(c, t.line[110], b''); ends = []; c.tap(c.lib + 0x3CCEC, lambda b: ends.append(b.reg(0)))
         new = t.call(types=((110, 3), (111, 4))); t.run(); same('/info', t.info, with_map(with_areas(q.info, first=1))); same('SETUP', t.hello['enabledFeatures'], ['altScreen', 'viewAreas']); same('streams', set(t.port), {110, 111}); same('the car shuts the old line itself', old.line in c.sockets, False); t.run(400)
         same('still there', (t.get('session') != 0, t.get('error'), len(old.commands)), (True, 0, 1)); s = Stream(4); new.send(t.port[111], s.picture(b'abcd')); t.a.put('area_wanted', 0); t.run(); same('the second', [x for x in new.commands if x == switch(0)], [switch(0)]); same('its map', records(t, t.get('start')), [(0, b'abcd')])
-        t.end(); same('both have ended, each once', (len(ends), len(set(ends))), (2, 2))
+        t.end(); same('one has ended, once: the touch screen keeps the old one, as it does without us', (len(ends), len(set(ends))), (1, 1))
 @story
 def session_late_answers():
     """an answer to a command of the session before comes when the new one has a command of its own under way. The stand-in gives the library's own function for answers what it gets then"""
@@ -671,7 +680,7 @@ def icon_offer():
 @story
 def icon_alone():
     """without any test: nothing else is told, neither areas nor a feature"""
-    p = plain(); t = Try(resize=0, map=0, icon=1, pictures=PICTURES); t.call(); same('/info', t.info, with_icon(p.info)); same('SETUP', sorted(t.hello), sorted(p.hello)); t.p.good('POST', '/command', {'type': 'requestUI'}); same('a tap', t.get('home_taps', 'error'), (1, 0)); t.end()
+    p = plain(); t = Try(resize=0, map=0, icon=1, pictures=PICTURES); t.call(); same('/info', t.info, with_icon(p.info)); same('SETUP', sorted(t.hello), sorted(p.hello)); t.p.good('POST', '/command', {'type': 'requestUI'}); same('a tap', t.get('home_taps', 'error'), (1, 0)); same('no thread of ours', t.get('telling', 'reading'), (0, 0)); t.end()
 @story
 def icon_not_wanted():
     """without the wish all is the car's own, also the function for a tap; without a picture there is no icon at all"""
@@ -696,6 +705,14 @@ def install_of_another_version():
     """what another version has left there: its pointers are taken out of the server, and nothing else is written, as its wishes are somewhere else"""
     t = Try(); t.call(); c = t.car; a = App(c, DLL); a.there = t.a.there; same('ours', a.same(), 1); c.w32(a.there + a.at['build'], c.r32(a.there + a.at['build']) + 1); same('another one', a.same(), 0); before, c.pokes[:] = c.read(a.there, FRONT), []
     same('taken out', a.remove(), 1); same('its memory', c.read(a.there, FRONT) == before, True); same("the server's pointers", (c.r32(c.server + 0x1C) - c.lib, c.r32(c.server + 0x24) - c.lib), (0x3C8E0, 0x3F704)); same('what was written', sorted(x - c.server for x, d in c.pokes), [0x1C, 0x24]); a.there = 0x41800000; same('nothing there', a.same(), 0)
+NAME = b'Stormbreaker'                                  # the words of the app, resize/install30.c
+@story
+def install_of_the_other_app():
+    """another app with the very same code, and another name for its icon: neither takes the other one's code for its own"""
+    with open(DLL, 'rb') as f: d = f.read()
+    same('the name is there once', d.count(NAME), 1)
+    with tempfile.NamedTemporaryFile(suffix='.dll') as f:
+        f.write(d.replace(NAME, NAME[::-1])); f.flush(); t = Try(icon=1, pictures=PICTURES); c = t.car; a = App(c, f.name); a.there = t.a.there; same('not its own', a.same(), 0); a.wish(icon=1, pictures=PICTURES); same('an older one is there', a.install(), -7); same('nothing is written', c.pokes, [])
 @story
 def icon_wished_later():
     """our code is there from a test without the icon and the dock, and now both are wished for, and then no more: in the same memory, with the pictures that were brought at first"""
@@ -720,10 +737,108 @@ def dock_offer():
     for edge in (0, 3, 2 ** 32 - 1): offers(with_areas, ['viewAreas'], map=0, dock=edge)
     offers(with_map, ['altScreen', 'viewAreas'], resize=0, dock=1)
     for edge in (0, 1, 2): t = Try(map=0, dock=edge); t.call(); same('told', t.get('told_dock'), edge); t.end()
+# ---- two fingers ----
+TOUCH, SCREEN, DOWN = 0x3B22C, 'Virtual Touch Screen', 1 << 31
+def fields(descriptor):
+    """what a report has, in its order: (which finger, usage, bits, largest value), as the iPhone reads it. Usage None: bits that say nothing"""
+    out, page, usage, size, count, top, depth, finger, i = [], 0, [], 0, 0, 0, 0, -1, 0
+    while i < len(descriptor):
+        t = descriptor[i]; n = (0, 1, 2, 4)[t & 3]; v = int.from_bytes(descriptor[i + 1:i + 1 + n], 'little'); i += 1 + n; k = t & 0xFC
+        if k == 0x04: page = v
+        elif k == 0x08: usage.append(page << 16 | v)
+        elif k == 0x74: size = v
+        elif k == 0x94: count = v
+        elif k == 0x24: top = v
+        elif k == 0x14: same('smallest value', v, 0)
+        elif k == 0xA0: depth += 1; finger += usage == [0xD0022]; usage = []
+        elif k == 0xC0: depth -= 1
+        elif k == 0x80:
+            if v & 1: out.append((finger, None, size * count, 0))
+            else: same('one usage for each', len(usage), count); out += [(finger, u, size, top) for u in usage]
+            usage = []
+        else: raise Wrong('a part of the description that nobody knows: %02x' % t)
+    same('all that is begun ends', depth, 0); return out
+NUMBER, TIP, X, Y = 0xD0038, 0xD0033, 0x10030, 0x10031
+TWO = [f for n in (0, 1) for f in ((n, NUMBER, 8, 1), (n, TIP, 1, 1), (n, None, 7, 0), (n, X, 16, 32767), (n, Y, 16, 32767))]
+def screen_of(info): return next(h for h in info['hidDevices'] if h['name'] == SCREEN)
+def with_fingers(info): d = copy.deepcopy(info); screen_of(d)['hidDescriptor'] = 'two'; return d
+def without(info): d = copy.deepcopy(info); same('what a report has', fields(screen_of(d)['hidDescriptor']), TWO); screen_of(d)['hidDescriptor'] = 'two'; return d
+def touch(t, down, x, y):
+    """the car passes the first finger on: what the iPhone gets"""
+    n = len(t.p.commands); same('dipo_ui_touch_event', t.car.L(TOUCH, t.car.client, down, x, y), 0); t.run(40); got = [c for c in t.p.commands[n:] if c[2]['type'] == 'hidSendReport']; same('one report', len(got), 1); same('of the screen', got[0][2]['uuid'], screen_of(t.info)['uuid']); return got[0][2]['hidReport']
+def read(report): same('bytes', len(report), 12); return [struct.unpack_from('<2B2H', report, 6 * i) for i in (0, 1)]
+at = lambda x, y: (x * 32767 // 748, y * 32767 // 856)
+second = lambda x, y, down=DOWN: down | at(x, y)[1] << 15 | at(x, y)[0]
+@story
+def bench_touch():
+    """the car without us: one finger, as its own description says"""
+    t = plain_open(); same('what a report has', fields(screen_of(t.info)['hidDescriptor']), [(0, TIP, 1, 1), (0, None, 7, 0), (0, X, 16, 32767), (0, Y, 16, 32767)])
+    for d, x, y in ((1, 374, 428), (1, 0, 0), (0, 748, 856)): same('a finger', touch(t, d, x, y), struct.pack('<B2H', d, *at(x, y)))
+    t.end()
+def plain_open(**wish): t = Try(app=bool(wish), **wish); t.call(); return t
+@story
+def fingers_offer():
+    """the screen is described with two fingers, all else stays: alone, and with all that there is besides"""
+    p = plain()
+    for wish, want in ((dict(resize=0, map=0), lambda i: i), (dict(map=0), with_areas), (dict(), lambda i: with_map(with_areas(i)))):
+        t = Try(fingers=1, **wish); t.call(); same('/info', without(t.info), with_fingers(want(p.info))); same('/info once more', t.p.info(), t.info); same('told, error', t.get('fingers', 'error'), (2, 0)); t.end()
+@story
+def fingers_one():
+    """a single finger is what it was, in the new form"""
+    t = plain_open(map=0, fingers=1)
+    for d, x, y in ((1, 374, 428), (1, 0, 0), (1, 748, 856), (0, 748, 856)): same('a finger', read(touch(t, d, x, y)), [(0, d, *at(x, y)), (1, 0, 0, 0)])
+    same('none with two', t.get('second_reports'), 0); t.end()
+@story
+def fingers_two():
+    """a pinch: the second finger comes, moves and goes. It is reported up where it was last, not in a corner"""
+    t = plain_open(map=0, fingers=1); a = t.a; same('the first one', read(touch(t, 1, 300, 400))[1], (1, 0, 0, 0))
+    a.put('second', second(400, 500)); same('both', read(touch(t, 1, 300, 400)), [(0, 1, *at(300, 400)), (1, 1, *at(400, 500))]); a.put('second', second(748, 856)); same('both move', read(touch(t, 1, 200, 300)), [(0, 1, *at(200, 300)), (1, 1, 32767, 32767)])
+    a.put('second', second(10, 20, 0)); same('the second one is up', read(touch(t, 1, 200, 300)), [(0, 1, *at(200, 300)), (1, 0, 32767, 32767)]); a.put('second', second(100, 100)); same('and down again', read(touch(t, 1, 200, 300))[1], (1, 1, *at(100, 100)))
+    same('the first one goes: both are up', read(touch(t, 0, 210, 310)), [(0, 0, *at(210, 310)), (1, 0, *at(100, 100))]); same('with two', t.get('second_reports'), 3); t.end()
+@story
+def fingers_not_for_ever():
+    """the app has ended with the second finger down, or is late: the next touch is one finger"""
+    t = plain_open(map=0, fingers=1); touch(t, 1, 300, 400); t.a.put('second', second(400, 500)); touch(t, 1, 300, 400); touch(t, 0, 300, 400); t.a.put('second', second(400, 500))
+    same('a new touch', read(touch(t, 1, 10, 10)), [(0, 1, *at(10, 10)), (1, 0, *at(400, 500))]); same('and it stays so', read(touch(t, 1, 11, 11))[1][1], 0); touch(t, 0, 11, 11); t.end()
+@story
+def fingers_not_wished():
+    """without the wish all is the car's: the description, the report and the pointer; and a wish that comes later counts from the next connection"""
+    p = plain(); t = plain_open(map=0); device = lambda: t.car.r32(t.car.r32(t.car.client + 0x28) + 0x14) - t.car.lib; same('/info', t.info, with_areas(p.info)); t.a.put('second', second(1, 1)); same('a finger', touch(t, 1, 374, 428), struct.pack('<B2H', 1, *at(374, 428))); same('the pointer', device(), 0x1910)
+    t.a.put('fingers_on', 1); same('/info now', t.p.info(), t.info); same('a finger now', len(touch(t, 0, 374, 428)), 5); t.end(); t.call(); same('/info after', without(t.info), with_fingers(with_areas(p.info))); same('a finger after', len(touch(t, 1, 1, 1)), 12)
+    t.a.put('fingers_on', 0); same('taken back: this iPhone goes on with two', len(touch(t, 0, 1, 1)), 12); t.end(); t.call(); same('and the next one has the car\'s own', t.info, with_areas(p.info)); same('a finger', len(touch(t, 1, 1, 1)), 5); same('the pointer', device(), 0x1910); t.end()
+@story
+def fingers_again():
+    """an app that comes back finds its code, and its wish gets there; one that has ended leaves the car's own to the next iPhone, and the one that is there goes on"""
+    p = plain(); t = Try(map=0); t.call(); t.end(); a = App(t.car, DLL); a.wish(map=0, fingers=1); a.there = t.a.there; same('again', a.install(), 1); t.a = a; t.call(); same('/info', without(t.info), with_fingers(with_areas(p.info)))
+    same('it ends', a.remove(), 1); a.gone(); same('a finger', read(touch(t, 1, 5, 5)), [(0, 1, *at(5, 5)), (1, 0, 0, 0)]); touch(t, 0, 5, 5); t.end(); t.call(); same('/info of the next one', t.info, p.info); same('its finger', len(touch(t, 1, 5, 5)), 5); t.end()
+@story
+def fingers_without_a_screen():
+    """the library has no touch screen, or another one has its pointer: the iPhone is told nothing new, and that is noted"""
+    p = plain(); t = Try(map=0, fingers=1); c = t.car; other = c.stub('dipo_told')
+    c.tap(c.lib + 0x100014A0 - 0x10000000, lambda b: c.w32(c.r32(c.client + 0x28) + 0x14, other)); t.call(); same('/info', t.info, with_areas(p.info)); same('noted', t.get('fingers', 'error'), (3, 16)); same('left as it is', c.r32(c.r32(c.client + 0x28) + 0x14), other)
+@story
+def fingers_short_of_memory():
+    """a second /info for which there is too little memory: whether the iPhone hears of one finger then or of two, what a finger sends has that form"""
+    seen, n = set(), 1
+    while True:
+        t = plain_open(resize=0, map=0, fingers=1); c = t.car; count, inside = [0], [None]
+        def give(b):
+            if inside[0] and b.now['name'] == inside[0]: count[0] += 1; return count[0] == n
+        c.tap(t.a.there + t.a.hook('inside_info'), lambda b: inside.__setitem__(0, b.now['name'])); t.a.leaves('inside_info', lambda: inside.__setitem__(0, None))
+        c.short = give; info = t.p.info(); c.short = None; seen.add((len(screen_of(info)['hidDescriptor']), len(touch(t, 1, 5, 5)))); t.end()
+        if count[0] < n: break
+        n += 1
+    same('requests tried', n > 1, True); same('the forms fit each other, and both were there', seen, {(119, 12), (62, 5)})
+@story
+def fingers_lose_no_memory():
+    t = plain_open(map=0, fingers=1); used = []
+    for _ in range(6):
+        t.p.info(); touch(t, 1, 5, 5); t.a.put('second', second(9, 9)); touch(t, 1, 6, 6); touch(t, 0, 6, 6); used.append((sum(t.car.live.values()), len(t.car.live)))
+    same('memory in use', set(used[1:]), {used[1]}); t.end()
 @story
 def install_bad_wishes():
     for small in ((0, 0, 749, 428), (0, 0, 748, 857), (1, 0, 748, 428), (0, 429, 748, 428), (0, 0, 0, 428), (0, 0, 748, 0), (748, 0, 1, 1), (0, 0, 2 ** 32 - 1, 1), (2, 0, 2 ** 32 - 2, 1)): refused(-6, small=small)
-    refused(-6, safe=(96, 40, 448, 352)); refused(-6, size=(0, 0, 115, 69)); refused(-6, fps=0); refused(-6, size=(640, 384, 0, 69))
+    refused(-6, inner=(0, 0, 640, 385)); refused(-6, inner=(1, 0, 640, 384)); refused(-6, inner=(0, 0, 0, 384)); refused(-6, safe=(96, 40, 448, 352)); refused(-6, size=(0, 0, 115, 69)); refused(-6, fps=0); refused(-6, size=(640, 384, 0, 69))
     for wish in (dict(resize=0, small=(0, 0, 0, 0)), dict(map=0, fps=0)): Try(serve=False, **wish)
 
 USUAL = bench.SLICE, bench.LIMIT

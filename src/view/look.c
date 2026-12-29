@@ -4,16 +4,16 @@
  * BYD), the rest by mib2q-carplay-rgi (docs/cluster-and-rgi/THIRD_PARTY_NAV_APPS.md, read in iOS 26.6 and 27). There, Apple Maps went on showing the arrival time beside the map with the next turn after "no". */
 #include "unit.h"
 
-static volatile int is[LOOK_CHOICES] = { [LOOK_ARRIVAL] = 1 };
+static volatile int is[LOOK_CHOICES] = { [LOOK_ARRIVAL] = 1 };      /* SMOOTH goes with the speed that is chosen, see resize.c */
 static volatile u32 changes;
 
 void look_choose(int what, int value)
 {
-  static const int MOST[LOOK_CHOICES] = { [LOOK_VIEW] = VIEWS - 1, [LOOK_ARRIVAL] = 1, [LOOK_COMPASS] = 1, [LOOK_LARGE] = 1, [LOOK_DOCK] = 2 };
+  static const int MOST[LOOK_CHOICES] = { [LOOK_VIEW] = VIEWS - 1, [LOOK_ARRIVAL] = 1, [LOOK_COMPASS] = 1, [LOOK_LARGE] = 1, [LOOK_DOCK] = 2, [LOOK_FINGERS] = 1, [LOOK_SMOOTH] = 1 };
   if (what < 0 || what >= LOOK_CHOICES || value < 0 || value > MOST[what]) { LOGE("[look] there is no choice %d with %d", what, value); return; }
   is[what] = value;
   changes++;
-  LOG("[look] view %d, arrival time %d, compass %d, large %d; CarPlay's dock %d", is[LOOK_VIEW], is[LOOK_ARRIVAL], is[LOOK_COMPASS], is[LOOK_LARGE], is[LOOK_DOCK]);
+  LOG("[look] view %d, arrival time %d, compass %d, large %d; CarPlay's dock %d, two fingers %d; smooth %d", is[LOOK_VIEW], is[LOOK_ARRIVAL], is[LOOK_COMPASS], is[LOOK_LARGE], is[LOOK_DOCK], is[LOOK_FINGERS], is[LOOK_SMOOTH]);
 }
 int look_is(int what) { return is[what]; }
 u32 look_changes(void) { return changes; }

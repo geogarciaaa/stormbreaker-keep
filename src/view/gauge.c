@@ -3,6 +3,7 @@
  *   resize.c, on the thread of carplay.c -> a queue here -> [one thread] -> FFmpeg's decoder (h264/, third_party/ffmpeg), on the processor -> dim_live_draw
  *
  * On the processor, as the unit's own decoder has CarPlay's large picture. That one goes first: this thread is less urgent than any of its threads, and waits while pictures wait there.
+ * Since 0.1.12 the processor only begins: the same pictures go into the unit's decoder as well, in turns with CarPlay's, and once second.c has seen that the unit's chips draw them right, they do it alone.
  *
  * An iPhone sends one whole picture by itself, the first. All others need the one before. So each is decoded; what is late is only not drawn. If one is missing, nothing is shown until a
  * whole one comes, which resize.c asks the iPhone for (gauge_needs_whole). The car's own map is back whenever ours would stand still for long: a map that stands still looks as if it were true.
@@ -12,6 +13,7 @@
 #include "unit.h"
 #include "graph30.h"
 #include "smooth.h"
+#include "second.h"
 
 enum { ROOM = 2 << 20, ITEMS = 256, ROW = 64 };        /* bytes and pictures that can wait; each begins at a multiple of ROW */
 enum { MIDDLE_WAITS = 6, YIELD_MS = 5, YIELD_MOST = 4 };      /* so many pictures may wait for the unit's decoder before this thread steps aside; for how long at most, before each picture */
@@ -20,14 +22,13 @@ enum { PASS_MOST = 3 };                                /* so many may be left un
 enum { LATE_MS = 1000, TOO_LATE_MS = 4000 };           /* a picture has waited so long: a whole one is asked for; what waits is thrown away, and nothing as old is shown */
 enum { PROGRAMS_EACH = 2 };                            /* with every so manieth line about the map the log says which programs had the processor */
 enum { STILL_MS = 3000 };                              /* so long the last picture stays after the stream broke */
-enum { FADE_STEP_MS = 50 };                            /* a soft change goes on so often, also if the iPhone sends nothing new */
 enum { BUSY_TEXT = 40 };
 enum { COLOURS_EACH = 150, ACROSS = 4, DOWN = 3, COLOUR_TEXT = 8 };      /* after so many pictures the log says what colours the iPhone sent at 4 x 3 places; how long the text for one is */
 enum { AGAIN_MS = 2000 };                              /* the display is busy with the test picture: until it is asked for again */
 enum { SAY_MS = 5000, IDLE_MS = 250, CLOSE_MS = 3000, PRIORITY = 252, STACK_BYTES = 256 << 10, STACK_PAGES = 40 };
 enum { SETS = 1024, FIRST_SET = 5, SET_COUNT = 31, HEAD = 4 };      /* the stream's settings: bytes at most; where the number of the first kind is, and its bits; a start code */
 
-volatile int gauge_state, gauge_shown, gauge_needs_whole, gauge_hidden;
+volatile int gauge_state, gauge_shown, gauge_needs_whole, gauge_ask_now, gauge_hidden;
 static lock lk;
 static HANDLE work;
 static u8 *room;
@@ -36,6 +37,7 @@ static u32 in, out, end, whole_at;                     /* counted on, `out` by t
 static volatile int on, closed = 1;                    /* on: from gauge_begin to gauge_end; closed: the thread has nothing open, and will open nothing before the next gauge_begin */
 static volatile u32 stream;                            /* counts the streams, so that nothing of the last one is taken for the new one's */
 static int gap, ended;                                 /* for the next item; the app ends */
+static u32 part[4];                                    /* see gauge_part(); of the thread of carplay.c until the first stream begins */
 static volatile int rests, expects;                    /* the iPhone is gone or sends nothing more: the car's map comes back; the iPhone was told to go on after a pause */
 
 /* ---- from the thread of carplay.c ---- */
@@ -54,6 +56,7 @@ int gauge_begin(void)
   lock_in(&lk); stream++; rests = expects = 0; gauge_state = GAUGE_OFF; gauge_shown = 0; gauge_needs_whole = 0; gap = 0; closed = 0; on = 1; lock_out(&lk);
   return 1;
 }
+void gauge_part(const u32 is[4]) { memcpy(part, is, sizeof part); }
 void gauge_stream(void)                                /* a new one begins */
 {
   if (!on) return;
@@ -113,10 +116,11 @@ void gauge_close(void)                                 /* before the app ends: u
 }
 
 /* ---- the thread ---- */
-static u8 sets[SETS + SOFT_PADDING];                   /* the newest settings, with start codes: also for a decoder that has to be opened again */
+static u8 sets[SETS + SOFT_PADDING], lengths[SETS];    /* the newest settings, with start codes: also for a decoder that has to be opened again; and with their lengths in front, for the unit's decoder */
 static u32 sets_n, seen_stream, still_since, asked_at, lines;
 static int decoder, display, blind, late, passed, hurried;      /* blind: only a whole picture helps; late: until the thread has caught up again */
-static struct { u32 since, came, drawn, same, passed, yields, hurries, late, thrown, left_out, bytes, decode, decode_most, draw, draw_most, late_most, gap_most; } sum;
+enum { GAP_45 = 25, GAP_30 = 38, GAP_20 = 55, GAPS = 4 };     /* ms between two pictures on the display: as with 45 a second or more, 30, 20, fewer */
+static struct { u32 since, came, drawn, same, passed, yields, hurries, late, thrown, left_out, bytes, decode, decode_most, draw, draw_most, late_most, gap_most, gaps[GAPS]; } sum;
 static u32 drawn_at;                                   /* when the last picture was led to the display; 0: none yet, or a pause was between */
 
 /* An "avcC" record: some bytes, then how many settings of the first kind, each with its length in two bytes, then how many of the second kind */
@@ -130,11 +134,12 @@ static int settings(const u8 *a, u32 n)
       u32 l = (u32)a[k] << 8 | a[k + 1];
       k += 2;
       if (l > n - k || o + HEAD + l > SETS) return 0;
-      memset(sets + o, 0, HEAD - 1); sets[o + HEAD - 1] = 1;
-      memcpy(sets + o + HEAD, a + k, l);
+      lengths[o] = lengths[o + 1] = 0; lengths[o + 2] = (u8)(l >> 8); lengths[o + 3] = (u8)l;
+      memcpy(lengths + o + HEAD, a + k, l);
       o += HEAD + l; k += l;
     }
   }
+  memcpy(sets, lengths, o); set_start_codes(sets, o);
   memset(sets + o, 0, SOFT_PADDING);
   sets_n = o;
   return o != 0;
@@ -148,6 +153,8 @@ static int open_decoder(void)
 }
 static void log_sums(u32 t)
 {
+  int chips = second_state() == SECOND_RUNS;
+  rate_look look = { t - sum.since, sum.came, sum.passed, sum.late, sum.yields, chips ? sum.drawn : sum.came > sum.passed ? sum.came - sum.passed : 0, chips };
   if (sum.came || sum.thrown || sum.left_out) {
     u32 ms[TOOK_ALL], shown = sum.drawn + sum.same;
     char busy[BUSY_TEXT];
@@ -157,10 +164,12 @@ static void log_sums(u32 t)
     LOG("[gauge] in %u ms: %u pictures came, %u kB, %u drawn, %u had nothing new, %u passed over; decoding took %u ms each, at most %u; drawing %u, at most %u; the latest was %u ms old; between two on the display %u ms at most; %u of 100 dots were new", t - sum.since, sum.came, sum.bytes >> 10,
         sum.drawn, sum.same, sum.passed, sum.came ? sum.decode / sum.came : 0, sum.decode_most, shown ? sum.draw / shown : 0, sum.draw_most, sum.late_most, sum.gap_most, dim_live_share());
     LOG("[gauge] of %u ms: decoding %u, comparing %u, writing %u, the driver %u, waiting for the display %u, for CarPlay %u; hurried %u times; late %u times, %u pictures left out as a whole one was there, %u thrown away; the car has shown its other picture %u times and set its addresses %u times, at least; the cores were busy (?: not known):%s", t - sum.since, sum.decode, ms[TOOK_COMPARE], ms[TOOK_WRITE], ms[TOOK_DRIVER], ms[TOOK_REST], sum.yields, sum.hurries, sum.late, sum.left_out, sum.thrown, changes, led, busy);
+    LOG("[gauge] SPEED: %u a second came and %u were shown, drawn by %s, of %d asked for; between two on the display: %u times up to 25 ms, %u up to 38, %u up to 55, %u more", t - sum.since ? sum.came * 1000 / (t - sum.since) : 0, t - sum.since ? look.shown * 1000 / (t - sum.since) : 0, chips ? "the video chips" : "the processor", map_told, sum.gaps[0], sum.gaps[1], sum.gaps[2], sum.gaps[3]);
+    second_log();
     if (!(++lines % PROGRAMS_EACH)) log_programs();
-    map_load(&(rate_look){ t - sum.since, sum.came, sum.passed, sum.late, sum.yields });
+    map_load(&look);
   }
-  map_live(&(rate_look){ t - sum.since, sum.came, sum.passed, sum.late, sum.yields });
+  map_live(&look);
   memset(&sum, 0, sizeof sum);
   sum.since = t;
 }
@@ -174,12 +183,14 @@ static void sums_anew(void)                            /* and what is counted el
   memset(&sum, 0, sizeof sum);
   sum.since = GetTickCount();
 }
+static int urgency = PRIORITY;
+int gauge_urgency(void) { return urgency; }
 static void hurry(u32 waited)
 {
   int now = waited > HURRY_MS ? 1 : waited < CALM_MS ? 0 : hurried;
   if (now == hurried) return;
   hurried = now; sum.hurries += (u32)now;
-  thread_urgency(now ? HURRIED : PRIORITY);
+  thread_urgency(urgency = now ? HURRIED : PRIORITY);
 }
 static void give_display_back(void)
 {
@@ -193,7 +204,7 @@ static void give_display_back(void)
 static void shut(void)
 {
   give_display_back();
-  hurry(0);
+  hurry(0); second_lost();
   if (decoder) { soft_close(); decoder = 0; }
   sets_n = 0; seen_stream = 0;
   lock_in(&lk); if (!on) closed = 1; lock_out(&lk);    /* it may have begun again meanwhile */
@@ -210,33 +221,51 @@ static void log_colours(const soft_picture *p)         /* a photo of the driver 
   }
   LOG("[gauge] y, u and v at %d x %d places, from the top left:%s", ACROSS, DOWN, text);
 }
-static void show(const soft_picture *p, u32 t)         /* t: since when this one has been worked on */
+static void drawn(int is, u32 t)                       /* DRAW_, and since when this one has been worked on */
 {
-  int is = dim_live_draw(p->y, p->u, p->v, p->row, p->uv_row, p->all_values);
   if (is == DRAW_OVER) { fail(GAUGE_NO_DISPLAY); return; }
   u32 took = GetTickCount() - t;
   if (is == DRAW_SAME) sum.same++;
   else {
     u32 now = GetTickCount() | 1;
-    if (drawn_at && now - drawn_at > sum.gap_most) sum.gap_most = now - drawn_at;
+    u32 gap = now - drawn_at;
+    if (drawn_at) { if (gap > sum.gap_most) sum.gap_most = gap; sum.gaps[gap <= GAP_45 ? 0 : gap <= GAP_30 ? 1 : gap <= GAP_20 ? 2 : 3]++; }
     drawn_at = now; sum.drawn++;
   }
   sum.draw += took;
   if (took > sum.draw_most) sum.draw_most = took;
 }
-static void draw(const soft_picture *p, u32 came)
+static void log_rest(const soft_picture *p)            /* does the iPhone draw outside of the part that it was told? */
+{
+  enum { STEP = 8, MOST = 255 };
+  int least = MOST, most = 0;
+  for (int y = 0; y < p->h; y += STEP) for (int x = 0; x < p->w; x += STEP) {
+    if ((u32)x - part[0] < part[2] && (u32)y - part[1] < part[3]) continue;
+    int is = p->y[y * p->row + x];
+    if (is < least) least = is;
+    if (is > most) most = is;
+  }
+  LOG("[gauge] around the part %u,%u %ux%u of %d x %d the brightness is between %d and %d", part[0], part[1], part[2], part[3], p->w, p->h, least, most);
+}
+static void show(const soft_picture *p, u32 t) { drawn(dim_live_draw(p->y, p->u, p->v, p->row, p->uv_row, p->all_values), t); }
+static int has_display(void)
+{
+  u32 t = GetTickCount();
+  if (display) return 1;
+  if (asked_at && t - asked_at < AGAIN_MS) return 0;
+  int is = dim_live_open();
+  if (is == DIM_BUSY) { asked_at = t | 1; return 0; }
+  if (is != DIM_OFF) { fail(is == DIM_NO_PLACE ? GAUGE_NO_PLACE : is == DIM_LEFT ? GAUGE_LEFT : GAUGE_NO_DISPLAY); return 0; }
+  display = 1; asked_at = 0;
+  return 1;
+}
+static void draw(const soft_picture *p, u32 came, unsigned number)      /* number: which one it is for the unit's decoder, 0: it does not have it */
 {
   soft_picture now;
+  if (!has_display()) return;
   u32 t = GetTickCount();
-  if (!display) {
-    if (asked_at && t - asked_at < AGAIN_MS) return;
-    int is = dim_live_open();
-    if (is == DIM_BUSY) { asked_at = t | 1; return; }
-    if (is != DIM_OFF) { fail(is == DIM_NO_PLACE ? GAUGE_NO_PLACE : is == DIM_LEFT ? GAUGE_LEFT : GAUGE_NO_DISPLAY); return; }
-    display = 1; asked_at = 0;
-    t = GetTickCount();
-  }
   smooth_put(p, !hurried && !late, t, &now);
+  if (!smooth_fades()) second_check(&now, number);     /* it is drawn beside this one, where nobody sees it */
   show(&now, t);
   if (!display) return;
   if (!gauge_shown++) box_step("the first picture of the iPhone's map is between the gauges, %u ms after it came, %d x %d; its brightness goes from %s", GetTickCount() - came, p->w, p->h, p->all_values ? "0 to 255" : "16 to 235");
@@ -253,12 +282,40 @@ static void broken(const char *why)
   if (!blind) LOG("[gauge] %s: a whole picture is needed", why);
   go_blind(); gauge_needs_whole = 1;
 }
+static void unit_has_let_go(void)                      /* of the video: what is on the display stays for a moment, and the processor needs a whole picture to go on with */
+{
+  second_lost();
+  hurry(0);
+  gauge_ask_now = second_closed_for_all();             /* before it is said that one is needed */
+  broken("the unit's decoder does not have the video any more");
+}
+static int draw_by_chip(void)                          /* 0: there is a picture, but it cannot be drawn just now */
+{
+  u32 came = 0, t = GetTickCount();
+  if (!second_new()) return 1;
+  if (!has_display()) return 0;
+  int is = second_draw(&came);
+  if (second_state() != SECOND_RUNS) { unit_has_let_go(); if (is != DRAW_OVER) return 1; }
+  if (is == DRAW_SAME) return 0;                       /* the scaler was not to be had: with the next one */
+  drawn(is, t);
+  if (!display) return 1;
+  u32 old = GetTickCount() - came;
+  if (old > sum.late_most) sum.late_most = old;
+  gauge_shown++; gauge_state = GAUGE_SHOWS;
+  return 1;
+}
 static void step_aside(void)                           /* CarPlay's large picture first */
 {
   if (hurried) { Sleep(0); return; }                   /* the others of the same urgency have a turn between two pictures */
   u32 t = GetTickCount();
   for (int i = 0; graph30_waiting() > MIDDLE_WAITS && i < YIELD_MOST; i++) Sleep(YIELD_MS);
   sum.yields += GetTickCount() - t;
+}
+static void take_part(soft_picture *p)                 /* of a picture as large as CarPlay's */
+{
+  if (!gauge_shown || !(gauge_shown % COLOURS_EACH)) log_rest(p);
+  p->y += part[1] * (u32)p->row + part[0]; p->u += part[1] / 2 * (u32)p->uv_row + part[0] / 2; p->v += part[1] / 2 * (u32)p->uv_row + part[0] / 2;
+  p->w = (int)part[2]; p->h = (int)part[3];
 }
 static int is_late(u32 waited)                         /* 1: too late for the display */
 {
@@ -270,16 +327,23 @@ static int is_late(u32 waited)                         /* 1: too late for the di
 static void one(u8 *p, u32 n, u32 came, int is_settings, int missing, int is_whole, int more, int newer)      /* newer: a whole one waits behind it */
 {
   soft_picture pic;
-  if (missing) broken("a picture is missing");
+  if (missing) { second_missed(); broken("a picture is missing"); }
   if (is_settings) {
     if (!settings(p, n)) { LOGE("[gauge] settings that cannot be read, %u bytes", n); return; }
     go_blind();                                        /* a whole one comes next */
-    if (!open_decoder()) fail(GAUGE_NO_DECODER);
+    if (second_state() != SECOND_RUNS && !open_decoder()) fail(GAUGE_NO_DECODER);
     return;
   }
-  if (!decoder || !sets_n) return;
+  if (!sets_n) return;
+  if (newer) { sum.left_out++; second_missed(); return; }      /* all of them, however young: each needs the one before */
+  int ran = second_state() == SECOND_RUNS;             /* it may be given up in the next line */
+  unsigned number = second_give(lengths, sets_n, p, n, is_whole, came);
+  if (ran) {
+    if (number) { blind = 0; still_since = 0; gauge_needs_whole = 0; late = 0; sum.came++; sum.bytes += n; return; }      /* it is drawn when it comes out, see draw_by_chip() */
+    unit_has_let_go();
+  }
+  if (!decoder && !open_decoder()) { fail(GAUGE_NO_DECODER); return; }
   u32 waited = GetTickCount() - came;
-  if (newer) { sum.left_out++; return; }               /* all of them, however young: each needs the one before */
   int too_late = is_late(waited);
   if (blind && (too_late || !is_whole)) { sum.thrown++; gauge_needs_whole = 1; return; }      /* a whole one that is as old is of no use: those after it are too late as well */
   set_start_codes(p, n);
@@ -295,14 +359,15 @@ static void one(u8 *p, u32 n, u32 came, int is_settings, int missing, int is_who
     return;
   }
   u32 now = GetTickCount(), old = now - came;
+  if (pic.w == FULL_W && pic.h == FULL_H && part[2]) take_part(&pic);
   if (!smooth_takes(pic.w, pic.h)) { LOGE("[gauge] the iPhone's map is %d x %d, and that size was not asked for", pic.w, pic.h); fail(GAUGE_NO_DECODER); return; }
-  blind = 0; still_since = 0; gauge_needs_whole = late;
+  blind = 0; still_since = 0; gauge_ask_now = 0; gauge_needs_whole = late || second_wants_whole();
   sum.came++; sum.bytes += n; sum.decode += now - t;
   if (now - t > sum.decode_most) sum.decode_most = now - t;
   if (old > sum.late_most) sum.late_most = old;
   if (old > TOO_LATE_MS || (more && passed < PASS_MOST)) { passed++; sum.passed++; return; }
   passed = 0;
-  draw(&pic, came);
+  draw(&pic, came, number);
 }
 /* The page has a label over CarPlay's picture for a moment, see qml/main.qml. Once it has been there for a while the log says whether the display has it, once each time */
 enum { LABEL_MS = 3000 };
@@ -320,8 +385,9 @@ static DWORD gauge_thread(void *unused)
 {
   (void)unused;
   touch_stack(STACK_PAGES);
+  second_here(work);
   for (;;) {
-    WaitForSingleObject(work, smooth_fades() ? FADE_STEP_MS : IDLE_MS);
+    WaitForSingleObject(work, smooth_fades() || dim_live_fades() ? FADE_STEP_MS : IDLE_MS);
     for (;;) {
       lock_in(&lk);
       u32 i = out % ITEMS, waiting = in - out, which = stream;
@@ -340,7 +406,18 @@ static DWORD gauge_thread(void *unused)
       } else if (rest) give_display_back();
       soft_picture step;
       u32 t = GetTickCount();
+      int drawn_all = 1;
+      if (second_state() == SECOND_RUNS) {
+        if (decoder) { smooth_stop(); soft_close(); decoder = 0; hurry(HURRY_MS + 1); }      /* its work is over */
+        if (second_alive()) drawn_all = !dim_live_fades() && draw_by_chip(); else unit_has_let_go();
+        if (display && second_stalls()) { LOGE("[gauge] the unit's chips do not draw any more"); unit_has_let_go(); }
+      }
       if (!waiting && display && smooth_next(t, &step)) show(&step, t);
+      if (display && dim_live_fades()) {               /* also if the decoder has gone meanwhile: what is needed for it is in our own memory */
+        int is = dim_live_fade();
+        if (is != DRAW_SAME) drawn(is, t);
+        drawn_all = !dim_live_fades();
+      }
       if (display && !dim_live_look()) fail(GAUGE_NO_DISPLAY);
       gauge_hidden = display && dim_live_hidden();
       t = GetTickCount();
@@ -348,7 +425,7 @@ static DWORD gauge_thread(void *unused)
       if (expects) { expects = 0; drawn_at = 0; if (display && !still_since) still_since = t | 1; }
       if (still_since && (int)(t - still_since) > STILL_MS) { still_since = 0; give_display_back(); }
       if (t - sum.since >= SAY_MS) log_sums(t);
-      if (!waiting) break;
+      if (!waiting && !(drawn_all && second_new())) break;      /* else with the next one, or after IDLE_MS */
     }
   }
   return 0;

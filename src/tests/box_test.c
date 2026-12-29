@@ -10,6 +10,9 @@
 static DWORD the_time;
 static DWORD clock_now(void) { return the_time; }
 #define GetTickCount clock_now
+static int clock_is = 1000000;                         /* seconds of the month, when the_time is 0 */
+static void fake_local(void *st) { unsigned short *t = st; int s = (clock_is + (int)(the_time / 1000)) % (31 * 86400); t[3] = (unsigned short)(s / 86400); t[4] = (unsigned short)(s / 3600 % 24); t[5] = (unsigned short)(s / 60 % 60); t[6] = (unsigned short)(s % 60); }
+#define GetLocalTime fake_local
 #define SetFilePointer fake_seek
 #define FlushFileBuffers fake_flush
 #define ReadFile fake_read
@@ -53,12 +56,37 @@ void touch_stack(int n) { (void)n; }
 /* the program is gone; `power`: and what was not flushed with it, and the unit's clock begins anew */
 static void gone(int power)
 {
-  if (power) { memcpy(cache, disk, sizeof cache); size = disk_size; the_time = 5000; }
-  steps = beats = INVALID_HANDLE_VALUE; step_at = number = last_step = 0; over = 0; opened = 0; said[0] = 0; syncs = 0;
+  if (power) { memcpy(cache, disk, sizeof cache); size = disk_size; clock_is += (int)(the_time / 1000); the_time = 5000; }      /* the unit's own clock goes on */
+  steps = beats = INVALID_HANDLE_VALUE; step_at = number = last_step = 0; over = closed = 0; opened = 0; said[0] = 0; syncs = 0;
 }
 static int count(const char *what) { int n = 0; for (const char *p = said; (p = strstr(p, what)); p++) n++; return n; }
 static int on_disk(const char *what) { static char t[sizeof disk + 1]; memcpy(t, disk, sizeof disk); return strstr(t, what) != 0; }
+static void alive(u32 i, int live, int opening);
+static int ended(int off_s, int live, int opening, const char *after)      /* a run that breaks off, and what the next one makes of it. off_s: below 0 the unit runs on */
+{
+  gone(1); box_start(); box_step(STEP_SHOWS "; size 2"); alive(0, live, opening);
+  if (after) box_step("%s", after);
+  if (off_s < 0) the_time += (DWORD)-off_s * 1000;
+  gone(off_s >= 0);
+  if (off_s >= 0) clock_is += off_s;
+  box_end_was = 77; box_start();
+  return box_end_was;
+}
+static int back(int s)                                 /* the unit restarts, and by its clock `s` seconds have gone by, which may be below 0 */
+{
+  gone(1); box_start(); box_step(STEP_SHOWS "; size 2"); the_time += 900000; alive(0, LIVE_YES, 0); gone(1); clock_is += s;
+  box_end_was = 77; box_start();
+  return box_end_was;
+}
 static void beat(u32 i, const char *text) { if (beats == INVALID_HANDLE_VALUE) beats = open_box(); put(beats, i % BEATS, text); }
+
+static void alive(u32 i, int live, int opening)       /* as beat_thread() writes it */
+{
+  char t[300];
+  fmt(t, sizeof t, "alive; ms since the window went round 4, CarPlay's thread 2, the decoder's 1, the graph's 5; live %d, opening %d, 12 pictures" CLOCK "%u", live, opening, clock_s());
+  beat(i, t);
+}
+static int sleeps(DWORD ticks, int clock) { unsigned n = box_slept; the_time += ticks; clock_is += clock; look_for_sleep(); return (int)(box_slept - n); }
 
 int main(void)
 {
@@ -98,6 +126,32 @@ int main(void)
   check("a file that is cut off gets its full size back", disk_size == DISK && on_disk("run begins"));
   gone(1); memset(cache, 'z', sizeof cache); memcpy(disk, cache, sizeof disk); size = disk_size = DISK; box_start(); box_step("still works");
   check("a file of rubbish does no harm", on_disk("still works") && !count("NOT end"));
+
+  check("broken off with the picture up, and the unit is there again at once", ended(20, LIVE_YES, 0, 0) == BOX_IN_PICTURE && strstr(said, "was up, or on its way; the unit was there again at once"));
+  check("while it was asked for", ended(20, LIVE_ASKED, 0, 0) == BOX_IN_PICTURE);
+  check("while the decoder was opened", ended(20, LIVE_NO, 1, 0) == BOX_IN_PICTURE);
+  check("while the iPhone was to connect once more: that has a mark of its own", ended(20, LIVE_REJOIN, 0, 0) == BOX_BROKE_OFF);
+  check("with no picture up", ended(20, LIVE_NO, 0, 0) == BOX_BROKE_OFF && strstr(said, "was not up"));
+  check("after an error, which is a number below 0", ended(20, LIVE_NOT_BACK, 0, 0) == BOX_BROKE_OFF);
+  check("a step after the last sign of life", ended(20, LIVE_NO, 0, STEP_SHOWS "; size 2") == BOX_IN_PICTURE && ended(20, LIVE_NO, 0, "something else") == BOX_BROKE_OFF);
+  check("the unit was off for a minute and more: the power may have gone", ended(59, LIVE_YES, 0, 0) == BOX_IN_PICTURE && ended(61, LIVE_YES, 0, 0) == BOX_BROKE_OFF && ended(7200, LIVE_YES, 0, 0) == BOX_BROKE_OFF && strstr(said, "was off for longer"));
+  check("the unit has run on: the app alone has ended, and it does not matter when", ended(-2, LIVE_YES, 0, 0) == BOX_IN_PICTURE && ended(-9000, LIVE_YES, 0, 0) == BOX_IN_PICTURE && strstr(said, "has run on since"));
+  check("the unit was off for long, and its clock is an hour back: that is not told from a power cut", ended(2400 - 3600, LIVE_YES, 0, 0) == BOX_IN_PICTURE && back(2400 - 3600) == BOX_BROKE_OFF && !strstr(said, "run on") && back(20 - 3600) == BOX_BROKE_OFF && back(20 - 30) == BOX_IN_PICTURE && strstr(said, "there again at once"));
+  gone(1); clock_is = 31 * 86400 - 15; check("a month begins in between: that is not told from a long time", ended(20, LIVE_YES, 0, 0) == BOX_BROKE_OFF && ended(20, LIVE_YES, 0, 0) == BOX_IN_PICTURE); clock_is = 1000000;
+  gone(1); box_start(); box_step(STEP_SHOWS); beat(0, "alive; ms since the window went round 4; live 2, opening 0, 12 pictures"); gone(1); box_end_was = 77; box_start();
+  check("a sign of life without the time, as until 0.1.27: nothing is made of it", box_end_was == BOX_BROKE_OFF && strstr(said, "says nothing of the time"));
+  box_end(); gone(0); box_end_was = BOX_WELL; box_start(); check("a proper end", box_end_was == BOX_WELL);
+  box_step(STEP_SHOWS); alive(0, LIVE_YES, 0); box_end(); box_step("the logs: 4"); gone(0); box_end_was = 77; box_start(); check("a thread that finishes something after the end does not write behind it", box_end_was == BOX_WELL || box_end_was == 77);
+  gone(1); size = disk_size = 0; memset(cache, 0, sizeof cache); memset(disk, 0, sizeof disk); box_end_was = BOX_WELL; box_start(); check("no run before this one: nothing has gone wrong", box_end_was == BOX_WELL);
+  check("numbers in a text", value("a; live -5, b", "; live ", 9) == -5 && value("a; live 2", "; live ", 9) == 2 && value("a; live x", "; live ", 9) == 9 && value("; liv", "; live ", 9) == 9);
+
+  said[0] = 0; check("awake: a look each ten seconds at most", !sleeps(0, 0) && !sleeps(500, 0) && !sleeps(10000, 0) && !sleeps(29000, 0) && !said[0]);
+  check("the ticks have jumped", sleeps(30000, 0) == 1 && strstr(said, "to have slept: 30 s by the ticks and 30 s by the clock"));
+  check("the clock is set in the first three minutes: that is no sleep", !sleeps(10000, 3600));
+  for (int i = 0; i < 20; i++) sleeps(10000, 0);
+  check("later it is one", !sleeps(10000, 59) && sleeps(10000, 61) == 1);
+  check("the clock is set back", !sleeps(10000, -3600) && !sleeps(10000, 0));
+
   printf("%d checks, %d failed\n", checks, fails);
   return fails != 0;
 }

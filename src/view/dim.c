@@ -417,6 +417,8 @@ static const u8 SHAPE[] = { MODE, ROW, WIDE, HIGH };   /* what has to stay as it
  * addresses are of the same picture of ours. 0.1.4 took it for another shape, and its map ended there (in the car, 28 December 2026) */
 enum { SECOND_ONE = 0x80 };
 static u32 shape_of(u32 value, int part) { return part == MODE ? value & ~(u32)SECOND_ONE : value; }
+volatile int dim_quick;                                /* resize.c: the iPhone was asked for 60 a second. With REST_MS, and what drawing takes, no more than some 38 fit in; with REST_QUICK_MS some 45. That is one refresh of a display with 60 a second; that ours is one is NOT known. If it is slower, pictures tear */
+enum { REST_QUICK_MS = 17 };
 enum { REST_MS = 20, TAKEN_SPAN_MS = 60000 };          /* after so long the display has let go of the picture before; if the car takes its layer back more than AGAIN_MOST times, each less than this after the last one, it can have it */
 static struct { void *(*make)(int, int, u32 *), *(*end)(void *); u32 (*where)(void *); } gfx;      /* of the unit's GraphicsLib.dll: a picture that is on no screen, four bytes a dot */
 static u32 *in_it[2];                                  /* what is in our two pictures: that memory is slow to read */
@@ -428,10 +430,11 @@ static struct {
   void *own[2];
   u64 due[2][PAIRS];                                   /* what is new since this picture of ours was drawn, a bit for each group */
   u32 took[TOOK_ALL];
-  int how[2], borrowed, next, hidden, first, counted, told_so, all_values;      /* counted: that the car has taken its layer back, until it is led to ours again */
+  int how[2], borrowed, next, hidden, first, counted, told_so, all_values, by_chip[2], chip_shows, light;      /* by_chip: somebody else than draw_row() has drawn into this picture of ours, so in_it does not say what is in it; chip_shows: and the one on show is such a one */      /* counted: that the car has taken its layer back, until it is led to ours again */
   u32 mode, changes, led;                              /* the layer's MODE at the last look; how often the car has shown its other picture, and how often it has set its addresses, since that was asked last. Seen by chance: at least */
 } live;
 
+static struct { u32 since, step_at; int from, too_slow; } fade;      /* a soft change while the scaler draws, see fade_begins(). since: 0, or when it began; step_at: when its last step did; from: which of our two pictures is the old one */
 static int own_memory(void)                            /* from the unit's library: nobody else draws there. Only if no layer is free: when the app is ended by force this memory goes, and the display would still show it */
 {
   enum { ABOUT_WORDS = 6 };
@@ -464,6 +467,7 @@ static int make_black(void)                            /* and does that memory k
 static void let_go(void)                               /* and a borrowed layer has its pictures again */
 {
   for (int i = 0; i < 2; i++) {
+    if (live.borrowed && live.by_chip[i]) from_screen(in_it[i], live.va[i]);
     if (live.borrowed) put_back(live.va[i], kept[i], in_it[i]);
     unmap(live.va[i], live.how[i]); live.va[i] = 0;
     if (live.own[i]) { gfx.end(live.own[i]); live.own[i] = 0; }
@@ -561,34 +565,170 @@ static void draw_row(int n, u32 r, u64 which, const u8 *y, const u8 *u, const u8
     live.written += e - g;
   }
 }
-int dim_live_draw(const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, int all_values)      /* GAUGE_W x GAUGE_H dots. Gives DRAW_ */
+static int rest(u32 *t)                                /* until the display has let go of the picture that was there before ours. 0: the car wants its layer */
+{
+  u32 all = dim_quick ? REST_QUICK_MS : REST_MS;
+  if (!live.first && *t - live.last < all) Sleep(all - (*t - live.last));
+  *t = took(TOOK_REST, *t);
+  int is = still_ours(0);
+  *t = took(TOOK_DRIVER, *t);
+  return is;
+}
+static int show_next(u32 t)                            /* the picture that nobody sees yet is ready */
 {
   int n = live.next, layer = live.map.layer;
-  u32 t = GetTickCount();
-  int is_new = something_new(y, u, v, row, uv_row);
-  live.all += GAUGE_H * GROUPS; live.all_values = all_values;
-  t = took(TOOK_COMPARE, t);
-  if (!is_new && !live.first && t - live.last < SAME_MS) return DRAW_SAME;      /* what is on show has all of it */
-  u32 turn = live.round[n]++ % ANYWAY;
-  if (!live.first && t - live.last < REST_MS) Sleep(REST_MS - (t - live.last));
-  t = took(TOOK_REST, t);
-  if (!still_ours(0)) return DRAW_OVER;
-  t = took(TOOK_DRIVER, t);
-  for (u32 r = 0; r < PAIRS; r++) {
-    u64 which = r % ANYWAY == turn ? EVERY_GROUP : live.due[n][r];
-    if (!which) continue;
-    live.due[n][r] = 0;
-    for (u32 k = 0; k < 2; k++) draw_row(n, 2 * r + k, which, y + (2 * r + k) * (u32)row, u + r * (u32)uv_row, v + r * (u32)uv_row);
-  }
   __sync_synchronize();                                /* all of it is in the memory before the display is led there */
   t = took(TOOK_WRITE, t);
   if (!still_ours(1)) return DRAW_OVER;                /* once more: the car may have set its addresses while this was drawn, and they would be lost */
   if (live.first && !write_note(&live.map, live.at)) return DRAW_OVER;
   if (live.first) box_step("layer %d is led to the iPhone's map, from %x and %x", layer + 1, live.map.at[0], live.map.at[1]);
   if (!lead_ours(layer, live.at[n], live.at[n]) || (live.first && !is_led(layer, live.at[n], live.at[n]))) return DRAW_OVER;
-  live.first = live.counted = 0; live.next = !n;
+  live.first = live.counted = 0; live.next = !n; live.chip_shows = live.by_chip[n];
   live.last = took(TOOK_DRIVER, t);
   return DRAW_DONE;
+}
+int dim_live_draw(const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, int all_values)      /* GAUGE_W x GAUGE_H dots. Gives DRAW_ */
+{
+  int n = live.next;
+  u32 t = GetTickCount();
+  fade.since = 0;                                      /* the processor draws again, over what that needs */
+  int is_new = something_new(y, u, v, row, uv_row);
+  live.all += GAUGE_H * GROUPS; live.all_values = all_values;
+  t = took(TOOK_COMPARE, t);
+  if (!is_new && !live.first && !live.chip_shows && t - live.last < SAME_MS) return DRAW_SAME;      /* what is on show has all of it */
+  u32 turn = live.round[n]++ % ANYWAY;
+  if (!rest(&t)) return DRAW_OVER;
+  for (u32 r = 0; r < PAIRS; r++) {
+    u64 which = r % ANYWAY == turn ? EVERY_GROUP : live.due[n][r];
+    if (!which) continue;
+    live.due[n][r] = 0;
+    for (u32 k = 0; k < 2; k++) draw_row(n, 2 * r + k, which, y + (2 * r + k) * (u32)row, u + r * (u32)uv_row, v + r * (u32)uv_row);
+  }
+  live.by_chip[n] = 0;                                 /* every group of it was due, see chip_draws() */
+  return show_next(t);
+}
+/* ---- the same place, drawn by somebody else than the processor: the unit's scaler, see second.c ---- */
+static u32 chip_place(int n) { return live.at[n] + TOP * DIM_W * DOT; }
+static void chip_draws(int n)                          /* so the next one by the processor has to be drawn whole */
+{
+  live.by_chip[n] = 1;
+  for (int r = 0; r < PAIRS; r++) live.due[n][r] = EVERY_GROUP;
+}
+static void make_solid(int n)                          /* the display shows what is behind a dot whose fourth byte is not 255 */
+{
+  volatile u8 *p = (volatile u8 *)(live.va[n] + TOP * DIM_W) + DOT - 1;
+  for (u32 i = 0; i < GAUGE_W * GAUGE_H; i++, p += DOT) *p = BLACK >> 24;
+}
+/* From a light map to a dark one, and back, it goes softly here, too (smooth.c does it for what the processor draws). Both pictures are in the display's memory, which is slow to read: they are read once, into
+ * in_it, which nobody needs while the scaler draws. Meanwhile the map stands still. */
+enum { SAMPLE = 16, READ_MOST_MS = 60, READ_LOOK = 32 };      /* one dot of so many each way tells the brightness; if reading both takes longer than that in this car, there is no soft change; so many rows are read between two looks at the clock */
+static int light_in(int n)                             /* 0 to 255 */
+{
+  u32 sum = 0;
+  for (u32 r = SAMPLE / 2; r < GAUGE_H; r += SAMPLE) for (u32 x = SAMPLE / 2; x < GAUGE_W; x += SAMPLE) {
+    u32 dot = live.va[n][(TOP + r) * DIM_W + x];
+    sum += ((dot & 255) + 2 * (dot >> 8 & 255) + (dot >> 16 & 255)) / 4;      /* the eye counts green most */
+  }
+  return (int)(sum / (GAUGE_W / SAMPLE * (GAUGE_H / SAMPLE)));
+}
+static int read_both(u32 t)                            /* 0: it takes too long */
+{
+  for (u32 r = 0; r < GAUGE_H; r++) {
+    u32 at = (TOP + r) * DIM_W;
+    for (int i = 0; i < 2; i++) copy_groups(in_it[i] + at, (const u32 *)live.va[i] + at, GROUPS);
+    if (r % READ_LOOK || GetTickCount() - t <= READ_MOST_MS) continue;
+    LOG("[dim] %u of %d rows were read in %u ms: too slow for a soft change, so there is none", r, GAUGE_H, GetTickCount() - t);
+    fade.too_slow = 1;
+    return 0;
+  }
+  return 1;
+}
+static int fade_begins(int n, int was)                 /* picture n is ready, and the other one is on show */
+{
+  int is = live.light = light_in(n);
+  if (!live.chip_shows || fade.too_slow || (is - was < FADE_FROM && was - is < FADE_FROM)) return 0;
+  u32 t = GetTickCount();
+  if (!read_both(t)) return 0;
+  LOG("[dim] the map changes from %d to %d of 255 in brightness: softly; both pictures were read in %u ms", was, is, GetTickCount() - t);
+  fade.from = !n; fade.since = (t - FADE_STEP_MS) | 1;
+  return 1;
+}
+static int fade_step(u32 t)
+{
+  static u32 row[GAUGE_W] __attribute__((aligned(16)));
+  int n = live.next, from = fade.from;
+  u32 gone = t - fade.since;
+  fade.step_at = t;
+  int share = gone < FADE_MS ? (int)(gone * MIX_ALL / FADE_MS) : MIX_ALL;
+  for (u32 r = 0; r < GAUGE_H; r++) {
+    u32 at = (TOP + r) * DIM_W;
+    mix((u8 *)row, (const u8 *)(in_it[from] + at), (const u8 *)(in_it[!from] + at), share, sizeof row);
+    copy_groups((u32 *)live.va[n] + at, row, GROUPS);
+  }
+  if (share == MIX_ALL) fade.since = 0;
+  live.all += GAUGE_H * GROUPS; live.written += GAUGE_H * GROUPS;
+  return show_next(t);
+}
+int dim_live_fades(void) { return fade.since != 0; }
+int dim_live_fade(void)
+{
+  u32 t = GetTickCount();
+  if (t - fade.step_at < FADE_STEP_MS) return DRAW_SAME;
+  return rest(&t) ? fade_step(t) : DRAW_OVER;
+}
+int dim_live_scaled(dim_writer *write, void *about, int solid)
+{
+  int n = live.next;
+  u32 t = GetTickCount();
+  if (!rest(&t)) return DRAW_OVER;
+  chip_draws(n);
+  if (!write(chip_place(n), about)) return DRAW_SAME;
+  if (solid) make_solid(n);
+  if (fade_begins(n, live.light)) return fade_step(GetTickCount());
+  live.all += GAUGE_H * GROUPS; live.written += GAUGE_H * GROUPS;
+  return show_next(t);
+}
+/* Is what the chip draws the same picture as ours? It goes to the place that nobody sees yet, which was spoilt before that. In squares of 16 x 16 dots, of which each fourth row counts, the mean of each colour has to be near ours: a
+ * scaler has its own way with edges. Squares with little in them would be right in the wrong place, too, and grey ones with red and blue exchanged: so there have to be some of the other kinds */
+enum { SQUARE = 16, EACH_ROW = 4, NEAR = 30, LIVELY = 40, COLOURED = 45, SPOILT = 0x5AFF00FF, COLOURS = 3 };
+int dim_live_try(dim_writer *write, void *about, const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, int all_values, dim_check *c)
+{
+  static u32 now[GAUGE_W], ours_row[GAUGE_W];
+  int n = live.next, off[COLOURS] = { 0 };
+  memset(c, 0, sizeof *c);
+  u32 t = GetTickCount();
+  if (live.first || !live.va[n] || !rest(&t)) return 0;      /* the display may still show it for a moment */
+  volatile u32 *at = live.va[n] + TOP * DIM_W;
+  chip_draws(n);
+  for (u32 r = 0; r < GAUGE_H; r += EACH_ROW) for (u32 x = 0; x < GAUGE_W; x++) at[r * DIM_W + x] = SPOILT;
+  __sync_synchronize();
+  if (!write(chip_place(n), about)) return 0;
+  for (u32 top = 0; top < GAUGE_H; top += SQUARE) {
+    static int sum[GAUGE_W / SQUARE][2][COLOURS], least[GAUGE_W / SQUARE], most[GAUGE_W / SQUARE];
+    memset(sum, 0, sizeof sum);
+    for (u32 s = 0; s < GAUGE_W / SQUARE; s++) { least[s] = BLACK >> 24; most[s] = 0; }
+    for (u32 r = top; r < top + SQUARE; r += EACH_ROW) {
+      row_colours(ours_row, y + r * (u32)row, u + r / 2 * (u32)uv_row, v + r / 2 * (u32)uv_row, GAUGE_W, all_values);
+      for (u32 x = 0; x < GAUGE_W; x++) now[x] = at[r * DIM_W + x];
+      for (u32 x = 0; x < GAUGE_W; x++) {
+        u32 s = x / SQUARE;
+        const u8 *is = (const u8 *)&now[x], *wanted = (const u8 *)&ours_row[x];
+        c->clear += is[COLOURS] != BLACK >> 24; c->untouched += now[x] == SPOILT;
+        for (int k = 0; k < COLOURS; k++) { sum[s][0][k] += is[k]; sum[s][1][k] += wanted[k]; }
+        if (wanted[1] < least[s]) least[s] = wanted[1];
+        if (wanted[1] > most[s]) most[s] = wanted[1];
+      }
+    }
+    for (u32 s = 0; s < GAUGE_W / SQUARE; s++) {
+      enum { DOTS = SQUARE * SQUARE / EACH_ROW };
+      int wrong = 0, blue = sum[s][1][0] / DOTS, red = sum[s][1][COLOURS - 1] / DOTS;
+      for (int k = 0; k < COLOURS; k++) { int d = (sum[s][0][k] - sum[s][1][k]) / DOTS; off[k] += d; wrong |= d > NEAR || d < -NEAR; }
+      int lively = most[s] - least[s] >= LIVELY, coloured = red - blue >= COLOURED || blue - red >= COLOURED;
+      c->squares++; c->wrong += wrong; c->lively += lively; c->lively_wrong += lively && wrong; c->coloured += coloured; c->coloured_wrong += coloured && wrong;
+    }
+  }
+  for (int k = 0; k < COLOURS; k++) c->off[k] = off[k] / c->squares;
+  return 1;
 }
 void dim_live_took(u32 ms[TOOK_ALL]) { memcpy(ms, live.took, sizeof live.took); memset(live.took, 0, sizeof live.took); }
 int dim_live_look(void) { return GetTickCount() - live.looked_at < LOOK_MS || still_ours(1); }      /* between two pictures. 0: it is over */
@@ -597,7 +737,7 @@ void dim_live_car(u32 *changes, u32 *led)              /* what the car has done 
   *changes = live.changes; *led = live.led;
   live.changes = live.led = 0;
 }
-const u8 *dim_live_last(void) { return live.first ? 0 : last_one; }      /* what is between the gauges now: y, u, v, without gaps; 0: nothing of ours yet */
+const u8 *dim_live_last(void) { return live.first || live.chip_shows ? 0 : last_one; }      /* what is between the gauges now: y, u, v, without gaps; 0: nothing of ours yet, or nobody knows */
 int dim_live_hidden(void) { return live.hidden; }      /* at the last look the car did not show its map, and so not ours either */
 u32 dim_live_share(void)                               /* of 100 dots so many were written since this was asked last */
 {
@@ -637,6 +777,7 @@ void dim_live_over(void)
 int dim_live_close(void)                               /* 0: the car's map is not back. Then our two pictures stay where they are, and the note, too */
 {
   int is_back = 1;
+  fade.since = 0;
   if (led_away) {
     is_back = lead_back(live.map.layer, live.map.at, live.at);
     if (is_back) { forget_note(); box_step("layer %d is the car's again, at %x and %x", live.map.layer + 1, live.map.at[0], live.map.at[1]); Sleep(SETTLE_MS); }

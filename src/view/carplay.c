@@ -16,9 +16,12 @@
 #include "unit.h"
 #include "h264.h"
 #include "graph30.h"
+#include "second.h"
 
-volatile int carplay_link, carplay_size, carplay_live, carplay_hold, carplay_covered, carplay_high = HIGH_NOT, carplay_again, carplay_x, carplay_y, carplay_w, carplay_h;
+volatile int carplay_link, carplay_size, carplay_live, carplay_hold, carplay_covered, carplay_unseen, carplay_high = HIGH_NOT, carplay_again, carplay_x, carplay_y, carplay_w, carplay_h;
 static volatile int wanted, full, new_size, high_asked, presses, ending;      /* from the page. ending 1: the app is being closed, 2: all is put back */
+volatile u32 carplay_tile;
+static void where(u32 *x, u32 *y) { u32 tile = carplay_tile; *x = tile ? tile & 0xFFFF : (u32)carplay_x; *y = tile ? tile >> 16 : (u32)carplay_y; }      /* the picture's corner now */
 
 /* ---- DiPO.exe's memory. It is always loaded at 0x10000 ---- */
 enum { CODE = 0x1E000, CODE_BYTES = 0x1A000 };         /* the functions that are checksummed, same region on every unit so far */
@@ -472,7 +475,7 @@ static int look(void)                                  /* 0: DiPO.exe is not the
   is.told = told_first(client);
   is.screen = word(SCREEN); is.input = word(INPUT);
   is.session = word(SESSION); is.status = word(STATUS); is.owner = is.screen ? word(is.screen + 0x1C) : 0;
-  if (lent && is.status == SAID_CARPLAY && is.owner == OWNER_FORCED && !passed_over()) is.status = lent_word;      /* that is our own note, see lend() */
+  if (lent && is.status == SAID_CARPLAY && !passed_over()) is.status = lent_word;      /* that is our own note, see lend(). Whoever the owner is: another session of the iPhone makes it the car, though the camera is still there */
   peek(STREAM, &stream, 1); is.stream = stream;
   if (guarded && !is.stream && (player_gets == ALL || !*guarded)) player_gets = FIRST;
   if (told[0] != is.session || told[1] != is.status || told[2] != is.owner || told[3] != is.stream)
@@ -481,6 +484,9 @@ static int look(void)                                  /* 0: DiPO.exe is not the
   static u32 has;                                      /* the phone's own answer, which is.owner does not tell */
   u32 has_now = unit->rejoin && phone ? word(unit->rejoin->screen) : 0;
   if (has_now != has) { has = has_now; if (has) LOG("[car] the phone says that %s has the screen", has == 1 ? "it" : has == 2 ? "the car" : "somebody else"); }
+  static u32 sounds;                                   /* the same about the sound. A driver said that voice control stops his music (29 December 2026): nothing here touches the sound, but the log can show who had it, and when */
+  u32 sounds_now = unit->rejoin && phone ? word(unit->rejoin->sound) : 0;
+  if (sounds_now != sounds) { sounds = sounds_now; if (sounds) LOG("[car] the phone says that %s has the sound", sounds == 1 ? "it" : sounds == 2 ? "the car" : "somebody else"); }
   static int refused;                                  /* then the page says that it is out of reach */
   int size = refused ? 0 : sizes();
   if (size < 0) refused = 1;
@@ -491,6 +497,7 @@ static int look(void)                                  /* 0: DiPO.exe is not the
   look_for_call(phone);
   carplay_hold = careful ? 2 : carplay_covered;
   carplay_link = refused ? LINK_CLOSED : phone ? LINK_PHONE : LINK_READY;
+  second_tick(GetTickCount());
   if (resize_due()) {
     const resize_car c = { dipo, client_dll(), peek, poke, wanted && full && is.session > DIPO_ALONE, carplay_covered, count.pictures, count.keys };
     resize_look(&c);
@@ -672,12 +679,44 @@ static void lent_end(void)                             /* this page goes meanwhi
 {
   if (!lent) return;
   lent = 0;
-  if (word(STATUS) != SAID_CARPLAY || word(is.screen + 0x1C) != OWNER_FORCED) return;
+  if (word(STATUS) != SAID_CARPLAY) return;
+  if (word(is.screen + 0x1C) != OWNER_FORCED) {        /* the iPhone's session has ended meanwhile, and that has made the car the owner; the camera is still there, unless the menu has said so */
+    if (!passed_over()) poke_word(STATUS, lent_word);
+    return;
+  }
   poke_word(STATUS, lent_word);
   Sleep(20);                                           /* the mark comes a moment after the word */
   int again = passed_over() && word(STATUS) == lent_word;
   LOG("[car] the menu's word is noted again: %u%s", lent_word, again ? "; it has said CarPlay since" : "");
   if (again) say(SAID_CARPLAY, lent_word);
+}
+
+/* What has become of the loan, at each look. NOT: nothing new; LOOK: something, and all is to be looked at anew; OVER: the car has the screen, or whoever the menu named; DEAF: over, but DiPO.exe does not answer */
+enum { LENT_NOT, LENT_LOOK, LENT_OVER, LENT_DEAF };
+static int lent_goes(void)
+{
+  enum { ROUNDS = 4 };
+  if (!lent && is.owner == OWNER_FORCED && is.status == SAID_CARPLAY && is.input) { lent = 1; told_other = rounds = 0; lent_word = SAID_CAMERA; return LENT_LOOK; }      /* of an app that broke off there */
+  if (lent && is.status > SAID_CALL) {
+    if (is.status == SAID_CARPLAY && is.owner == OWNER_FORCED && !take_back()) return ++rounds < ROUNDS ? LENT_LOOK : LENT_DEAF;
+    lent = 0;
+    return LENT_OVER;
+  }
+  if (lent && word(STATUS) != SAID_CARPLAY) { lent = 0; return LENT_LOOK; }      /* the menu has said something else meanwhile, a call during the camera for one: it is looked at anew, and lent again before anything else */
+  return LENT_NOT;
+}
+/* The app is open, with an iPhone, and CarPlay is not on show in it. The menu says "CarPlay" after the camera or a call all the same, also with no iPhone there (car logs), and with one that brings up the car's
+ * own page, which ends this app: seen in a car three times, the last two on 29 December 2026. So the same is done as while CarPlay is on show; only nobody asks the phone afterwards. */
+static void page_stays(void)
+{
+  static int deaf;                                     /* it is left alone until the camera or the call is over */
+  if (is.owner != OWNER_FORCED) deaf = 0;
+  if (carplay_link != LINK_PHONE) { lent_end(); return; }
+  if (deaf) return;
+  if (!lent && is.owner == OWNER_FORCED && is.status <= SAID_CALL) { LOG("[car] the camera or a call, while CarPlay is not on show here"); lend(); return; }
+  int how = lent_goes();
+  if (how == LENT_OVER) LOG("[car] it is over, and this page stays: the menu says %u", is.status);
+  if (how == LENT_DEAF) { LOGE("[car] DiPO.exe does not answer: the car's own page may come"); lent = 0; deaf = 1; }
 }
 
 static void give_back(void)
@@ -1051,11 +1090,12 @@ static void direct_choose(void)
 }
 /* Each picture if it goes into the display directly and that is quick enough, else each second one: in a car the movement was three times as even with it as with the newest one, at the same 30 a second
  * (0.1.21, 28 Dec). graph30.c shows the newest one all the same if the stream does not keep enough pictures for it, and so does this run once they have piled up. */
-static int usual_way(void) { return direct_state == DIRECT_ON ? WAY_ORDER : left_out[WAY_SECOND] ? WAY_NEWEST : WAY_SECOND; }
+static int usual_way(void) { return graph30_two ? WAY_NEWEST : direct_state == DIRECT_ON ? WAY_ORDER : left_out[WAY_SECOND] ? WAY_NEWEST : WAY_SECOND; }
 static void direct_begins(void)                        /* right before the decoder is opened. Not beside another trial: one thing at a time */
 {
   int on = carplay_direct == CHOICE_ON;
   carplay_smooth = on ? SMOOTH_NOT_YET : SMOOTH_OFF; carplay_best = 0;
+  if (on && graph30_two) { LOG("[car] direct drawing rests while the video chips draw the driver display as well: nobody has seen the two together"); on = 0; carplay_smooth = SMOOTH_WAITS; }
   if (on && (high.on || drawn.on)) { LOG("[car] direct drawing waits for the next time: another trial comes first"); on = 0; carplay_smooth = SMOOTH_WAITS; }
   if (on && !trial_begins(&direct)) { LOGE("[car] without a mark direct drawing does not begin"); on = 0; }
   direct_want(on);
@@ -1114,7 +1154,7 @@ static void watch_drawing(u32 now, u32 since)
     LOG("[car] the pictures are copied, as the renderer takes none: %u a second are enough for that", (u32)FPS_SAFE); trial_ends(&drawn, 0); draw_plainly(); return;
   }
   if (!is_high && graph30_in_turn()) { draw_as_before("the decoder has to wait for each picture"); return; }
-  if (!video_plane() || now - since < RATE_AFTER_MS) { piled = at = 0; return; }
+  if (!video_plane() || carplay_unseen || now - since < RATE_AFTER_MS) { piled = at = 0; return; }
   if (graph30_waiting() < PILE) piled = 0;
   else if (!piled) piled = now | 1;
   else if ((int)(now - piled) >= PILE_MS && direct_state >= DIRECT_ON) { piled = 0; direct_off("the pictures pile up"); }
@@ -1495,7 +1535,7 @@ static DWORD worker(void *unused)
         if (is.settings && peek(is.settings, v, sizeof v) && size_in(v, SIZE_WORDS) > AS_UNIT) { if (carplay_link == LINK_PHONE) keep_phone(); set_settings(AS_UNIT); }
         log_sync();
       }
-      if (state) end_live(LIVE_NO);                    /* before the program may end: a call to DiPO.exe that is left half done stops it for good */
+      if (state) end_live(LIVE_NO); else lent_end();   /* before the program may end: a call to DiPO.exe that is left half done stops it for good */
       ending = 2;                                      /* draw-try stays until the filters are gone, too: carplay_closed() */
       return 0;
     }
@@ -1503,7 +1543,7 @@ static DWORD worker(void *unused)
     static int went;
     if (go != went) { went = go; looked = 0; }         /* the camera may have come since the last look, and then full view is left in another way, see below */
     if (ready && now - listed > 2000) { listed = now; programs(); }
-    if (now - looked >= (state || !ready || resize_quick() ? 40u : 250u) || (ready && taken && is.owner == OWNER_PHONE && says_no())) {
+    if (now - looked >= (state || lent || !ready || resize_quick() ? 40u : 250u) || (ready && taken && is.owner == OWNER_PHONE && says_no())) {
       looked = now;
       graph30_tidy();
       static u32 searched;
@@ -1546,6 +1586,7 @@ static DWORD worker(void *unused)
     static int opened;
     if (!opened && carplay_link == LINK_PHONE) { opened = 1; open_ring(); }
     if (!state) {
+      if (unit->terms && looked == now) page_stays();
       int early = !go && soon() && !careful && (is.status == SAID_OTHER || is.status == SAID_MEDIA) && is.owner == OWNER_CAR && !is.stream;
       if (!go) { if (carplay_live > 0) carplay_live = LIVE_NO; if (!early) continue; }
       if (carplay_link != LINK_PHONE) continue;
@@ -1573,7 +1614,7 @@ static DWORD worker(void *unused)
         continue;
       }
       graph30_anew();
-      box_step("CarPlay is to be shown; size %d; before the phone is asked the decoder's events are %s", carplay_size, graph30_held() ? "there" : "not there");
+      box_step(STEP_SHOWS "; size %d; before the phone is asked the decoder's events are %s", carplay_size, graph30_held() ? "there" : "not there");
       video_failed = 0;                                /* a failure of the last try does not end this one */
       tries = 0; refusals = 0; changed = now - 1000; taken = 0;
       carplay_live = LIVE_ASKED;
@@ -1595,18 +1636,11 @@ static DWORD worker(void *unused)
       if (unit->dll) { video_stop(); carplay_w = 0; need_key = 1; carplay_live = LIVE_ASKED; }      /* a 3.0: the picture is away before the camera comes, and new filters are made for it afterwards, see part() in graph30.c */
     }
     if (unit->terms && looked == now) {
-      if (!lent && is.owner == OWNER_FORCED && is.status == SAID_CARPLAY && is.input) { lent = 1; told_other = rounds = 0; lent_word = SAID_CAMERA; looked = 0; continue; }      /* of an app that broke off there */
-      else if (lent && is.status > SAID_CALL) {        /* over */
-        if (is.status == SAID_CARPLAY && is.owner == OWNER_FORCED && !take_back()) {
-          looked = 0;
-          if (++rounds < 4) continue;
-          LOGE("[car] given up: DiPO.exe does not answer"); wanted = 0; state = 0; end_live(LIVE_NO_ANSWER);
-          continue;
-        }
-        lent = 0; tries = 0; looked = 0;
-        changed = GetTickCount() - (QUIET_MS - QUIET_OURS_MS);
-        continue;
-      } else if (lent && word(STATUS) != SAID_CARPLAY) { lent = 0; looked = 0; continue; }      /* the menu has said something else meanwhile, a call during the camera for one: it is looked at anew, and lent again before anything else */
+      int how = lent_goes();
+      if (how) looked = 0;
+      if (how == LENT_DEAF) { LOGE("[car] given up: DiPO.exe does not answer"); wanted = 0; state = 0; end_live(LIVE_NO_ANSWER); }
+      if (how == LENT_OVER) { tries = 0; changed = GetTickCount() - (QUIET_MS - QUIET_OURS_MS); }
+      if (how) continue;
     }
     if (waits) continue;
     if (graph30_covered()) changed = now;              /* the camera still has the display, whatever the menu says: half a second after that */
@@ -1625,10 +1659,12 @@ static DWORD worker(void *unused)
 
     if (graph30_covered()) { since = decoded_at = now; decoded = video_pictures; given = count.pictures; continue; }      /* the camera, though the menu says nothing of it: nothing is asked of the phone or the menu meanwhile */
     if (size_anew) { size_anew = 0; since = decoded_at = asked_at = now; decoded = video_pictures; given = count.pictures; }
+    if (carplay_unseen && decoded_at != since) { decoded_at = now; given = count.pictures; }      /* nothing can be drawn */
     if (video_opening && now - asked_at < OPENING_MOST_MS) { since = decoded_at = now; given = count.pictures; }
     if (video_pictures != decoded) { shown_ever = 1; decoded = video_pictures; decoded_at = now; given = count.pictures; carplay_live = LIVE_YES; refusals = 0; if (now - since > (unit->dll ? 5000u : 20000u)) tries = 0; }      /* a 3.0 may be too slow for a while, and is not given up for that */
     if (carplay_w) {
-      const u32 a[4] = { (u32)carplay_x, (u32)carplay_y, (u32)carplay_w, resize_top(carplay_w, carplay_h) ? FULL_H : (u32)carplay_h };
+      u32 a[4] = { 0, 0, (u32)carplay_w, resize_top(carplay_w, carplay_h) ? FULL_H : (u32)carplay_h };      /* the whole picture, also in the tile: DiPO.exe scales touches by this, and what is outside the tile is left out in fingers() */
+      where(&a[0], &a[1]);
       if (looked == now) { place_touches(a); if (is.input && !word(is.input + 0x38)) poke_word(is.input + 0x38, 1); }
     }
     if (now - reported > (now - since < 20000 ? 1000u : 10000u)) {
@@ -1706,6 +1742,49 @@ static int (*finger_call(void))(BYTE, const u32 *, u32)
 static u32 whole(u32 time) { u32 now = GetTickCount() + 1000; return now - (u16)(now - time); }
 static int apart(u32 a, u32 b) { int d = (int)(a - b); return d < 0 ? -d : d; }
 
+/* Two fingers. DiPO.exe passes on the one that was named, and keeps what the other ones do. While the first is down, the app says where the second is, and our code in DiPO.exe puts it into the same
+ * report (resize/inside30.c). The second one ends with the first; what it still does then is nothing new, until it was up. */
+static struct { u32 finger, seen, since, moves; int down, x, y, first_x, first_y; } pair;      /* finger: the second one, 0: none yet; seen: up to when its movements are known; first_x, first_y: where it began */
+enum { GONE_MS = 300 };                                /* nothing of a finger for so long: it is up. While it is down there is something about a hundred times a second (in the car, December 2026) */
+static void pair_ends(void)
+{
+  if (pair.moves) LOG("[touch] two fingers: the second one from %d,%d to %d,%d of %d in %u ms, %u places", pair.first_x, pair.first_y, pair.x, pair.y, PINCH_MOST, pair.seen - pair.since, pair.moves);
+  pair.moves = 0;
+}
+static int part_of(u32 at, u32 from, u32 all) { u32 d = at - from; return at < from || !all || d > all ? -1 : (int)(d * PINCH_MOST / all); }
+static void second_finger(const touch *t, int n, u32 first)
+{
+  u32 x, y;
+  where(&x, &y);
+  for (int i = 0; i < n; i++) {                        /* all that is new, as it came: only the last place counts, but none of its ups is to be missed */
+    if (t[i].finger == first || (int)(whole(t[i].time) - pair.seen) <= 0 || (pair.down && t[i].finger != pair.finger)) continue;
+    int u = part_of(t[i].x, x, (u32)carplay_w), v = part_of(t[i].y, y, resize_top(carplay_w, carplay_h) ? FULL_H : (u32)carplay_h);
+    int down = t[i].down && u >= 0 && v >= 0 && !(carplay_tile && (t[i].x >= x + TILE_W || t[i].y >= y + TILE_H));
+    pair.seen = whole(t[i].time);
+    if (!down && !pair.down) continue;
+    if (down) {
+      if (!pair.down) { pair_ends(); pair.finger = t[i].finger; pair.since = pair.seen; pair.first_x = u; pair.first_y = v; }
+      pair.x = u; pair.y = v; pair.moves++;
+    }
+    pair.down = down;
+    pinch_second(down, pair.x, pair.y);
+  }
+}
+/* 1: the second finger of what has just ended is still there */
+static int still_the_second(const touch *t, int n, u32 now)
+{
+  if (!pair.finger) return 0;
+  pair_ends();
+  if (pair.down) pinch_second(0, pair.x, pair.y);      /* it ends with the first one in DiPO.exe too; but if that one's end got lost there, it would still be down with the next touch */
+  pair.down = 0;
+  for (int i = n - 1; i >= 0; i--) if (t[i].finger == pair.finger && (int)(whole(t[i].time) - pair.seen) >= 0) {
+    if (!t[i].down) break;
+    pair.seen = whole(t[i].time);
+    return (int)(now - pair.seen) < GONE_MS;
+  }
+  return 0;
+}
+
 /* A touch is passed on when the page says that it was pressed. The unit does not tell the page of every swipe, so one that begins on the
  * picture is passed on without that; a tap is not, as it may be meant for something of the unit's over the picture. */
 static DWORD fingers(void *unused)
@@ -1723,22 +1802,32 @@ static DWORD fingers(void *unused)
     if (carplay_live != LIVE_YES || !name_finger) { waits = 0; done = presses; continue; }
     int pressed = done != presses;
     thread = word(is.input + 8);
-    if (thread && peek(thread + 0x100, k, 16) && !k[0]) {
+    if (thread && peek(thread + 0x100, k, 16) && (!k[0] || pinch_told())) {
       n = (int)(k[3] - k[2]) / (int)sizeof(touch);
       if (n < 1 || n > 64 || !peek(k[2], t, (u32)n * sizeof(touch))) n = 0;
     }
-    if (k[0]) { done = presses; waits = 0; continue; } /* one is being passed on, and all further ones of that number */
+    if (k[0]) {                                        /* one is being passed on, and all further ones of that number */
+      done = presses; waits = 0;
+      if (pinch_told()) { if ((int)(before - pair.seen) > 0) pair.seen = before; second_finger(t, n, k[0]); }
+      continue;
+    }
+    if (still_the_second(t, n, now)) { before = pair.seen; done = presses; waits = 0; continue; }
+    if (pair.finger) { if (n) before = whole(t[n - 1].time); memset(&pair, 0, sizeof pair); }
     for (i = n - 1; i >= 0 && t[i].finger == t[n - 1].finger && (!before || (int)(whole(t[i].time) - before) > 0); i--) {
       if (t[i].down) from = i; else if (from >= 0) break;      /* the touch before, of the same number */
     }
     if (from >= 0 && (int)(now - whole(t[from].time)) > 1500) from = -1;      /* an old one, that was not for the picture */
     int swipe = 0;
+    u32 x, y;
+    where(&x, &y);
     if (from >= 0 && !pressed && now - named_at > 100) {       /* until then DiPO.exe may still have what was just passed on */
       const touch *f = &t[from];
       for (i = from + 1; i < n; i++) if (t[i].down && apart(t[i].x, f->x) + apart(t[i].y, f->y) > 24) swipe = 1;
       if (resize_covers((int)f->x - FULL_X, (int)f->y - FULL_Y)) swipe = 0;
+      if (carplay_unseen) swipe = 0;                   /* nobody can mean what is not to be seen */
+      if (carplay_tile && (f->x < x || f->x >= x + TILE_W || f->y < y || f->y >= y + TILE_H)) swipe = 0;      /* the rest of the home screen is the unit's */
       /* what is outside the picture is kept as "up, in its corner": this one came in from there */
-      if (from && !f[-1].down && f[-1].x == (u32)carplay_x && f[-1].y == (u32)carplay_y && whole(f->time) - whole(f[-1].time) < 60) swipe = 0;
+      if (from && !f[-1].down && f[-1].x == x && f[-1].y == y && whole(f->time) - whole(f[-1].time) < 60) swipe = 0;
     }
     if (from < 0 || (!pressed && !swipe)) {
       if (pressed && ++waits > 50) {

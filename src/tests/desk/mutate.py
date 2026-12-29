@@ -1,12 +1,17 @@
 """mutate.py [n ...] - breaks our code on purpose, one place at a time, and looks if a story of test_desk.py notices. A break that nobody notices is a hole in the tests, or code that does nothing."""
-import os, shutil, subprocess, sys, tempfile
-from concurrent.futures import ThreadPoolExecutor
+import os, shutil, signal, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
+LONGEST_S = 900                                         # for one break; all stories together take about a minute on a computer that has nothing else to do
 HERE = os.path.dirname(os.path.abspath(__file__)); I, N = 'inside30.c', 'install30.c'
 BREAKS = [
- (I, 'area(p, all_of_it, p->map_safe, 0, &ok)', 'area(p, all_of_it, p->small, 0, &ok)', 'the map has the wrong safe area'),
- (I, 'area(p, s, s, with, &ok)', 'area(p, all_of_it, s, with, &ok)', 'the fault of the first version: only the safe area moves'),
+ (I, 'area(p, p->map_area, p->map_safe, 0, &ok)', 'area(p, p->map_area, p->small, 0, &ok)', 'the map has the wrong safe area'),
+ (I, 'area(p, p->map_area, p->map_safe, 0, &ok)', 'area(p, p->map_safe, p->map_safe, 0, &ok)', 'the map is drawn in what can be seen of it only'),
+ (I, 'p->told_area = p->map_area[2]; ', '', 'nobody knows which part of its picture the iPhone draws in'),
+ (N, 'p->map_area[i] = w->map_area[i]; ', '', 'the iPhone is not told where to draw'),
+ (N, 'fits(w->map_area, w->map_width, w->map_height) && ', '', 'a part that is not in the picture'),
+ (I, 'area(p, s, s, in_small, &ok)', 'area(p, all_of_it, s, in_small, &ok)', 'the fault of the first version: only the safe area moves'),
  (I, 'number(p, d, K_PORT, p->port, &ok)', 'number(p, d, K_ID, p->port, &ok)', 'the fault of the first version: the port under another name'),
- (I, '  add_new(p, l, area(p, s, s, with, &ok), &ok);\n', '', 'the fault of the first version: one area only'),
+ (I, '  add_new(p, l, area(p, s, s, in_small, &ok), &ok);\n', '', 'the fault of the first version: one area only'),
  (I, "if (areas || map) set(p, answer, key, list, &ok);", "", 'no extendedFeatures'),
  (I, "if (map) add_new(p, l, text(p, p->word[W_ALT]), ok);", "add_new(p, l, text(p, p->word[W_ALT]), ok);", 'a second screen is announced that is not there'),
  (I, 'kept[4] != p->session', '0', 'any session gets it'),
@@ -43,7 +48,7 @@ BREAKS = [
  (I, "((at + i) & (INSIDE_RING - 1))", "(at + i)", 'the ring has no end'),
  (I, "p->put = at + 8 + whole;", "p->put = at + 8 + n;", 'the records are not in fours'),
  (I, "if (first) { first = 0; p->show_wanted = 1; }", "", 'the look of the map is not said'),
- (I, "p->told_width = p->map_width; p->told_fps = p->map_fps; ", "", 'nobody knows what the iPhone was told of the map'),
+ (I, "p->told_width = p->map_width; p->told_area = p->map_area[2]; p->told_fps = p->map_fps; ", "", 'nobody knows what the iPhone was told of the map'),
  (I, "return p->map_url[p->url_now % URLS];", "return p->map_url[0];", 'another look never counts'),
  (I, "p->show_wanted || p->hide_wanted ||", "p->show_wanted ||", 'nobody looks whether the map is to be hidden'),
  (I, "(p->conn == NO_SOCKET || tell_map(p, session, TOLD_HIDE))) p->hide_wanted = 0;", "tell_map(p, session, TOLD_HIDE)) p->hide_wanted = 0;", 'a map that is not there is hidden'),
@@ -54,7 +59,7 @@ BREAKS = [
  (I, "if (e || !id) return BAD_NO_ID;", "", 'a stream without a number'),
  (I, "if (type != MAP_STREAM || !p->map) continue;", "if (type != MAP_STREAM) continue;", 'the map is given though it was not offered'),
  (I, "p->resize = p->resize_on; p->map = p->map_on;", "p->resize = 1; p->map = p->map_on;", 'resizing cannot be turned off'),
- (I, "if (!free || !(p->resize_on | p->map_on | p->icon_on)) ;", "if (!free) ;", 'when all is off, the session is changed all the same'),
+ (I, "if (!free || !(p->resize_on | p->map_on | p->icon_on | p->fingers_on)) ;", "if (!free) ;", 'when all is off, the session is changed all the same'),
  (I, "  FN(f3, LIB(OLD_SESSION))(r[0], r[1], r[2]);\n", "", "the car's own work at a new session is left out"),
  (I, "  return LIB(OLD_OVER);\n", "  return 0;\n", "the car's own work at the end is left out"),
  (I, "kept[8] != LIB(SETUP_DONE)", "kept[8] == LIB(SETUP_DONE)", 'the answer of SETUP is not found'),
@@ -126,7 +131,7 @@ BREAKS = [
  (N, "if ((is = server_now(o, lib, &client, &server)) != IN_PLACE) return is;      /* all of this", "/* all of this", 'the server that has gone meanwhile is written to'),
  (I, "if (with & BUTTON) set_named(p, d, W_CONTROL, is_true(p), ok);", "", 'the areas say nothing of the button'),
  (I, "if (with & BUTTON) set_named(p, d,", "set_named(p, d,", 'the button is offered unasked'),
- (I, "p->button = p->resize && p->button_on;", "", 'the button is never offered'),
+ (I, "p->button = p->resize ? p->button_on : BUTTON_NOWHERE;", "", 'the button is never offered'),
  (I, "  if (p->resize) *control = (u32)p->thunk[HOOK_CONTROL];\n", "", 'a tap is never seen'),
  (I, "if (p->resize) *control = ", "*control = ", 'with the map alone the pointer for commands is changed as well'),
  (I, " || *control != LIB(OLD_CONTROL)", "", '(second line of defence: the library itself has set it just before)'),
@@ -160,17 +165,39 @@ BREAKS = [
  (I, "  drop(p, l); drop(p, key);\n  if (!ok) p->error = BAD_NO_MEMORY;\n  return ok && n;", "  drop(p, key);\n  if (!ok) p->error = BAD_NO_MEMORY;\n  return ok && n;", 'the list of pictures is never given back'),
  (I, "  if (!(p->resize | p->map)) return go_on;\n  u32 map", "  u32 map", 'the icon alone: a list of features is made for nothing'),
  (I, "    if (!(p->resize | p->map)) return go_on;\n", "", 'the icon alone: features are said to be on'),
- (I, "(p->resize_on | p->map_on | p->icon_on)", "(p->resize_on | p->map_on)", 'the icon alone is not told'),
+ (I, "(p->resize_on | p->map_on | p->icon_on | p->fingers_on)", "(p->resize_on | p->map_on | p->fingers_on)", 'the icon alone is not told'),
  (I, "u32 dock = p->dock < DOCKS ? p->dock : DOCK_BY_IPHONE;", "u32 dock = p->dock;", 'a place for the dock that does not exist'),
  (I, "for (int i = 0; i < AREAS; i++) { u32 d = a_dictionary(p, l, (u32)i);", "for (int i = 0; i < 1; i++) { u32 d = a_dictionary(p, l, (u32)i);", 'only the full area says where the dock is'),
  (N, "if (!n || n > left || all > left ||", "if (!n ||", 'a picture larger than its room'),
  (N, "|| !w->icon[i].side ||", "||", 'a picture without a size'),
  (N, "at += all; left -= all;", "", 'the pictures lie over each other'),
- (N, " || !o->poke(AT(there, icon_on), &none, 4))) return 0;", ")) return 0;", 'taps go to an app that has ended its test'),
+ (N, " || !o->poke(AT(there, icon_on), &none, 4)", "", 'taps go to an app that has ended its test'),
  (N, "|| !o->poke(AT(there, dock), (const void *)&p->dock, 4)", "", 'a new wish for the dock does not reach the code that is there'),
  (N, "|| !o->poke(AT(there, icon_on), (const void *)&p->icon_on, 4)", "", 'nor one for the icon'),
  (N, "if (build == own_build() && (!o->poke(AT(there, resize_on)", "if ((!o->poke(AT(there, resize_on)", 'the wishes of another version are written to'),
+ # two fingers
+ (I, "(p->resize_on | p->map_on | p->icon_on | p->fingers_on)", "(p->resize_on | p->map_on | p->icon_on)", 'two fingers alone are not told'),
+ (I, "p->fingers = p->fingers_on ? FINGERS_WANTED : 0;", "p->fingers = FINGERS_WANTED;", 'two fingers without the wish'),
+ (I, "    MEM(device + D_REPORT) = ours;\n", "", 'the description says two, the reports have one'),
+ (I, "    p->fingers = FINGERS_TOLD; SYNC();\n", "", 'the same, from our own code'),
+ (I, "MEM(device + D_REPORT) != LIB(OLD_REPORT) && MEM(device + D_REPORT) != ours", "0", 'the pointer of someone else is taken'),
+ (I, " && MEM(device + D_REPORT) != ours)) return 0;", ")) return 0;", 'a second /info has one finger again'),
+ (I, "if (!was || FN(f1, LIB(DATA_BYTES))(was) != OWN_SCREEN_BYTES) continue;", "if (!was) continue;", '(the bytes themselves are compared after this)'),
+ (I, "  if (!down || !p->first_down) p->second = 0;\n", "", 'the second finger outlives the first'),
+ (I, "  if (!down || !p->first_down) p->second = 0;\n", "  if (!down) p->second = 0;\n", 'a late word of the app puts a second finger into the next touch'),
+ (I, "p->second_was & SECOND_PART, p->second_was >> SECOND_Y & SECOND_PART", "second & SECOND_PART, second >> SECOND_Y & SECOND_PART", 'the second finger goes up in the corner'),
+ (I, "  put_finger(p->report + FINGER_BYTES, 1,", "  put_finger(p->report + FINGER_BYTES, 0,", 'both fingers have the same number'),
+ (I, "r[13] = REPORT_BYTES;", "", 'the second finger is cut off'),
+ (I, "p->first_down = p->second = p->second_was = 0;", "", '(what is left of the last iPhone is only a place)'),
+ (I, "if (p->fingers && !two_fingers(p, answer)) { p->fingers = FINGERS_REFUSED; p->error = BAD_TOUCH; }", "if (p->fingers) two_fingers(p, answer);", 'that it did not work is not said'),
+ (N, "|| !o->poke(AT(there, fingers_on), (const void *)&p->fingers_on, 4)", "", 'the wish does not reach the code that is there'),
+ (N, " || !o->poke(AT(there, fingers_on), &none, 4)", "", "(the wish outlives the app: the pointers are the car's again, so nobody reads it)"),
+ (N, "0x09, 0x38, 0x15, 0x00, 0x25, FINGERS - 1,", "0x09, 0x51, 0x15, 0x00, 0x25, FINGERS - 1,", 'the number of a finger is called something else'),
  (I, "  if (dock && ok) for (int i = 0;", "  if (dock) for (int i = 0;", '(second line of defence: the library itself takes no list for an empty one)'),
+ (I, "if (!ok) { MEM(device + D_REPORT) = LIB(OLD_REPORT); p->fingers = FINGERS_WANTED; return 0; }", "if (!ok) return 0;", "too little memory for a second /info: the description says one finger, the reports have two (the review of 29 Dec)"),
+ (N, "return sum_of(sum_of((u32)SUM_START ^ sizeof(inside), (const u32 *)code_at(), code_bytes() / 4), (const u32 *)TEXTS, sizeof TEXTS / 4); }", "return sum_of((u32)SUM_START ^ sizeof(inside), (const u32 *)code_at(), code_bytes() / 4); }", "another app with the same code is taken for our own"),
+ (I, "if ((p->resize | p->map) && !p->telling", "if (!p->telling", "a thread of ours runs for the icon alone"),
+ (I, "in_full = p->button == BUTTON_IN_SMALL ? OUTSIDE : in_small;", "in_full = in_small;", "the button is there in full view too, where a tap on it does nothing"),
 ]
 def try_one(i):
     file, old, new, why = BREAKS[i]
@@ -180,11 +207,20 @@ def try_one(i):
         open(d + '/src/' + file, 'w').write(text.replace(old, new)); env = {**os.environ, 'SRC': d + '/src', 'OUT': d + '/app.dll', 'EXTRA': '-Wno-unused-variable -Wno-unused-function -Wno-unused-but-set-variable'}
         b = subprocess.run([HERE + '/build.sh'], env=env, capture_output=True, text=True)
         if b.returncode: return i, 'CANNOT', b.stderr[-600:]
-        r = subprocess.run([sys.executable, HERE + '/test_desk.py', '--first'], env={**env, 'DESK_DLL': d + '/app.dll', 'BENCH_LIMIT': '20000000'}, capture_output=True, text=True); last = r.stdout.strip().split('\n')[-1]
-        return i, 'noticed' if r.returncode == 1 and 'WRONG' in r.stdout else 'NOT NOTICED', (r.stdout.split(' ')[0] if r.returncode else last + r.stderr[-300:])
+        with open(d + '/said', 'w+') as said:           # a file and no pipe: a helper that is left behind would hold a pipe open for ever
+            r = subprocess.Popen([sys.executable, HERE + '/test_desk.py', '--first'], env={**env, 'DESK_DLL': d + '/app.dll', 'BENCH_LIMIT': '20000000'}, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
+            try: code = r.wait(LONGEST_S)
+            except subprocess.TimeoutExpired: code = None
+            try: os.killpg(r.pid, signal.SIGKILL)       # what is left of it, too
+            except (ProcessLookupError, PermissionError): pass      # nothing is left; macOS says the second one when only the ended program itself is there
+            r.wait(); said.seek(0); out = said.read()
+        if code is None: return i, 'TOO SLOW', 'no answer after %d s' % LONGEST_S
+        wrong = [x for x in out.split('\n') if ' WRONG' in x]
+        return (i, 'noticed', wrong[0].split(' ')[0]) if code == 1 and wrong else (i, 'NOT NOTICED', out[-300:])
 if __name__ == '__main__':
     todo = [int(x) for x in sys.argv[1:]] or range(len(BREAKS)); left = []
-    with ThreadPoolExecutor(6) as pool:
-        for i, how, where in pool.map(try_one, todo):
+    with ThreadPoolExecutor(int(os.environ.get("AT_ONCE", "6"))) as pool:
+        for done in as_completed([pool.submit(try_one, i) for i in todo]):
+            i, how, where = done.result()
             print('%2d %-12s %-75s %s' % (i, how, BREAKS[i][3] or '(does no harm that can be seen from outside)', where), flush=True); left += [i] if how != 'noticed' else []
     print('%d of %d noticed; not: %s' % (len(todo) - len(left), len(todo), left))

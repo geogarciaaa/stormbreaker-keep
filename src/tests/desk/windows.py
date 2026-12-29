@@ -307,6 +307,11 @@ def ord_2014(b): return give(b, float(pair(b, 0)))                      # 64-bit
 def ord_2048(b): return give(b, dbl(b, 0) / dbl(b, 2))                  # FUN_10037540 has 1000.0 first and the clock's speed second, and wants milliseconds for each tick
 def ord_2027(b): return give(b, dbl(b, 0) * dbl(b, 2))
 def ord_2042(b): return give64(b, int(dbl(b, 0)))                       # double to 64-bit number
+# for a touch's place; what each does follows from the library's formula, (value - from) / (to - from) * range + from
+def ord_2033(b): return give(b, float(s32(b.reg(0))))                   # number to double
+def ord_2016(b): return give(b, dbl(b, 0) - dbl(b, 2))
+def ord_2053(b): return give(b, dbl(b, 0) + dbl(b, 2))
+def ord_2043(b): return int(dbl(b, 0)) & 0xFFFFFFFF                     # double to number, what is behind the point is left out
 def ord_621(b): return 1                                                # CeSetThreadPriority
 def ord_1411(b):                                                        # _strnicmp
     n = b.reg(2); x, y = (b.read(b.reg(i), n).split(b'\0')[0].lower() for i in (0, 1)); return (x > y) - (x < y)
@@ -316,4 +321,6 @@ def ord_2659(b):                                                        # strnle
     a, n = b.reg(0), b.reg(1); return next((i for i in range(n) if b.read(a + i, 1) == b'\0'), n)
 def signed64(v): return v - (1 << 64) if v >> 63 else v
 def ord_2035(b): return give(b, float(signed64(pair(b, 0))))            # FUN_1001862c: the clock's ticks to a double, then divided by their number in a second
-def ord_518(b): b.w32(b.reg(1), 0 if b.events[b.reg(0)]['set'] else 259); return 1      # GetExitCodeThread
+def ord_518(b):                                                         # GetExitCodeThread; a handle that is closed: 0
+    if b.reg(0) not in b.events: return 0
+    b.w32(b.reg(1), 0 if b.events[b.reg(0)]['set'] else 259); return 1

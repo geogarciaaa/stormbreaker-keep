@@ -33,6 +33,19 @@ int graph30_room(void);                                /* frames the graph queue
 int graph30_wants_key(void);                           /* 1, now and then: it could show, and waits for a whole picture */
 int graph30_idle(void);                                /* 1: the filters have run, and nothing is asked of them now */
 
+/* ---- a second video in the same decoder: the one for the driver display ----
+ * It has to have the size of the first one. One thread gives its pictures and asks for them. */
+enum { SECOND_STAYS = 3 };                             /* a decoded picture stays where it is until at most so many newer ones of its video have come: an iPhone's video keeps four. When it keeps fewer of the newest ones, graph30_second_done() knows */
+extern volatile int graph30_two;                       /* 1: the next graph30_open makes ready for it */
+unsigned graph30_second_run(void);                     /* 0: it cannot be taken now. Else a number: with another one than before it has to begin with a whole picture again */
+int graph30_second_give(unsigned run, const unsigned char *sets, unsigned nsets, const unsigned char *p, unsigned n, unsigned number);      /* a picture, its units with their lengths in front; before a whole one its settings, in the same shape. Copies. number: not 0. 0: it is not taken */
+void graph30_second_tell(void *event);                 /* set whenever one has been decoded */
+int graph30_second_done(unsigned number, unsigned *at);      /* where the decoded picture with this number lies, 0: the newest one. Gives its number; 0: it is not there yet, or not any more */
+int graph30_second_never(void);                        /* 1: it does not take a second video, and that does not change until the app is opened anew, or CarPlay's video */
+void graph30_second_bad(void);                         /* what is decoded is not the video: CarPlay begins anew, and is alone until the app is opened anew */
+typedef int renderer_use(void *renderer, int (*readable)(const unsigned char *, unsigned), void *about);
+int graph30_with_renderer(renderer_use *use, void *about);      /* calls `use` with the renderer, which stays for so long; -1: there is none now */
+
 /* Where on the screen the picture may be; w 0: nowhere, and it is away when this comes back. Any thread.
  * It comes up by itself when a whole picture is there, and steps aside for anything else that takes the display. */
 void graph30_place(int x, int y, int w, int h);

@@ -51,7 +51,7 @@ break_resize.BREAKS = [
     (T, "if (!large.takes) return CHIP_NO_RESULT;", "", "it says no although not even one alone was right"),
     (T, "tried ? CHIP_NO : CHIP_NO_ROOM", "CHIP_NO", "it says no although a second one was not tried"),
     (T, "*q <= (u32)(end - q - 1) * sizeof *q", "(*q + sizeof *q - 1) / sizeof *q < (u32)(end - q)", "a unit that is longer than all memory is taken"),
-    (T, "if (!small.takes) measure(", "if (0) measure(", "the map's clip is tried in one size only"),
+    (T, "if (!small->takes) measure(", "if (0) measure(", "the map's clip is tried in one size only"),
     (T, "WIDER[] = { 1280, 1920 }", "WIDER[] = { 1280 }", "told as one wider size only"),
     (T, "low < 2 && is != RIGHT", "low < 1 && is != RIGHT", "the map's part is tried in one place only"),
     (T, "return large->takes <= whole_bytes && small->takes <= whole_bytes - large->takes;", "return 1;", "the memory is divided although it is too small for both"),
@@ -62,7 +62,7 @@ break_resize.BREAKS = [
     (C, "if (p.from + p.bytes > end) end = p.from + p.bytes;", "end = p.from;", "what the decoder takes is counted wrongly"),
     # two videos in one
     (T, "common_clip.told_h, 0) == RIGHT;", "common_clip.told_h, 0) != STOPPED;", "a common clip that is wrong is a yes"),
-    (T, "return common ? CHIP_TURNS : is == RIGHT", "return is == RIGHT", "the yes for two videos in one is not said"),
+    (T, "return common ? CHIP_TURNS : !small.takes", "return !small.takes", "the yes for two videos in one is not said"),
     (T, "if (!common) is = apart(&large, &small);", "is = apart(&large, &small);", "after that yes the older question is asked all the same"),
     (T, "common ? c->pictures : ALONE", "ALONE", "only some of the common clip is decoded"),
     (T, "    if (common) mark_pages(whole);\n", "", "every page counts as written to"),

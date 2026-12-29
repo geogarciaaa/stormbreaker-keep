@@ -97,9 +97,23 @@ def freezes():
     if Freeze.beats and now % 1000 < LOOK_MS: feeds("2")
 
 
+def whole_ones():
+    """in the car each change of the size brings a whole picture (28 December 2026); and one comes when it is asked for"""
+    p = lib.phone
+    if p is not Whole.phone: Whole.phone, Whole.seen = p, 0
+    for c in p.commands[Whole.seen:]:
+        if c[2]["type"] == "forceKeyFrame": Whole.asked += 1
+        if c[2]["type"] == "forceKeyFrame" or (Whole.by_itself and c[2]["type"] == "updateViewArea"): soon_done.append((now + 60, lambda: setattr(Car, "anew", True)))
+    Whole.seen = len(p.commands)
+
+
+class Whole: phone, seen, asked, by_itself = None, 0, 0, True
+
+
 def runs():
     lib.let_run(LOOK_MS)
     if Freeze.stream and lib.phone and Car.stream: freezes()
+    elif lib.phone and Car.stream: whole_ones()
     soon_done.append((now + LOOK_MS, runs))
 
 
@@ -483,8 +497,18 @@ def resizetap():
     for n in range(2):
         check("tapped: small", asks_for(1) and until(lambda: state() == SMALL, 1000) and last_command() == command(1), (state(), lib.phone.commands)); advance(15000); check("it stays", state() == SMALL and props["live"] == 2 and props["pictureHeight"] == 856, props)
         check("tapped again: large", asks_for(0) and until(lambda: state() == READY, 1000) and last_command() == command(0), (state(), lib.phone.commands)); advance(3000)
-    check("one command for each tap", told() == "SFSF", told()); check("the log has what the iPhone sent", len(re.findall(r"what it sent, \d+ bytes", the_log())) == 4 and "as a number; that is the small area" in the_log(), re.findall("BUTTON .*", the_log()))
+    check("one command for each tap", told() == "SFSF", told()); check("the log has what the iPhone sent", len(re.findall(r"its request, \d+ bytes", the_log())) == 4 and "as a number; that is the small area" in the_log(), re.findall("BUTTON .*", the_log()))
     tap(0); check("the test is stopped: the page asks, and all is the car's own", state() == OVER and until(own, 1500), (state(), lib.pointers())); press(8, 1); advance(100); check("the answer is in the log", "the owner HAS SEEN the iPhone's button for the size" in the_log()); quits(); around()
+
+
+def resizetapnames():
+    """the iPhone's request holds the screen's name, which in the car was the address of a radio: it is not written down, whole or cut off"""
+    def requests(): return [bytes.fromhex("".join(re.findall(r"its request \d+: ([0-9a-f ]+)", x)).replace(" ", "")) for x in the_log().split("its request, ")[1:]]
+    named_ = rb"[0-9A-Fa-f]{2}[:-][0-9A-Fa-f]"; button_ready(); own = Phone.told[-1]["displays"][0]["uuid"].encode()
+    check("tapped", asks_for({"name": "02:Ab:22:33:44:5f"}) and until(lambda: "its request 0" in the_log(), 500)); check("neither the address nor the screen's own name", not re.search(named_, requests()[0]) and own[:8] not in requests()[0] and requests()[0].count(b"x" * 17) == 3, (own, requests()))
+    check("the rest is there to be read", b"displayUUID" in requests()[0] and b"viewArea" in requests()[0], requests()); n = len(requests())
+    for more_ in range(17): advance(700); asks_for({"name": "y" * (60 + more_) + "z02:Ab:22:33:44:5f" * 6})
+    check("cut off anywhere", len(requests()) >= n + 15 and all(len(r) == 192 and not re.search(named_, r) for r in requests()[n:]) and any(r.endswith(b"xxxx") for r in requests()), [r[-24:] for r in requests()]); quits(); around()
 
 
 def resizetapways():
@@ -842,3 +866,261 @@ def resizeoldversion():
     Car.lives = False; running.remove("DiPO.exe"); check("DiPO.exe has ended", until(lambda: state() == ENDED, 6000), state()); advance(1500); before_ = lib.read(there, 12288)
     Car.lives = True; running.insert(2, "DiPO.exe"); Car.stop(); begin_again(); check("the pointers are the car's own", until(own, 9000), lib.pointers()); advance(500); check("the log says it", ", of another version: it is taken out" in the_log()); check("nothing is written to its memory", lib.read(there, 12288) == before_)
     tap(2); check("the test cannot begin: the head unit has to be restarted", until(lambda: state() == OLD, 3000), state()); advance(1000); check("and still nothing is written there", own() and lib.read(there, 12288) == before_, lib.pointers()); quits(); around()
+
+
+# ---- CarPlay in the open tile of the home screen ----
+IN_TILE, IN_FULL = (8, 500, 748, 396), (10, 56, 748, 856)
+PLACE_AT = Graph.W + 6                                 # tests/fake_graph30.c: placed_x, placed_y, placed_w, placed_h
+plane_at = lambda: tuple(Graph.get(PLACE_AT + i) for i in range(4))
+fingers_at = lambda: struct.unpack_from("<4I", Car.mem, Car.INPUT + 0xC)
+tile_tap = lambda on=1: (press(21, on), advance(300))
+drawn_for = lambda: last_command()[2]["params"]["viewAreaIndex"] if last_command() else 0
+
+
+def tile_ready(**phone):
+    """the function is on, the iPhone knows the tile's size, and CarPlay is in full view"""
+    for k, v in phone.items(): setattr(Phone, k, v)
+    begins(); tile_tap(); check("the button: on, and it waits for the iPhone", state() == WAITS and props["tileOn"] == 1, props); connect(); check("the picture comes", on_screen(), props); advance(300)
+    check("the iPhone knows full view and the tile", state() == READY and [a["widthPixels"] * 10000 + a["heightPixels"] for a in Phone.told[-1]["displays"][0]["viewAreas"]] == [7480856, 7480396], Phone.told[-1]["displays"][0]); check("CarPlay is in full view as ever", plane_at() == IN_FULL and not lib.phone.commands, (plane_at(), lib.phone.commands))
+
+
+def into_tile():
+    place(3); check("CarPlay goes into the tile", until(lambda: plane_at() == IN_TILE, 3000) and drawn_for() == 1 and props["live"] == 2 and props["pictureHeight"] == 856, (plane_at(), last_command(), props))
+
+
+def into_full():
+    place(4); check("and back into full view", until(lambda: plane_at() == IN_FULL, 3000) and drawn_for() == 0 and props["live"] == 2 and props["pictureHeight"] == 856, (plane_at(), last_command(), props))
+
+
+def resizetile():
+    """CarPlay goes with the app from full view into the tile and back, three times: the stream and the decoder stay, and the picture is only there when it is drawn for its place"""
+    tile_ready(); opened, asked, seen = Graph.opened(), len(Car.says), []
+    for n in range(3):
+        emit("notifyWillSetWidgetState()"); check("the app begins to move: the picture leaves the screen at once", plane_at()[2] == 0 and not props["pictureUp"], (plane_at(), props["pictureUp"])); into_tile(); advance(4000); check("it stays there", plane_at() == IN_TILE and props["live"] == 2, (plane_at(), props))
+        into_full(); advance(2000); check("and there", plane_at() == IN_FULL and props["pictureUp"] == 1 and state() == READY, (plane_at(), state()))
+    check("the decoder was not opened anew, and the menu was asked nothing", Graph.opened() == opened and len(Car.says) == asked, (Graph.opened(), opened, Car.says[asked:])); check("six changes, one for each move", len(lib.phone.commands) == 6, lib.phone.commands)
+    quits(); check("all is the car's own", own()); around()
+
+
+def resizetileblack():
+    """the plane is up and black, as the next picture takes its time: the page keeps its own picture until there is one"""
+    tile_ready(); check("in full view it is there", props["pictureUp"] == 1); emit("notifyWillSetWidgetState()"); advance(100); Car.every = 700; into_tile(); up = []
+    until(lambda: up.append((plane_at() == IN_TILE, props["pictureUp"])) or props["pictureUp"], 3000); check("first the plane, and only with its picture the page gives way", (True, 0) in up and up[-1] == (True, 1), up[-3:]); Car.every = 16; advance(500)
+    quits(); check("all is the car's own", own()); around()
+
+
+def resizetiletouch():
+    """fingers in the tile: they count from the picture's corner there; what begins beside it or below it is the unit's"""
+    tile_ready(); into_tile(); advance(500); check("DiPO.exe has the picture's place, in its whole size", fingers_at() == (8, 500, 748, 856), fingers_at()); named = lambda: len(Car.fingers)
+    Car.touches.clear(); n = named(); Car.touch(6, (300, 700), (300, 700)); advance(3); press(3, 1); advance(300); check("a tap in it", named() == n + 1 and Car.touches[0] == (1, 292, 200), Car.touches)
+    n = named(); Car.touch(7, *[(100 + 6 * i, 950) for i in range(20)]); advance(400); check("a swipe below the tile is not CarPlay's", named() == n, Car.touches[-3:]); Car.touch(8, *[(761, 600 + 5 * i) for i in range(20)]); advance(400); check("nor one beside the picture", named() == n, Car.touches[-3:])
+    into_full(); advance(500); check("in full view as ever", fingers_at() == IN_FULL, fingers_at()); quits(); around()
+
+
+def resizetileno():
+    """the iPhone does not take the tile's size: nothing is shown in the tile, full view is as ever, and nobody waits for long"""
+    tile_ready(says=-6705); place(3); advance(3000); check("nothing in the tile", plane_at()[2] == 0 and props["pictureHeight"] == 0 and state() == NO, (plane_at(), state())); check("and it was asked once", len(lib.phone.commands) == 1, len(lib.phone.commands)); place(4); check("full view is there again", until(lambda: plane_at() == IN_FULL, 7000) and props["pictureHeight"] == 856, (plane_at(), props)); quits(); around()
+
+
+def resizetilemute():
+    """the iPhone says yes to the tile, and nothing any more when it is to go back: full view shows what there is after some seconds"""
+    tile_ready(); into_tile(); lib.phone.answers = False; place(4); advance(1500); check("full view waits for its picture", plane_at()[2] == 0, plane_at()); check("but not for ever", until(lambda: plane_at() == IN_FULL, 6000), plane_at()); quits(); around()
+
+
+def resizetileaway():
+    """another tile is opened, or another app comes: CarPlay gives the screen back"""
+    tile_ready(); into_tile(); place(2); press(2, 0); check("gone", until(lambda: props["live"] == 0, 4000) and plane_at()[2] == 0, (props, plane_at())); place(4); press(2, 1); check("and it can come again, in full view", on_screen() and until(lambda: plane_at() == IN_FULL, 3000), (plane_at(), props)); quits(); check("all is the car's own", own()); around()
+
+
+def resizetilecamera():
+    """the reversing camera while CarPlay is in the tile"""
+    tile_ready(); into_tile(); Car.menu(0); advance(3000); check("the picture is gone", props["live"] == 1 and props["pictureHeight"] == 0, props); Car.menu(Car.OTHER); check("and comes back into the tile", until(lambda: props["live"] == 2 and plane_at() == IN_TILE, 15000), (plane_at(), props)); quits(); check("all is the car's own", own()); around()
+
+
+def resizetileunplug():
+    """unplugged while CarPlay is in the tile, and plugged in again: it comes back there, by itself"""
+    tile_ready(); into_tile(); advance(1000); unplug(); advance(3000); check("gone", props["live"] < 2 and props["pictureHeight"] == 0, props); connect(); check("back in the tile", until(lambda: props["live"] == 2 and plane_at() == IN_TILE and props["pictureUp"], 20000), (plane_at(), props))
+    advance(3000); check("and it stays", plane_at() == IN_TILE and props["live"] == 2 and "once more" not in the_log(), (plane_at(), props)); quits(); check("all is the car's own", own()); around()
+
+
+def resizetilefirst():
+    """the home button before the first picture is there: the picture comes in the tile"""
+    begins(); tile_tap(); connect(); check("on its way", until(lambda: props["live"] == 1, 9000), props); place(3); check("it comes in the tile", until(lambda: props["live"] == 2 and plane_at() == IN_TILE and props["pictureUp"], 20000), (plane_at(), props))
+    check("the picture for full view was not shown there", "once more" not in the_log()); into_full(); quits(); check("all is the car's own", own()); around()
+
+
+def resizetilenoplane():
+    """the unit's renderer takes no picture, and the app draws them itself: the tile cannot do that. CarPlay ends with the home button as without the function, and does not begin again and again"""
+    begins(); tile_tap(); Graph.set(Graph.CAPTURE, 1); connect(); advance(6000); place(3); advance(4000); opened = Graph.opened(); check("CarPlay has ended", props["live"] == 0 and plane_at()[2] == 0, (props, plane_at())); advance(15000); check("and is left alone", Graph.opened() == opened and props["live"] == 0, props); quits(); around()
+
+
+def resizetilelong():
+    """an iPhone that refuses, half a minute in the tile while the map moves: CarPlay is not given up, and is there again in full view"""
+    tile_ready(says=-6705); opened = Graph.opened(); place(3); advance(48000); check("the display is not switched to 30 a second for it", "from the next connection on" not in the_log() and marks() != "30ok", marks()); check("nothing in the tile, and that is said", plane_at()[2] == 0 and state() == NO and props["live"] == 2, (plane_at(), state(), props)); check("nothing was begun anew", Graph.opened() == opened and "once more" not in the_log())
+    n = len(Car.fingers); Car.touch(9, *[(100 + 10 * i, 600) for i in range(30)]); advance(500); check("a swipe on what is not to be seen is not CarPlay's", len(Car.fingers) == n, Car.fingers); place(4); check("full view", until(lambda: plane_at() == IN_FULL and props["pictureUp"], 7000), (plane_at(), props)); quits(); around()
+
+
+def resizetilewhole():
+    """an iPhone that sends no whole picture with a change of the size: it is asked for one, and the stream is not begun anew"""
+    Whole.by_itself = False; tile_ready(); opened = Graph.opened()
+    for n in range(2): into_tile(); check("the picture comes in the tile", until(lambda: props["pictureUp"], 2500), props); into_full(); check("and in full view", until(lambda: props["pictureUp"], 2500), props)
+    check("by asking for it, once for each move", Whole.asked == 4 and Graph.opened() == opened and "once more" not in the_log(), (Whole.asked, Graph.opened(), opened)); Car.menu(0); advance(2000); place(3); Car.menu(Car.OTHER)
+    check("also when the camera goes while the home screen is there", until(lambda: plane_at() == IN_TILE and props["pictureUp"], 15000), (plane_at(), props)); quits(); check("all is the car's own", own()); around()
+
+
+def resizetilequick():
+    """home and back before the iPhone was asked for anything"""
+    tile_ready(); emit("notifyWillSetWidgetState()"); advance(5); place(4); check("the picture is there again, with a whole one that was asked for", until(lambda: plane_at() == IN_FULL, 3000) and props["live"] == 2, (plane_at(), props)); check("which was asked for", until(lambda: "[tile] no whole picture has come since the move: it is asked for" in the_log(), 1500), lib.phone.commands); quits(); around()
+
+
+def resizetileoff():
+    """turned off, and on while the other function is on: one at a time"""
+    tile_ready(); into_tile(); place(4); advance(600); press(21, 0); advance(300); check("off", until(own, 6000) and props["tileOn"] == 0 and state() == 0, props); place(3); press(2, 0); check("then the home screen has no CarPlay, as before", until(lambda: props["live"] == 0, 4000) and plane_at()[2] == 0, (plane_at(), props))
+    place(4); press(21, 1); advance(300); check("on again: this iPhone knows the size already", until(lambda: state() == READY or state() == WAITS, 3000), state()); press(11, 1); check("the driver display instead", until(lambda: props["mapping"] == 1, 6000) and props["tileOn"] == 0, props); quits(); check("all is the car's own", own()); around()
+
+
+def resizetilebutton():
+    """the iPhone's own button for the size, in the tile: full view comes. It is there only, as an app cannot go to the home screen by itself; an iPhone that shows it in full view too gets nothing for a tap"""
+    tile_ready(); check("the iPhone is asked for its button in the tile, not in full view", [a.get("viewAreaTransitionControl") for a in Phone.told[-1]["displays"][0]["viewAreas"]] == [None, True], Phone.told[-1]["displays"][0]["viewAreas"])
+    check("a tap in full view, if there is one: nothing", asks_for(1) and not until(lambda: lib.phone.commands or props["fullTaps"] or props["homeTaps"], 800) and state() == READY, (props, lib.phone.commands)); into_tile(); n = len(lib.phone.commands)
+    check("a tap in the tile: the page is to ask for full view", asks_for(0) and until(lambda: props["fullTaps"] == 1, 300) and props["homeTaps"] == 0, props); check("the iPhone is not told of it before the app has moved", len(lib.phone.commands) == n and plane_at() == IN_TILE, (lib.phone.commands[n:], plane_at()))
+    check("twice, before it has come", asks_for(0) and until(lambda: props["fullTaps"] == 2, 300) and props["homeTaps"] == 0, props); check("one that says the tile, there", asks_for(1) and not until(lambda: props["fullTaps"] > 2, 400), props); into_full(); quits(); check("all is the car's own", own()); around()
+
+
+def resizetileother():
+    """an iPhone that was told of two other areas, for the place of the dock with the driver display: it does not know the tile's, so it has to connect again"""
+    begins(); press(20, 1); press(11, 1); connect(); check("the picture comes", on_screen(), props); advance(500); check("(it knows two areas, and not the tile's)", [a["heightPixels"] for a in Phone.told[-1]["displays"][0]["viewAreas"]] == [856, 480], Phone.told[-1]["displays"][0]["viewAreas"])
+    tile_tap(); advance(2500); check("the tile waits for the next connection", state() == WAITS and not [c for c in lib.phone.commands if c[2]["type"] == "updateViewArea" and c[2]["params"]["viewAreaIndex"]], (state(), lib.phone.commands)); unplug(); advance(800); connect(); check("which knows it", on_screen() and until(lambda: state() == READY, 1500), (state(), props))
+    into_tile(); quits(); check("all is the car's own", own()); around()
+
+
+# ---- two fingers: the app says where the second one is, and the car's own library sends both ----
+DIPO_TOUCH, MOST = 0x3B22C, 32767
+place_in = lambda x, y: (x * MOST // 748, y * MOST // 856)
+
+
+def note(name):
+    """what our code in DiPO.exe has under this name"""
+    global offsets
+    try: offsets
+    except NameError: offsets = desk.App(desk.Car(), os.path.join(ROOT, "tests", "desk", "app.dll")).at
+    return lib.r32(ours() + offsets[name])
+
+
+def second_is(): v = note("second"); return v >> 31, v & MOST, v >> 15 & MOST
+
+
+def reported(down, x, y):
+    """DiPO.exe passes the first finger on: what the iPhone gets, a tuple for each finger, or the bytes of the car's own report"""
+    n = len(lib.phone.commands); assert lib.L(DIPO_TOUCH, lib.client, down, x, y) == 0; lib.let_run(40)
+    r = [c[2]["hidReport"] for c in lib.phone.commands[n:] if c[2]["type"] == "hidSendReport"][-1]
+    return [struct.unpack_from("<2B2H", r, 6 * i) for i in (0, 1)] if len(r) == 12 else r
+
+
+def pinch_ready(on=1):
+    begins(); press(22, on); tile_tap(); connect(); check("the picture comes", on_screen(), props); advance(300); Car.touches.clear(); Car.fingers.clear()
+
+
+def resizepinch():
+    """a pinch: the second finger gets into the first one's report; after that its rest is no touch of its own"""
+    pinch_ready(); check("the iPhone was told of two fingers", note("fingers") == 2 and state() == READY and len(next(h for h in Phone.told[-1]["hidDevices"] if "Touch" in h["name"])["hidDescriptor"]) == 119, (note("fingers"), state()))
+    Car.touch(1, *[(300 - 2 * i, 500) for i in range(50)]); advance(12); press(3, 1); advance(60); check("the first finger is passed on", Car.fingers == [1] and second_is()[0] == 0, (Car.fingers, second_is())); reported(1, 290, 444)
+    Car.touch(2, *[(400 + 4 * i, 600) for i in range(20)]); advance(100); v = second_is(); check("the second one is where it is, not later than two looks", v[0] == 1 and place_in(400 + 4 * 6 - 10, 0)[0] <= v[1] <= place_in(400 + 4 * 10 - 10, 0)[0] and v[2] == place_in(0, 544)[1], v)
+    r = reported(1, 270, 444); check("the iPhone gets both", r == [(0, 1, *place_in(270, 444)), (1, 1, *v[1:])], (r, v)); advance(160); v = second_is(); check("it is up, where it was last", v[0] == 0 and v[1] == place_in(400 + 4 * 18 - 10, 0)[0], v)
+    r = reported(1, 250, 444); check("which the iPhone hears", r[1][:2] == (1, 0) and r[1][3] == place_in(0, 544)[1], r); advance(500); check("nothing of it was passed on by itself", Car.fingers == [1], Car.fingers); check("the log says how it was, and is not filled with it", "[touch] two fingers: the second one from" in the_log() and the_log().count("reports with two") < 12, the_log().count("reports with two"))
+    quits(); check("all is the car's own", own()); around()
+
+
+def resizepinchrest():
+    """the first finger goes first: what the second one still does is no swipe, and the next touch is one as ever"""
+    pinch_ready(); Car.touch(1, *[(300, 500 - i) for i in range(20)]); advance(12); press(3, 1); advance(40); Car.touch(2, *[(400, 600 - 6 * i) for i in range(70)]); advance(100); reported(1, 290, 440); advance(20); check("both", second_is()[0] == 1, second_is()); advance(150); reported(0, 290, 430)
+    check("both are up for the iPhone, whatever the second one does", second_is()[0] == 0); n = len(lib.phone.commands); advance(700); check("the rest of the second finger is left out", Car.fingers == [1], Car.fingers); advance(300)
+    Car.touches.clear(); Car.touch(2, *[(600 - 10 * i, 500) for i in range(40)]); advance(1000); check("a new swipe of the same finger is passed on, whole", Car.fingers == [1, 2] and len(Car.touches) == 40, (Car.fingers, len(Car.touches))); quits(); check("all is the car's own", own()); around()
+
+
+def resizepinchthree():
+    """a third finger is none, while the second one is down"""
+    pinch_ready(); Car.touch(1, *[(300, 500)] * 60); advance(12); press(3, 1); advance(40); Car.touch(2, *[(400, 600)] * 40); advance(64); Car.touch(3, *[(600, 700)] * 20); seen = set()
+    for _ in range(12): advance(10); seen.add(second_is())
+    check("the second one stays where it is", seen == {(1, *place_in(390, 544))}, seen); advance(900); quits(); check("all is the car's own", own()); around()
+
+
+def resizepinchoutside():
+    """a second finger beside the picture, or below the tile, is none; one that leaves it is up"""
+    pinch_ready(); into_tile(); advance(400); Car.touch(1, *[(100, 600)] * 60); advance(12); press(3, 1); advance(60); reported(1, 92, 100)
+    Car.touch(2, *[(761, 600)] * 8); advance(50); check("beside the tile's picture: none", second_is()[0] == 0, second_is()); advance(60); Car.touch(3, *[(400 + 40 * i, 700) for i in range(12)]); advance(55); check("one in it", second_is()[0] == 1, second_is()); advance(80); check("it leaves the picture: up", second_is()[0] == 0, second_is())
+    advance(600); quits(); check("all is the car's own", own()); around()
+
+
+def resizepinchoff():
+    """without the wish: the car's own report, and nothing is written; the wish that comes later needs a new connection"""
+    pinch_ready(0); check("this iPhone has one finger", note("fingers") == 0 and state() == READY, (note("fingers"), state())); Car.touch(1, *[(300, 500)] * 30); advance(12); press(3, 1); advance(60); r = reported(1, 290, 444); check("the car's own report", len(r) == 5, r)
+    Car.touch(2, *[(400, 600)] * 10); advance(100); check("nobody looks at the second one", note("second") == 0, note("second")); advance(500); tile_tap(0); check("off", until(own, 6000)); press(2, 0); advance(500); press(22, 1); tile_tap(); check("now the iPhone has to connect again, and that is said", until(lambda: state() == WAITS, 1500), state())
+    unplug(); advance(800); connect(); check("it knows two fingers", on_screen() and until(lambda: note("fingers") == 2 and state() == READY, 1500), (state(), props)); check("and touches have the new form", len(reported(1, 5, 5)) == 2); quits(); check("all is the car's own", own()); around()
+
+
+def resizepinchnone():
+    """the library's touch screen is not as expected: one finger as before, the function goes on, and nobody is asked to connect again and again"""
+    expected_errors.add(STORY); lib.tap(lib.lib + 0x14A0, lambda b: b.w32(b.r32(b.client + 0x28) + 0x14, b.lib + 0x1914)); pinch_ready(); check("the tile goes on", state() == READY and note("fingers") == 3, (state(), note("fingers"))); check("the log says it", "the library's touch screen is not as expected" in the_log()); into_tile(); quits(); around()
+
+
+# ---- the pinch by itself, while neither the driver display nor the tile is on ----
+pinching = lambda: (props["pinch"], props["pinching"])
+reports_of_two = lambda: len(reported(1, 5, 5)) == 2
+
+
+def alone_ready(on=1):
+    begins(); press(22, on); advance(300); check("the key: on, and it waits for the iPhone", pinching() == (1, WAITS), pinching()); connect(); check("the picture comes", on_screen(), props); advance(300); Car.touches.clear(); Car.fingers.clear()
+
+
+def resizepinchalone():
+    """in full view, with nothing else on: the iPhone hears of two fingers and of our icon, and of no area and no second screen"""
+    alone_ready(); info = Phone.told[-1]; check("the iPhone was told of two fingers, and that is all", pinching() == (1, READY) and note("fingers") == 2 and not {"viewAreas", "initialViewArea"} & set(info["displays"][0]) and len(info["displays"]) == 1 and "extendedFeatures" not in info, (pinching(), info))
+    check("the other functions are off", state() == 0 and props["tileOn"] == 0 and props["mapping"] == 0 and plane_at() == IN_FULL, props); Car.touch(1, *[(300 - 2 * i, 500) for i in range(50)]); advance(12); press(3, 1); advance(60); reported(1, 290, 444)
+    Car.touch(2, *[(400 + 4 * i, 600) for i in range(20)]); advance(100); v = second_is(); r = reported(1, 270, 444); check("a pinch: the iPhone gets both", v[0] == 1 and r == [(0, 1, *place_in(270, 444)), (1, 1, *v[1:])], (r, v)); advance(700)
+    check("our icon in CarPlay brings the page", lib.phone.good("POST", "/command", {"type": "requestUI"}) is not None and until(lambda: props["homeTaps"] == 1, 300), props); n = len([c for c in lib.phone.commands if c[2]["type"] != "hidSendReport"]); check("the iPhone was told nothing on its way", n == 0, lib.phone.commands)
+    place(3); advance(500); check("the tile on the home screen is as it was: no CarPlay", plane_at()[2] == 0, plane_at()); place(4); press(22, 0); check("off", until(lambda: own() and pinching() == (0, 0), 6000), pinching()); check("this iPhone goes on with two, as it was told", reports_of_two()); quits(); check("all is the car's own", own()); around()
+
+
+def resizepinchlater():
+    """wished for with an iPhone that is there: it has to connect again; and it may take its time"""
+    begins(); connect(); check("the picture comes", on_screen(), props); press(22, 1); advance(2000); check("it waits for a new connection", pinching() == (1, WAITS), pinching()); advance(90000); check("for long, too", pinching() == (1, WAITS) and props["live"] == 2, props)
+    unplug(); advance(800); check("unplugged", pinching() == (1, WAITS), pinching()); connect(); check("now it knows", on_screen() and until(lambda: pinching() == (1, READY), 1500) and reports_of_two(), pinching()); unplug(); advance(1500); check("the next one is waited for", pinching() == (1, WAITS), pinching())
+    quits(); around()
+
+
+def resizepinchwith():
+    """the tile is turned on and off while the pinch is on: the pinch goes on after it, with the same iPhone"""
+    alone_ready(); tile_tap(); check("the tile, and this iPhone does not know it", until(lambda: state() == WAITS, 6000) and props["tileOn"] == 1 and pinching() == (1, 0), (props, pinching())); unplug(); advance(800); connect(); check("it knows both", on_screen() and until(lambda: state() == READY, 1500) and note("fingers") == 2, (state(), props))
+    into_tile(); into_full(); tile_tap(0); check("the tile is off, and the pinch goes on without a new connection", until(lambda: pinching() == (1, READY), 6000) and state() == 0 and props["tileOn"] == 0 and props["live"] == 2, (pinching(), props)); advance(1000); check("our code is in use", not own() and pinching() == (1, READY), lib.pointers())
+    Car.touch(1, *[(300, 500)] * 40); advance(12); press(3, 1); advance(60); reported(1, 290, 444); Car.touch(2, *[(400, 600)] * 20); advance(100); check("and two fingers get there", second_is()[0] == 1, second_is()); advance(700); place(3); advance(500); check("no CarPlay in the tile any more", plane_at()[2] == 0, plane_at())
+    press(22, 0); check("off, too", until(lambda: own() and pinching() == (0, 0), 6000), pinching()); quits(); around()
+
+
+def resizepinchmap():
+    """the driver display ends by itself, as the iPhone sends no map: the pinch goes on"""
+    alone_ready(); press(11, 1); advance(300); check("the driver display", until(lambda: props["mapping"] == WAITS, 6000) and pinching() == (1, 0), (props, pinching())); unplug(); advance(800); connect(); check("both", on_screen() and until(lambda: props["mapping"] == 2, 1500) and note("fingers") == 2, props)
+    check("no map comes", until(lambda: props["mapping"] == 6, 90000), props); check("the pinch is on", until(lambda: pinching() == (1, READY), 6000) and not own(), (pinching(), lib.pointers())); quits(); check("all is the car's own", own()); around()
+
+
+def resizepinchcannot():
+    """the library's touch screen is not as expected: it ends by itself and says so, CarPlay goes on with one finger, and nothing of it is left on"""
+    expected_errors.add(STORY); lib.tap(lib.lib + 0x14A0, lambda b: b.w32(b.r32(b.client + 0x28) + 0x14, b.lib + 0x1914)); begins(); press(22, 1); connect(); check("the picture comes", on_screen(), props); check("the pinch has ended", until(lambda: pinching() == (0, OTHER_CAR), 6000) and until(own, 6000), pinching())
+    check("CarPlay goes on", props["live"] == 2 and plane_at() == IN_FULL, (props, plane_at())); tile_tap(); advance(1500); check("the tile begins without it", state() in (WAITS, READY) and note("fingers_on") == 0, (state(), note("fingers_on"))); quits(); check("all is the car's own", own()); around()
+
+
+def resizepinchblack():
+    """an iPhone that was told of two fingers sends no picture: the pinch ends by itself"""
+    expected_errors.add(STORY); Phone.stays = False; begins(); press(22, 1); connect(); press(2, 1); check("no picture: it ends by itself", until(lambda: pinching() == (0, NO_PICTURE), 80000) and until(own, 1500), pinching()); quits(); around()
+
+
+def resizepinchafter():
+    """the tile ends, as CarPlay had no picture: that was before the pinch was alone, so it goes on; and once CarPlay is asked for again, no picture counts"""
+    expected_errors.add(STORY); Car.phone_sends = False; begins(); press(22, 1); tile_tap(); connect(); check("no picture: the tile ends by itself", until(lambda: state() == NO_PICTURE, 90000) and props["live"] < 0, (state(), props)); advance(20000)
+    check("the pinch goes on, as this iPhone knows it", pinching() == (1, READY), pinching()); Car.phone_sends = True; press(2, 1); check("and CarPlay comes, with two fingers", on_screen() and reports_of_two() and pinching() == (1, READY), (props, pinching())); quits(); check("all is the car's own", own()); around()
+
+
+def resizepinchgone():
+    """DiPO.exe ends, and our code with it: the pinch is off, and says why"""
+    expected_errors.add(STORY); alone_ready(); Car.lives = False; running.remove("DiPO.exe"); check("DiPO.exe has ended", until(lambda: pinching() == (0, ENDED), 6000), pinching()); Car.lives = True; running.insert(2, "DiPO.exe"); Car.stop(); begin_again(); advance(3000); check("in the next one nothing is put", own() and pinching()[0] == 0, lib.pointers())
+    quits(); around()

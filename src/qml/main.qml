@@ -58,6 +58,8 @@ Item {
                               : smooth === 1 ? "Smoother CarPlay starts the next time you open it"
                               : smooth === 2 ? "Smoother CarPlay did not start" : smooth === 3 ? "Smoother CarPlay was active"
                               : smooth === 4 ? "Smoother CarPlay was active, at half speed" : direct === 1 ? "Smoother CarPlay starts when you open it" : "Smoother CarPlay is off"
+    property int chips: 0                         // 1: the video chip draws the driver map now, view/second.c
+    property int refused: 0                       // 1: the connection broke off each time that the map was offered, as with some wireless adapters
     property int mapRate: 15                      // pictures a second that the iPhone is asked for, view/rate.h. It too counts from the next time
     property int homeTaps: 0                      // our icon in CarPlay was tapped: this page comes, as after the home button and Open full view. The map goes on
     onHomeTapsChanged: if (showing) close()
@@ -96,6 +98,7 @@ Item {
                            : mapping === 3 ? "Your iPhone sent " + mapPictures + " pictures. The app prepares the driver display."
                            : mapping === 4 ? "Your iPhone is on the driver display."
                            : mapping === 5 ? "The map of your car is on the driver display again."
+                           : mapping === 6 && refused === 1 ? "The connection stopped each time that the app asked for the map. Some wireless adapters cannot send it. CarPlay works without it. For the driver map, use a cable."
                            : mapping === 6 ? "Your iPhone did not send a picture for the driver display. Open Maps in CarPlay." + (largeMap ? " Set Large text to off." : "") + " Then turn on Driver map again." : ended(mapping)
     property string sizeSays: resizing === 1 ? reconnect + " Then tap the button with two arrows in CarPlay. It makes CarPlay smaller or larger."
                             : resizing === 5 ? "Your iPhone did not accept the other size."
@@ -342,20 +345,22 @@ Item {
                             Column {
                                 x: 22; anchors.verticalCenter: parent.verticalCenter
                                 Words { text: "Map speed"; color: T.text; font.pixelSize: 28 }
-                                Words { text: "Pictures a second"; color: T.text2; font.pixelSize: 20 }
+                                Words { objectName: "speedSays"; text: plane.mapRate === 60 ? "Trial, video chip" : plane.mapRate === 30 ? "By the video chip" : "Pictures a second"; color: T.text2; font.pixelSize: 20 }
                             }
                             Row {
                                 anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                                spacing: 10
-                                Key { objectName: "rate15"; width: 104; height: 56; size: 26; opacity: 1; label: "15"; strong: plane.mapRate === 15; onTapped: plane.command(23, 15) }
-                                Key { objectName: "rate20"; width: 104; height: 56; size: 26; opacity: 1; label: "20"; strong: plane.mapRate === 20; onTapped: plane.command(23, 20) }
-                                Key { objectName: "rate25"; width: 104; height: 56; size: 26; opacity: 1; label: "25"; strong: plane.mapRate === 25; onTapped: plane.command(23, 25) }
+                                spacing: 8
+                                Key { objectName: "rate15"; width: 82; height: 56; size: 26; opacity: 1; label: "15"; strong: plane.mapRate === 15; onTapped: plane.command(23, 15) }
+                                Key { objectName: "rate20"; width: 82; height: 56; size: 26; opacity: 1; label: "20"; strong: plane.mapRate === 20; onTapped: plane.command(23, 20) }
+                                Key { objectName: "rate25"; width: 82; height: 56; size: 26; opacity: 1; label: "25"; strong: plane.mapRate === 25; onTapped: plane.command(23, 25) }
+                                Key { objectName: "rate30"; width: 82; height: 56; size: 26; opacity: 1; label: "30"; strong: plane.mapRate === 30; onTapped: plane.command(23, 30) }
+                                Key { objectName: "rate60"; width: 82; height: 56; size: 26; opacity: 1; label: "60"; strong: plane.mapRate === 60; onTapped: plane.command(23, 60) }
                             }
                         }
                         Option {                  // view/direct.c. Solvind is the solar wind, which makes the northern lights. Mjolnir's name for it is Odinforce
                             objectName: "direct"
                             visible: plane.direct >= 0
-                            width: parent.width; title: "Smoother CarPlay"; sub: plane.direct === 2 ? "Solvind. Your car went back to the usual way" : "Solvind"
+                            width: parent.width; title: "Smoother CarPlay"; sub: plane.direct === 2 ? "Solvind. Your car went back to the usual way" : plane.mapRate >= 30 ? "Solvind. Rests at Map speed 30 and 60" : "Solvind"
                             on: plane.direct === 1; value: plane.direct === 2 ? "Failed" : ""
                             onTapped: plane.command(22, plane.direct === 1 ? 0 : 1)
                         }

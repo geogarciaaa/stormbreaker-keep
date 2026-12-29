@@ -24,6 +24,7 @@
 #include "unit.h"
 #include "install30.h"
 #include "keep.h"
+#include "second.h"
 
 enum { SMALL_H = 480 };                                /* as high as the unit's own CarPlay */
 enum { SIZE_MS = 5000 };                               /* so long carplay.c may take to set the full size, of which the small area is a part */
@@ -34,7 +35,7 @@ enum { LEAVE_MS = 1000, END_MS = 4 * LEAVE_MS, END_LOOK_MS = 20 };      /* at th
 enum { NEW_STREAM_MS = 3000 };                         /* so long the iPhone may be without a stream after a tap on one of the sizes */
 enum { STEP_MOST_MS = 1000 };                          /* what counts at most between two looks */
 enum { COMMIT_RESERVE = 0x3000, READ_WRITE_RUN = 0x40, RELEASE = 0x8000, PAGE_BYTES = 4096 };      /* Windows' own numbers */
-enum { NO_AREA = -1 };
+enum { NO_AREA = -1, MOVING = -2 };                    /* MOVING: from one to the other, only for tile_area */
 enum { KEYS_X = 304, STOP_END = 494, STATE_END = 736, KEYS_Y = 12, KEYS_END = 88 };      /* where qml/main.qml has "Stop test" in full view, and beside it "Small size". Since 0.1.10 the page has neither, as it does not begin these tests */
 enum { ITS_STREAM = 0x1334, STREAM_HEAD = 0x48, STREAM_THING = 0x100, THING_SETTINGS = 0x10, SETTINGS_MOST = 4096 };      /* in the library's session: its stream of CarPlay's pictures. In that: the head of what came last, and what has the new description that waits for a whole picture (where, how long, and two marks: the second one is that the library has asked for a whole picture) */
 enum { ITS_CLIENT = 0x5A0D4, KEPT_SETTINGS = 0x60 };   /* in the library, and in what that leads to: its second pointer to the same settings, for a stream that begins without any */
@@ -47,12 +48,15 @@ enum { STEPS = 4, CUT_OFF_MOST = 3, BEGIN_MS = 5000, STEP_MS = 10000 };  /* smal
 
 enum { MAP_W = GAUGE_W, MAP_H = GAUGE_H, MAP_WIDE_MM = 115, MAP_HIGH_MM = 69, MAP_X = 96, MAP_Y = 16, MAP_SEEN_W = 448, MAP_SEEN_H = 352 };      /* of Sensus-CarPlay-Core, core/map.c, measured on a 3.2: as many dots in a millimetre as on the middle screen, and what can be seen between the gauges */
 enum { MAP_FPS_KNOWN = 30 };             /* pictures a second, at most; else those of rate.h. With 30 it sent 22 on average, the head unit drew 16 of them, and in the end it could not keep up (in the car, 28 December 2026). If no map comes with 15, the next test asks for 30 */
+/* The unit's decoder can have the map, too (second.c), and then 30 are asked for. It has one stream for both videos, so the map's picture has to be as large as CarPlay's: the iPhone is told to draw in a part of it. That is in the middle,
+ * near enough: an iPhone that does not know of such a part would draw in all of it, and the car's place on the map would still be in what is shown */
+enum { MAP_MIDDLE_X = 368, MAP_MIDDLE_Y = 432 };
 enum { MAP_COMES_MS = 60000, MAP_SAYS_MS = 5000 };     /* so long the iPhone may take for its first map after CarPlay is on show, and gauge.c for the first picture between the gauges after that; how often the log says how many came */
 enum { HIDDEN_MS = 3000, BACK_WITHIN_MS = 2000 };      /* so long the car has not shown its map when the iPhone is told to stop drawing its own; a whole picture is asked for if none has come so long after it was told to go on */
 enum { MAP_EACH = 16, WHOLE_AGAIN_MS = 10000, HEX_LINE = 32 };       /* pictures at each look; an iPhone is asked for a whole picture no more often than that: in Sensus-CarPlay-Core's cars it sometimes ended CarPlay's own picture then */
 
-volatile int resize_state, resize_both, map_state, map_pictures, resize_damaged, resize_home;
-enum { NO_TEST, SIZE_TEST, MAP_TEST, BUTTON_TEST };
+volatile int resize_state, resize_both, map_state, pinch_state, map_pictures, resize_damaged, resize_home, resize_full;
+enum { NO_TEST, SIZE_TEST, MAP_TEST, BUTTON_TEST, TILE_MODE, PINCH_MODE };      /* TILE_MODE: the small area is for the tile on the home screen, and where the app is says which one is wanted; PINCH_MODE: two fingers, and nothing else */
 static volatile int wanted;                            /* the test that the page wants */
 static int mode;                                       /* the one that is on, or was last */
 volatile int map_keeps;                                /* "Keep driver display on": it begins with the app, and comes back by itself */
@@ -62,8 +66,10 @@ static u32 risky_since, alone_since;                   /* alone_since: 0, or sin
 enum { RISK_MS = 60000, ALONE_MS = 60000 };            /* ALONE: so long the car may take to load its library when it has just been started */
 #define RATE_20  L"map-20"                            /* the choice of rate.h; neither file: the usual one */
 #define RATE_25  L"map-25"
+#define RATE_30  L"map-30"                            /* by the video chips; second.c has marks of its own about whether they can */
+#define RATE_60  L"map-60"
 #define LARGE_ON L"map-large"                          /* "Large text", for the map that begins with the app */
-volatile int map_told, map_now, map_best;
+volatile int map_told, map_now, map_best, map_chips, map_refused;
 volatile int map_rate = RATE_USUAL;                    /* what the next map test asks for */
 static int rate_now = RATE_USUAL, strikes, ask_known;  /* what this one has asked for; ask_known: none came with the usual one, so MAP_FPS_KNOWN */
 #define NO_FILL  L"size-black"                         /* the space below a small CarPlay is not to be ours */
@@ -72,8 +78,10 @@ static int rate_now = RATE_USUAL, strikes, ask_known;  /* what this one has aske
 static volatile int wish = NO_AREA;                    /* the area that was tapped for */
 
 static wishes want[] = { [SIZE_TEST] = { .small = { 0, 0, FULL_W, SMALL_H }, .resize_on = 1 },
-  [BUTTON_TEST] = { .small = { 0, 0, FULL_W, SMALL_H }, .resize_on = 1, .button_on = 1 },
-  [MAP_TEST] = { .small = { 0, 0, FULL_W, SMALL_H }, .map_width = MAP_W, .map_height = MAP_H, .map_wide_mm = MAP_WIDE_MM, .map_high_mm = MAP_HIGH_MM, .map_fps = RATE_USUAL, .map_safe = { MAP_X, MAP_Y, MAP_SEEN_W, MAP_SEEN_H }, .map_on = 1 } };
+  [BUTTON_TEST] = { .small = { 0, 0, FULL_W, SMALL_H }, .resize_on = 1, .button_on = BUTTON_IN_BOTH },
+  [TILE_MODE] = { .small = { 0, 0, TILE_W, TILE_H }, .resize_on = 1, .button_on = BUTTON_IN_SMALL },      /* in full view a tap on it could do nothing: an app cannot go to the home screen by itself */
+  [PINCH_MODE] = { .small = { 0, 0, FULL_W, SMALL_H } },
+  [MAP_TEST] = { .small = { 0, 0, FULL_W, SMALL_H }, .map_on = 1 } };
 static enum { OFF, ON, LEAVING } phase;
 static resize_car car;
 static u32 there;                                      /* our code in this DiPO.exe; 0: not there. It stays there when the test ends, and is used again */
@@ -81,6 +89,7 @@ static int foreign;                                    /* the code there is of a
 static int checked;                                    /* whether an earlier run of the app has left its pointers in this DiPO.exe */
 static u32 looked_at, left_at, full_at, small_since, trouble_since, asked_at, tapped_at, waited;      /* full_at: 0, or when the iPhone was told the full area at the end; small_since: iPhones are not told the full size, since then; tapped_at: 0, or when a size was last asked for by a tap */
 static struct { int by_hand, done, cut_off; u32 since; } steps;      /* cut_off: how often CarPlay's picture went away in the middle; done: how many have been asked for; since: when the picture came, or the iPhone's answer to the last one */
+static int failed_before;                              /* CarPlay had been given up before this one began, and nobody has asked for it again: that says nothing about what the iPhone was told now */
 static int first, told, shown, refused, asked, stays;  /* told: an iPhone has been told of the areas in this test; shown: and its picture has come; asked: the area it was asked for last;
                                                         * stays: it refused the full one while its picture was away */
 static struct {                                        /* CarPlay's picture on its way through the library, in this test */
@@ -97,7 +106,18 @@ static inside was;                                     /* what our code had note
 #define NOTED offsetof(inside, resize_on)
 #define NOTED_BYTES (offsetof(inside, telling) - NOTED)
 
-static void say(int is) { if (mode == MAP_TEST) map_state = is; else resize_state = is; }
+static volatile int pinch;                             /* this iPhone knows of two fingers */
+static volatile int tile_place = AREA_FULL, tile_anew, tile_area = NO_AREA;      /* the area for the place where the app is; the app was moved, so its picture has to begin with a whole one; what the iPhone draws now; MOVING: not certain, as it has just been told; NO_AREA: it was told of none */
+
+static void say(int is) { if (mode == MAP_TEST) map_state = is; else if (mode == PINCH_MODE) pinch_state = is; else resize_state = is; }
+static int has_sizes(void) { return mode != MAP_TEST && mode != PINCH_MODE; }      /* CarPlay's own picture changes its size in this one */
+static int without_it(void) { return look_is(LOOK_FINGERS) ? PINCH_MODE : NO_TEST; }      /* what goes on when the one with the map, or the one with the sizes, is turned off */
+static void ends_by_itself(void)                       /* and is not wanted any more until it is tapped for again. The pinch goes on without it; if the reason is one for the pinch too, that finds out by itself */
+{
+  int this = mode;
+  if (mode == PINCH_MODE) look_choose(LOOK_FINGERS, 0);
+  __atomic_compare_exchange_n(&wanted, &this, without_it(), 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+}
 
 /* ---- what install30.c needs of Windows. IHU 3.0: none of the three has been called in a car before ---- */
 static void *(*room_there)(HANDLE, void *, DWORD, DWORD, DWORD);
@@ -146,8 +166,8 @@ static int tell_ours(u32 at, u32 v, const char *what)  /* one of the values in `
 static int set_area(int area) { return tell_ours((u32)offsetof(inside, area_wanted), (u32)area, "which area counts"); }
 static void log_notes(const inside *n)
 {
-  LOG("[resize] infos %u, sessions %u, setups %u; areas offered %u, picture %u; wanted %u, sent %u, now %u; told %u times, %u answers: %u, %u, for a whole picture %u; its button %u times; error %u", n->infos, n->sessions, n->setups, n->areas_offered, n->screen_up,
-      n->area_wanted, n->area_sent, n->area_now, n->tells, n->answers, n->answer[AREA_FULL], n->answer[AREA_SMALL], n->answer[TOLD_MAIN_KEY], n->asks, n->error);
+  LOG("[resize] infos %u, sessions %u, setups %u; areas offered %u, picture %u; wanted %u, sent %u, now %u; told %u times, %u answers: %u, %u, for a whole picture %u; its button %u times; fingers %u, reports with two %u; error %u", n->infos, n->sessions, n->setups, n->areas_offered, n->screen_up,
+      n->area_wanted, n->area_sent, n->area_now, n->tells, n->answers, n->answer[AREA_FULL], n->answer[AREA_SMALL], n->answer[TOLD_MAIN_KEY], n->asks, n->fingers, n->second_reports, n->error);
 }
 /* ---- CarPlay's own picture ---- */
 static int since(u32 then, u32 t) { return (int)(t - then); }      /* with a sign: `then` is t | 1, so that it is never 0, and may be one ahead */
@@ -270,7 +290,7 @@ static int whole_one(int answered, u32 t)
 }
 static void ask_for(int area, u32 t)
 {
-  if (area == AREA_SMALL) box_step("the iPhone is told that only the upper %u of %u lines count", SMALL_H, FULL_H);
+  if (area == AREA_SMALL) box_step("the iPhone is told that only %u x %u of %u x %u count", want[mode].small[2], want[mode].small[3], FULL_W, FULL_H);
   else LOG("[resize] the iPhone is told that all of the picture counts");
   /* Without a transition: with one of 300 ms the iPhone sent up to four new descriptions for one change, the picture was away for 0.8 to 1.2 s, and once the library's memory was damaged; without one there were two, and it was away
    * for 0.3 s (in the car, 28 December 2026) */
@@ -288,17 +308,16 @@ static void leave(int why, u32 t)
 {
   risk(0);
   LOG("[resize] the test ends (%d)", why);
-  int this = mode;
-  if (why != RESIZE_OFF) __atomic_compare_exchange_n(&wanted, &this, NO_TEST, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);      /* until it is tapped for once more */
-  if (mode == MAP_TEST) { gauge_end(); go_on_drawing(); }
-  phase = LEAVING; left_at = t; full_at = 0; asked = NO_AREA; say(why);
+  if (why != RESIZE_OFF) ends_by_itself();
+  if (mode == MAP_TEST) { gauge_end(); second_end(); go_on_drawing(); }
+  phase = LEAVING; left_at = t; full_at = 0; asked = tile_area = NO_AREA; pinch = 0; say(why);
 }
 static void leaving(u32 t)
 {
   inside now;
   outside o = windows();
   if (there) {
-    int is = !foreign && mode != MAP_TEST && read_notes(&now) && now.session && now.screen_up, small = is && (now.area_sent != AREA_FULL || now.area_now != AREA_FULL);
+    int is = !foreign && has_sizes() && read_notes(&now) && now.session && now.screen_up, small = is && (now.area_sent != AREA_FULL || now.area_now != AREA_FULL);
     if (!full_at) {                                    /* not while the library waits, nor while the last change may still bring a description */
       see_library(is ? now.session : 0, t);
       int soon = small && flow.changed_at && since(flow.changed_at, t) < SETTLE_MS;
@@ -316,7 +335,7 @@ static void leaving(u32 t)
   phase = OFF;
 }
 
-/* ---- our icon in CarPlay, with every test: a tap on it brings the page ---- */
+/* ---- our icon in CarPlay, with every one of them: a tap on it brings the page ---- */
 static void own_icon(wishes *w)
 {
   static const struct { const wchar_t *file; u32 side; } PICTURE[ICONS] = { { L"app\\carplay-120.png", 120 }, { L"app\\carplay-180.png", 180 }, { L"app\\carplay-256.png", 256 } };      /* made by build.py; LIVI has these sizes too */
@@ -349,18 +368,19 @@ static void begin(u32 t)
   int which = wanted;
   if (!which) return;                                  /* just now tapped for the end */
   mode = which;
-  LOG("[resize] the %s test begins; DipoClient.dll at %x", mode == MAP_TEST ? "map" : mode == BUTTON_TEST ? "size button" : "resize", car.library);
-  if (!car.library) { say(RESIZE_OTHER_CAR); wanted = NO_TEST; return; }
-  if (!find_windows()) { say(RESIZE_NO_ROOM); wanted = NO_TEST; return; }
+  LOG("[resize] the %s test begins; DipoClient.dll at %x", mode == MAP_TEST ? "map" : mode == BUTTON_TEST ? "size button" : mode == TILE_MODE ? "home tile" : mode == PINCH_MODE ? "two fingers" : "resize", car.library);
+  if (!car.library) { say(RESIZE_OTHER_CAR); ends_by_itself(); return; }
+  if (!find_windows()) { say(RESIZE_NO_ROOM); ends_by_itself(); return; }
   if (foreign || !read_notes(&was)) memset(&was, 0, sizeof was);      /* the code may be there from before, with its notes */
-  first = 1; told = shown = refused = stays = 0; asked = wish = NO_AREA; small_since = trouble_since = tapped_at = waited = 0; asked_at = t;
-  memset(&steps, 0, sizeof steps); steps.by_hand = mode == BUTTON_TEST; memset(&flow, 0, sizeof flow); memset(&change, 0, sizeof change);
+  first = 1; told = shown = refused = stays = 0; failed_before = carplay_live < 0; asked = wish = NO_AREA; small_since = trouble_since = tapped_at = waited = 0; asked_at = t;
+  memset(&steps, 0, sizeof steps); steps.by_hand = mode == BUTTON_TEST || mode == TILE_MODE; tile_area = NO_AREA; pinch = 0; memset(&flow, 0, sizeof flow); memset(&change, 0, sizeof change);
   flow.pictures = car.pictures; flow.keys = car.keys; flow.moved_at = t; taken_out = 0; still = GOES; begin_anew = 0;
-  if (mode == MAP_TEST && !gauge_begin()) { say(GAUGE_NO_DECODER); wanted = NO_TEST; return; }
+  if (mode == MAP_TEST && !gauge_begin()) { say(GAUGE_NO_DECODER); ends_by_itself(); return; }
   phase = ON; say(RESIZE_WAITS);
   if (mode == MAP_TEST) size_map();
   own_icon(&want[mode]);
-  want[mode].dock = (u32)look_is(LOOK_DOCK);
+  want[mode].dock = mode == PINCH_MODE ? DOCK_BY_IPHONE : (u32)look_is(LOOK_DOCK); want[mode].fingers_on = mode == PINCH_MODE || look_is(LOOK_FINGERS);
+  if (want[mode].fingers_on) LOG("[touch] the iPhone is to hear of two fingers");
   if (mode == MAP_TEST) want[mode].resize_on = want[mode].dock != DOCK_BY_IPHONE;      /* the dock's place is told with the two areas for the size. Without a wish for it the iPhone hears nothing of them, as in 0.1.9; with one, CarPlay stays in the full one */
   if (want[mode].dock) LOG("[resize] CarPlay's dock is to be %s", want[mode].dock == DOCK_BELOW ? "at the bottom" : "at the driver's side");
   map_begin();
@@ -403,10 +423,11 @@ static void put_in_place(u32 t)
 static int no_picture(u32 t, int offered, const inside *now)      /* 1: the iPhone was told of something new, and CarPlay's own picture has not come: the test is over */
 {
   if (offered && carplay_live == LIVE_YES) shown = 1;
-  if (!told || shown) return 0;
+  if (carplay_live >= 0) failed_before = 0;
+  if (!told || shown || failed_before) return 0;
   if (car.expected && !car.covered) waited += t - looked_at < STEP_MOST_MS ? t - looked_at : STEP_MOST_MS;
   if (waited <= PICTURE_MS && carplay_live != LIVE_NO_PICTURE && carplay_live != LIVE_NO_ANSWER) return 0;
-  LOGE("[resize] the iPhone was told of %s, and no picture has come (%d, %u ms): %u sessions", mode == MAP_TEST ? "a second screen" : "two areas", carplay_live, waited, now->sessions);
+  LOGE("[resize] the iPhone was told of %s, and no picture has come (%d, %u ms): %u sessions", mode == MAP_TEST ? "a second screen" : mode == PINCH_MODE ? "two fingers" : "two areas", carplay_live, waited, now->sessions);
   leave(RESIZE_NO_PICTURE, t);
   return 1;
 }
@@ -439,11 +460,22 @@ static int anew(int picture, u32 t)                    /* no request has helped,
   leave(RESIZE_NO_PICTURE, t);
   return 1;
 }
+static int is_hex(u8 c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
 static void log_bytes(const char *what, const u8 *p, u32 n)
 {
   char line[3 * HEX_LINE + 16];                        /* hex_text leaves some room free */
   LOG("%s, %u bytes:", what, n);
   for (u32 i = 0; i < n; i += HEX_LINE) LOG("%s %u: %s", what, i, hex_text(line, sizeof line, p + i, n - i < HEX_LINE ? n - i : HEX_LINE, HEX_LINE));
+}
+/* The screen's name in it is made of the address of a radio, "02:11:22:33:44:55" (seen in a car). People send their logs, and it tells one car or iPhone from all others, so it is not written down */
+static void hide_addresses(u8 *p, u32 n)
+{
+  enum { NAME = 12, REST = 3 };                        /* an address without its colons; and what may be left of one at the end of what we have */
+  u32 i;
+  for (u32 at = 0; at < n; at += i + 1) {
+    for (i = 0; at + i < n && (is_hex(p[at + i]) || p[at + i] == ':' || p[at + i] == '-'); i++) { }
+    if (i >= NAME || (at + i == n && i > REST)) memset(p + at, 'x', i);
+  }
 }
 /* The iPhone's own button for the size was tapped: the area that it wants. If it does not say which, in a way that we know, it is the other one: there are only two */
 static int its_button(const inside *now)
@@ -453,16 +485,46 @@ static int its_button(const inside *now)
   u32 n = now->ask_bytes < sizeof raw ? now->ask_bytes : sizeof raw;
   int known = now->ask_how > ASK_UNKNOWN && now->ask_how <= ASK_INDEX && now->ask_area < AREAS, area = known ? (int)now->ask_area : now->area_wanted == AREA_SMALL ? AREA_FULL : AREA_SMALL;
   LOG("[resize] THE IPHONE'S BUTTON FOR THE SIZE, number %u: it says %u, %s; that is the %s area", now->asks, now->ask_area, HOW[now->ask_how <= ASK_INDEX ? now->ask_how : ASK_UNKNOWN], area == AREA_SMALL ? "small" : "full");
-  if (n && car.peek(there + (u32)offsetof(inside, ask_raw), raw, n)) log_bytes("[resize] what it sent", raw, n);
+  if (n && car.peek(there + (u32)offsetof(inside, ask_raw), raw, n)) { hide_addresses(raw, n); log_bytes("[resize] its request", raw, n); }
   if (now->ask_bytes > n) LOG("[resize] that was only the beginning of %u bytes", now->ask_bytes);
   return area;
+}
+/* An iPhone hears of two fingers only when it connects. One that connected with the wish is right, also if the library could not say it: then it stays with one, and connecting again would not help */
+static int fingers_fit(const inside *now)
+{
+  static u32 said;                                     /* the last session that was looked at */
+  if (now->session && now->fingers && now->sessions != said && now->fingers != FINGERS_WANTED) {
+    said = now->sessions;
+    if (now->fingers == FINGERS_TOLD) LOG("[touch] this iPhone knows of two fingers"); else LOGE("[touch] the library's touch screen is not as expected: this iPhone has one finger");
+  }
+  pinch = now->session && now->fingers == FINGERS_TOLD;
+  return !now->fingers == !want[mode].fingers_on;
+}
+/* While the plane is away the filters throw everything away, and then begin with a whole picture. A change of the size brings one (car, 28 December 2026: 0.2 to 0.5 s after it). If none has come a moment
+ * after the iPhone has said yes, or if there was nothing to change, it is asked for */
+static struct { u32 keys, at; int waits, changed, picture; } fresh;      /* keys: as many had come when the app moved; at: since when the iPhone draws for the place */
+enum { COMES_BY_ITSELF_MS = 400 };
+static void moved(void) { fresh.keys = car.keys; fresh.at = 0; fresh.waits = 1; fresh.changed = 0; }
+static void whole_for_tile(int picture, u32 t)
+{
+  if (mode != TILE_MODE) { fresh.waits = fresh.picture = 0; return; }
+  if (picture && !fresh.picture && tile_place == AREA_SMALL) moved();      /* a new stream's first picture was for full view */
+  fresh.picture = picture;
+  if (!picture || !fresh.waits) return;
+  if (car.keys != fresh.keys && tile_area == tile_place) { fresh.waits = 0; return; }
+  if (tile_area != tile_place) { fresh.changed = 1; fresh.at = 0; return; }
+  if (!fresh.at) fresh.at = t | 1;
+  if (fresh.changed && since(fresh.at, t) < COMES_BY_ITSELF_MS) return;
+  fresh.waits = 0;
+  LOG("[tile] no whole picture has come since the move: it is asked for");
+  tell_ours((u32)offsetof(inside, main_key_wanted), KEY_PLAIN, "that a whole picture is wanted");
 }
 static void follow(u32 t)
 {
   static inside now;
   if (!read_notes(&now)) { if (!told) resize_state = RESIZE_WAITS; return; }
   if (memcmp((const u8 *)&now + NOTED, (const u8 *)&was + NOTED, offsetof(inside, settings_bytes) - NOTED)) log_notes(&now);      /* what follows is the map's, and may go on from an earlier test */
-  int knows = now.areas_offered && now.told_dock == want[mode].dock && (mode != BUTTON_TEST || now.button);      /* an iPhone from the resize test has the areas, but was not asked for its button; or it knows another place for the dock: it has to connect again (the reviews of 28 Dec) */
+  int knows = now.areas_offered && now.told_dock == want[mode].dock && fingers_fit(&now) && (!want[mode].button_on || now.button == want[mode].button_on);      /* an iPhone from another test has the areas, but not this one's button, nor its small area; or it knows another place for the dock: it has to connect again (the reviews of 28 Dec) */
   int offered = now.session && knows, picture = carplay_live == LIVE_YES;
   int new_one = now.sessions != was.sessions;
   if (new_one) refused = stays = 0;
@@ -471,7 +533,10 @@ static void follow(u32 t)
   if (knows && (now.session || now.infos != was.infos)) told = 1;      /* it may be gone already */
   if (now.asks != was.asks) {                          /* the last one counts, if there were more since the last look */
     int area = its_button(&now);
-    if (mode == BUTTON_TEST) wish = area; else LOG("[resize] this test has its own steps, so nothing is changed");
+    if (mode == BUTTON_TEST) wish = area;
+    else if (mode != TILE_MODE) LOG("[resize] this test has its own steps, so nothing is changed");
+    else if (tile_place == AREA_SMALL && area == AREA_FULL) { LOG("[tile] full view comes"); resize_full++; }
+    else LOG("[tile] the app is in full view, or it said the tile: nothing is changed, only the home button leads there");
   }
   if (now.answers != was.answers) LOG("[resize] the iPhone has answered, %u ms after it was told", t - asked_at);
   see_icon(&now);
@@ -490,6 +555,12 @@ static void follow(u32 t)
   if (!offered || new_one) { still = GOES; begin_anew = 0; }      /* unplugged: the test goes on with the next connection */
   if (still && anew(picture, t)) return;
   int tapped = flow.waits_since || still ? NO_AREA : __atomic_exchange_n(&wish, NO_AREA, __ATOMIC_SEQ_CST);      /* it stays wished for */
+  if (mode == TILE_MODE) {
+    int place = tile_place, again = __atomic_exchange_n(&tile_anew, 0, __ATOMIC_SEQ_CST);
+    if (again) moved();
+    if (flow.waits_since || still) { if (again) tile_anew = 1; }      /* not now, but it stays wished for */
+    else if (offered && picture && now.area_wanted != (u32)place && (again || !refused)) tapped = place;      /* one that has said no is asked once more after the next move, not at each look */
+  }
   if (offered && picture && tapped != NO_AREA) steps.by_hand = 1;
   int step = still ? NO_AREA : next_step(offered && picture, asked == NO_AREA, t);
   if (phase != ON) return;                             /* that was the last one */
@@ -499,31 +570,56 @@ static void follow(u32 t)
   else if (!picture && !stays && !flow.waits_since && now.area_wanted != AREA_FULL) { ask_for(AREA_FULL, t); now.area_wanted = AREA_FULL; }
 
   if (offered) resize_both = 1;
+  tile_area = !offered || !picture ? NO_AREA : still || flow.waits_since || now.area_now != now.area_wanted ? MOVING : (int)now.area_now;
+  whole_for_tile(offered && picture, t);
   if (no_picture(t, offered, &now)) return;
   resize_state = !offered ? RESIZE_WAITS : still ? RESIZE_SWITCHING : now.area_wanted != now.area_now ? t - asked_at > ANSWER_MS ? RESIZE_MUTE : RESIZE_SWITCHING : now.area_now == AREA_SMALL ? RESIZE_SMALL : refused ? RESIZE_NO : RESIZE_READY;
+}
+
+/* ---- two fingers, and nothing else ---- */
+static void follow_pinch(u32 t)
+{
+  static inside now;
+  if (!read_notes(&now)) { if (!told) say(RESIZE_WAITS); return; }
+  if (memcmp((const u8 *)&now + NOTED, (const u8 *)&was + NOTED, offsetof(inside, settings_bytes) - NOTED)) log_notes(&now);
+  int knows = fingers_fit(&now), offered = now.session && knows;
+  if (knows && (now.session || now.infos != was.infos)) told = 1;
+  see_icon(&now);
+  was = now;
+  if (offered && now.fingers == FINGERS_REFUSED) { LOGE("[touch] so there is nothing left to do"); leave(RESIZE_OTHER_CAR, t); return; }
+  if (!no_picture(t, offered, &now)) say(offered ? RESIZE_READY : RESIZE_WAITS);
 }
 
 /* ---- the iPhone's map ---- */
 static struct { u32 ring, at, streams, pictures, keys, bytes, largest, lost, unread, first_at, shown_at, said_at, said, whole_at, no_settings; } map;      /* streams: how many had begun at the last look; lost: how often the ring was read too late; whole_at: when a whole picture was last asked for, or 0; no_settings: gauge.c has to be told them from what our code in DiPO.exe has kept */
 static volatile int zoom;                              /* what was tapped for: ZOOM_IN, ZOOM_OUT, or 0 */
-static void want_whole(u32 t) { map.whole_at = t | 1; tell_ours((u32)offsetof(inside, key_wanted), 1, "that a whole picture is wanted"); }
+static void want_whole(u32 t) { map.whole_at = t | 1; gauge_ask_now = 0; tell_ours((u32)offsetof(inside, key_wanted), 1, "that a whole picture is wanted"); }
 static struct { u32 hidden_at, back_at, pictures; int on, never, asks; } pause;      /* on: the iPhone has been told to stop drawing its map; never: that ended its stream; asks: nothing came after the pause */
 static u32 look_told;                                  /* which of the owner's choices our code in DiPO.exe has; counted from 1 */
+static int no_wide;                     /* no map has come from an iPhone that was told of the large picture, or of so many: the next test asks in another way */
 static void size_map(void)
 {
-  int large = look_is(LOOK_LARGE);                     /* three quarters of the dots each way, see smooth.c */
-  const u32 usual[] = { MAP_W, MAP_H, MAP_X, MAP_Y, MAP_SEEN_W, MAP_SEEN_H };
-  wishes *w = &want[MAP_TEST];
-  u32 *const to[] = { &w->map_width, &w->map_height, &w->map_safe[0], &w->map_safe[1], &w->map_safe[2], &w->map_safe[3] };
-  for (u32 i = 0; i < sizeof usual / sizeof *usual; i++) *to[i] = large ? usual[i] * 3 / 4 : usual[i];
-  rate_now = map_rate; strikes = 0;                    /* not in between: an iPhone hears it when it connects, and one that was told of another number is not taken for ours */
-  w->map_fps = ask_known ? MAP_FPS_KNOWN : (u32)rate_now;
-  map_told = (int)w->map_fps; map_now = map_best = 0;
-  LOG("[map] at most %u pictures a second%s", w->map_fps, large ? ", three quarters of the size" : "");
+  int quarters = look_is(LOOK_LARGE) ? 3 : 4, wide = !no_wide && second_may();      /* 3: of the dots each way, see smooth.c */
+  u32 w = (u32)(MAP_W * quarters / 4), h = (u32)(MAP_H * quarters / 4), x = wide ? MAP_MIDDLE_X - w / 2 : 0, y = wide ? MAP_MIDDLE_Y - h / 2 : 0;
+  const u32 area[4] = { x, y, w, h }, safe[4] = { x + (u32)(MAP_X * quarters / 4), y + (u32)(MAP_Y * quarters / 4), (u32)(MAP_SEEN_W * quarters / 4), (u32)(MAP_SEEN_H * quarters / 4) }, none[4] = { 0 };
+  wishes *to = &want[MAP_TEST];
+  memcpy(to->map_area, area, sizeof area); memcpy(to->map_safe, safe, sizeof safe);
+  to->map_width = wide ? FULL_W : w; to->map_height = wide ? FULL_H : h;
+  to->map_wide_mm = wide ? (MAP_WIDE_MM * FULL_W + w / 2) / w : MAP_WIDE_MM; to->map_high_mm = wide ? (MAP_HIGH_MM * FULL_H + h / 2) / h : MAP_HIGH_MM;      /* as many dots in a millimetre as before */
+  rate_now = wide || map_rate <= RATE_MOST ? map_rate : RATE_USUAL; strikes = 0;      /* not in between: an iPhone hears it when it connects, and one that was told of another number is not taken for ours */
+  to->map_fps = !wide && ask_known ? MAP_FPS_KNOWN : (u32)rate_now;
+  map_told = (int)to->map_fps; map_now = map_best = map_chips = 0; dim_quick = wide && rate_now >= RATE_FULL;
+  LOG("[map] the iPhone is to send %u x %u, %u a second, and to draw in %u,%u %ux%u of it", to->map_width, to->map_height, to->map_fps, x, y, w, h);
+  gauge_part(wide ? area : none);
+  if (wide) second_begin(area);
 }
+/* A wireless adapter takes the iPhone's place at the cable, and passes on what the car says. The iPhone gets the map's screen through a Carlinkit 2Air (chefranov/mhi2-au37x-carplay, 25); others end the connection as
+ * soon as they hear of a second screen, and come back, again and again (the same, 78). Then CarPlay would never be there. So after some that ended early, without a picture of the map, it is not offered any more */
+enum { DROPS_MOST = 3, DROPPED_MS = 25000 };
+static struct { u32 sessions, since; int running, drops; } link;
 static void map_begin(void)
 {
-  memset(&map, 0, sizeof map); memset(&pause, 0, sizeof pause);
+  memset(&map, 0, sizeof map); memset(&pause, 0, sizeof pause); memset(&link, 0, sizeof link); link.running = was.session != 0; link.sessions = was.sessions; link.since = GetTickCount() - DROPPED_MS;
   look_told = 0;
   keep_begin(&keeps); proven = 0;
   map.streams = was.came; map.at = was.put;            /* an earlier test may have had some already */
@@ -679,10 +775,29 @@ static void map_waits(const inside *n, int offered, u32 t)      /* nothing is re
   map.first_at = t | 1;                                /* it has all its time once more */
   if (map.no_settings && (!map.whole_at || since(map.whole_at, t) >= WHOLE_AGAIN_MS)) want_whole(t);
 }
+static int is_wide(void) { return want[MAP_TEST].map_width == FULL_W; }
+static int dropped(const inside *n, u32 t)             /* 1: that was one too many, and the test is over */
+{
+  int runs = n->session != 0;
+  if (map.pictures) link.drops = 0;
+  if (runs && (!link.running || n->sessions != link.sessions)) {
+    if (link.running && since(link.since, t) < DROPPED_MS && !map.pictures) link.drops++;      /* the next one is there already */
+    link.since = t; link.sessions = n->sessions;
+  } else if (!runs && link.running && n->maps_offered && !map.pictures && since(link.since, t) < DROPPED_MS) {
+    link.drops++;
+    LOG("[map] the connection has ended %d ms after the map was offered, and no picture of it came: %d in a row", since(link.since, t), link.drops);
+  }
+  link.running = runs;
+  if (link.drops < DROPS_MOST) return 0;
+  LOGE("[map] the connection breaks off each time that the map is offered. Some wireless adapters do so: CarPlay goes on without the map");
+  link.drops = 0; map_refused = 1;
+  leave(MAP_NONE, t);
+  return 1;
+}
 static void show_map(const inside *n, int offered, u32 t)      /* what gauge.c says to it, and what it needs */
 {
   if (!offered || n->came == n->ended) gauge_rest();   /* the iPhone is gone, or has ended its map */
-  else if ((gauge_needs_whole || pause.asks) && !pause.on && (!map.whole_at || since(map.whole_at, t) >= WHOLE_AGAIN_MS)) want_whole(t);
+  else if ((gauge_needs_whole || pause.asks) && !pause.on && (gauge_ask_now || !map.whole_at || since(map.whole_at, t) >= WHOLE_AGAIN_MS)) want_whole(t);
   if (map.pictures && !gauge_shown && since(map.first_at, t) >= MAP_COMES_MS && gauge_state >= 0) { LOGE("[map] a minute of pictures, and none could be shown"); map_failed(GAUGE_NO_DECODER, t); }
   else if (gauge_state < 0) map_failed(gauge_state, t);
 }
@@ -697,10 +812,11 @@ static void follow_map(u32 t)
   int no_areas = now.resize && now.maps_offered && !now.areas_offered;      /* this session was to have them, and they could not be made: the map goes on without the owner's place for the dock, as a new connection would bring the same (the review of 29 Dec) */
   if (no_areas && !(was.resize && was.maps_offered && !was.areas_offered)) LOGE("[map] the iPhone could not be told where the dock is to be, error %u: the map goes on without it", now.error);
   u32 dock = no_areas ? want[MAP_TEST].dock : now.areas_offered ? now.told_dock : DOCK_BY_IPHONE;
-  int knows = now.maps_offered && now.told_width == want[MAP_TEST].map_width && now.told_fps == want[MAP_TEST].map_fps && dock == want[MAP_TEST].dock, offered = now.session && knows;      /* one that was told of another size, of more pictures, or of another place for the dock, has to connect again */
+  int knows = now.maps_offered && now.told_width == want[MAP_TEST].map_width && now.told_area == want[MAP_TEST].map_area[2] && now.told_fps == want[MAP_TEST].map_fps && dock == want[MAP_TEST].dock && fingers_fit(&now), offered = now.session && knows;      /* one that was told of another size, of more pictures, or of another place for the dock, has to connect again */
   if (knows && (now.session || now.infos != was.infos)) told = 1;
   see_icon(&now);
   was = now;
+  if (dropped(&now, t)) return;
   if (no_picture(t, offered, &now)) return;
   if (keeps.waits) { map_waits(&now, offered, t); return; }
   if (map_keeps && !risky && !proven && offered && now.came != now.ended && (now.came != map.streams || map.at != now.put)) risk(1);      /* pictures wait, and the first one is about to go to the display */
@@ -718,7 +834,14 @@ static void follow_map(u32 t)
   keep_seen(&keeps, gauge_state == GAUGE_SHOWS, t);
   int step = __atomic_exchange_n(&zoom, 0, __ATOMIC_SEQ_CST);
   if (step && map.pictures) tell_ours((u32)offsetof(inside, zoom_wanted), (u32)step, "that the map is to have another scale");
-  if (!map_keeps && !map.pictures && map.shown_at && since(map.shown_at, t) >= MAP_COMES_MS) { LOG("[map] CarPlay is on show, and no map has come"); ask_known = 1; leave(MAP_NONE, t); return; }
+  if (!map.pictures && map.shown_at && since(map.shown_at, t) >= MAP_COMES_MS && (!map_keeps || is_wide())) {
+    LOG("[map] CarPlay is on show, and no map has come");
+    int again = map_keeps && is_wide();
+    if (is_wide()) no_wide = 1; else ask_known = 1;
+    leave(MAP_NONE, t);
+    if (again) wanted = MAP_TEST;                      /* the next connection hears of the small picture */
+    return;
+  }
   map_state = !offered ? RESIZE_WAITS : !map.pictures ? MAP_ASKED : gauge_state == GAUGE_SHOWS ? MAP_SHOWS : MAP_COMES;
 }
 
@@ -740,14 +863,14 @@ void resize_look(const resize_car *c)
     leave(mode == MAP_TEST && gauge_shown ? MAP_DONE : mode == BUTTON_TEST && shown ? RESIZE_DONE : RESIZE_OFF, t);
   }
   if (phase == ON) put_in_place(t);
-  if (phase == ON && mode == MAP_TEST) follow_map(t); else if (phase == ON) follow(t);
+  if (phase == ON) (mode == MAP_TEST ? follow_map : mode == PINCH_MODE ? follow_pinch : follow)(t);
   if (phase == LEAVING) leaving(t);
   looked_at = t;
 }
 void resize_glance(u32 pictures, u32 keys)
 {
   u32 t = GetTickCount();
-  if (phase != ON || mode == MAP_TEST || !flow.session || (!flow.waits_since && (!flow.changed_at || since(flow.changed_at, t) >= CLOSE_MS))) return;
+  if (phase != ON || !has_sizes() || !flow.session || (!flow.waits_since && (!flow.changed_at || since(flow.changed_at, t) >= CLOSE_MS))) return;
   car.pictures = pictures; car.keys = keys;
   see_library(flow.session, t);
 }
@@ -759,8 +882,9 @@ void resize_gone(void)
   risk(0);
   if (phase == OFF && wanted) mode = wanted;           /* tapped for, and not begun yet */
   if (resize_quick()) { LOG("[resize] DiPO.exe has ended, and our code with it"); say(RESIZE_CAR_ENDED); }
-  gauge_end();
-  resize_both = 0; phase = OFF; wanted = NO_TEST; checked = 0;                /* `there` is looked for anew in the next one */
+  gauge_end(); second_end();
+  if (look_is(LOOK_FINGERS)) look_choose(LOOK_FINGERS, 0);
+  resize_both = 0; phase = OFF; wanted = NO_TEST; checked = 0; tile_area = NO_AREA; pinch = 0;                /* `there` is looked for anew in the next one */
 }
 void resize_end(void)
 {
@@ -772,42 +896,44 @@ void resize_end(void)
 void resize_turn(int which)
 {
   LOG("[resize] the button: %s", which == RESIZE_BY_BUTTON ? "on, with the iPhone's own button for the size" : which ? "on" : "off");
-  wanted = which == RESIZE_BY_BUTTON ? BUTTON_TEST : which ? SIZE_TEST : NO_TEST;
+  wanted = which == RESIZE_BY_BUTTON ? BUTTON_TEST : which ? SIZE_TEST : without_it();
 }
-void map_turn(int on) { LOG("[map] the button: %s", on ? "on" : "off"); alone_since = 0; wanted = on ? MAP_TEST : NO_TEST; }
+void map_turn(int on) { map_refused = 0; LOG("[map] the button: %s", on ? "on" : "off"); alone_since = 0; wanted = on ? MAP_TEST : without_it(); }
 void map_zoom(int in) { zoom = in ? ZOOM_IN : ZOOM_OUT; }
+static void rate_is(int rate) { map_rate = rate_known(rate); if (look_is(LOOK_SMOOTH) != (map_rate >= RATE_CHIPS)) look_choose(LOOK_SMOOTH, map_rate >= RATE_CHIPS); }      /* those are for the unit's video chips */
 static void keep_rate(int rate)
 {
-  map_rate = rate_known(rate);
-  carplay_mark(RATE_20, map_rate == RATE_MORE); carplay_mark(RATE_25, map_rate == RATE_MOST);
+  rate_is(rate);
+  carplay_mark(RATE_20, map_rate == RATE_MORE); carplay_mark(RATE_25, map_rate == RATE_MOST); carplay_mark(RATE_30, map_rate == RATE_CHIPS); carplay_mark(RATE_60, map_rate == RATE_FULL);
 }
-void map_choose_rate(int rate) { ask_known = 0; keep_rate(rate); LOG("[map] chosen: %d pictures a second, from the next time that the map is turned on", map_rate); }
+void map_choose_rate(int rate) { ask_known = no_wide = 0; keep_rate(rate); LOG("[map] chosen: %d pictures a second, from the next time that the map is turned on", map_rate); }
 void map_large(int on) { carplay_mark(LARGE_ON, on != 0); look_choose(LOOK_LARGE, on != 0); }
 void map_live(const rate_look *l)
 {
   if (l->ms < RATE_LOOK_MS) return;                    /* too short to say anything */
-  unsigned drawn = l->came > l->passed ? l->came - l->passed : 0;
-  map_now = (int)((drawn * 1000 + l->ms / 2) / l->ms);
+  map_now = (int)((l->shown * 1000 + l->ms / 2) / l->ms);
+  map_chips = l->chips;
   if (map_now > map_best) map_best = map_now;
 }
 void map_load(const rate_look *l)                      /* on gauge.c's thread */
 {
-  if (rate_now == RATE_USUAL || map_rate != rate_now || !rate_too_many(&strikes, l)) return;
+  if (rate_now == RATE_USUAL || map_rate != rate_now || !rate_too_many(&strikes, rate_now, l)) return;
   keep_rate(rate_below(rate_now));
-  LOGE("[map] %d pictures a second were too many for this unit (%u of %u not drawn, late %u times, %u of %u ms waited for CarPlay): %d from the next time", rate_now, l->passed, l->came, l->late, l->yields, l->ms, map_rate);
+  LOGE("[map] %d pictures a second were too many for this unit (%u came, %u shown%s, %u not drawn, late %u times, %u of %u ms waited for CarPlay): %d from the next time", rate_now, l->came, l->shown, l->chips ? " by the chips" : "", l->passed, l->late, l->yields, l->ms, map_rate);
 }
 void map_keep(int on)                                  /* the switch */
 {
   LOG("[keep] the switch: %s", on ? "on" : "off");
   map_keeps = on != 0;
   carplay_mark(KEEP_ON, map_keeps);
+  if (on) map_refused = 0;
   if (on && !wanted) wanted = MAP_TEST;
 }
 void map_first(int careful)                            /* once, before carplay.c's thread is there */
 {
   int died = carplay_marked(KEEP_TRY);
   resize_fills = !carplay_marked(NO_FILL);
-  map_rate = carplay_marked(RATE_25) ? RATE_MOST : carplay_marked(RATE_20) ? RATE_MORE : RATE_USUAL;
+  rate_is(carplay_marked(RATE_60) ? RATE_FULL : carplay_marked(RATE_30) ? RATE_CHIPS : carplay_marked(RATE_25) ? RATE_MOST : carplay_marked(RATE_20) ? RATE_MORE : RATE_USUAL);
   if (carplay_marked(LARGE_ON)) look_choose(LOOK_LARGE, 1);
   if (died && map_rate != RATE_USUAL) { LOGE("[map] and back to %d pictures a second", RATE_USUAL); keep_rate(RATE_USUAL); }
   map_keeps = carplay_marked(KEEP_ON);
@@ -818,12 +944,38 @@ void map_first(int careful)                            /* once, before carplay.c
   alone_since = GetTickCount() | 1;
   wanted = MAP_TEST;
 }
+void pinch_turn(int on)
+{
+  int from = on ? NO_TEST : PINCH_MODE;                /* with the map or the tile on it counts from the next time that one of them is turned on */
+  look_choose(LOOK_FINGERS, on);
+  __atomic_compare_exchange_n(&wanted, &from, on ? PINCH_MODE : NO_TEST, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+}
+int pinch_on(void) { return look_is(LOOK_FINGERS); }
+int pinch_told(void) { return pinch && phase == ON; }
+void pinch_second(int down, int x, int y)
+{
+  u32 word = (down ? SECOND_DOWN : 0) | ((u32)y & SECOND_PART) << SECOND_Y | ((u32)x & SECOND_PART), at = there;
+  if (at && pinch_told() && !car.poke(at + (u32)offsetof(inside, second), &word, sizeof word)) LOGE("[touch] the second finger does not get into DiPO.exe, error %u", GetLastError());
+}
+void tile_turn(int on) { LOG("[tile] the button: %s", on ? "on" : "off"); wanted = on ? TILE_MODE : without_it(); }
+int tile_on(void) { return wanted == TILE_MODE; }
+void tile_goes(int in_tile)
+{
+  LOG("[tile] the app is %s now", in_tile ? "in the tile" : "in full view");
+  tile_place = in_tile ? AREA_SMALL : AREA_FULL;
+  __atomic_store_n(&tile_anew, 1, __ATOMIC_SEQ_CST);
+}
+int tile_fits(int in_tile)                             /* in full view also a picture of which nobody knows: as without all this */
+{
+  int is = tile_area;
+  return in_tile ? tile_on() && is == AREA_SMALL : !tile_on() || is == AREA_FULL || is == NO_AREA;
+}
 void resize_to(int small) { wish = small ? AREA_SMALL : AREA_FULL; }
 int resize_covers(int x, int y)
 {
   int is = resize_state, sizes = is >= RESIZE_WAITS && is < RESIZE_DONE, button = sizes && wanted == BUTTON_TEST;      /* the map test has nothing there that takes a finger */
   if (button) return is == RESIZE_SMALL && y >= SMALL_H;      /* the page has all of what is free then, and nothing over the picture: it could not be seen there (in the car, 28 December 2026) */
-  return sizes && x >= KEYS_X && x < STOP_END && y >= KEYS_Y && y < KEYS_END;
+  return sizes && wanted != TILE_MODE && x >= KEYS_X && x < STOP_END && y >= KEYS_Y && y < KEYS_END;
 }
 int resize_patient(void) { return phase == ON && tapped_at && (int)(GetTickCount() - tapped_at) < NEW_STREAM_MS; }
 volatile int resize_fills = 1;

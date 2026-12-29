@@ -29,10 +29,10 @@ STILL_WANTED = [int(x, 16) for x in open(os.path.join(DATA, "still.txt")).read()
 LARGE_WANTED, NIGHT_WANTED = ([int(x, 16) for x in open(os.path.join(DATA, name)).read().split()] for name in ("large.txt", "night.txt"))
 # CLIP                                                           # the first is a whole one, the others need the one before
 map_state, map_lines = lambda: props.get("mapping"), lambda what: [x for x in the_log().splitlines() if ("[map]" in x or "[gauge]" in x) and what in x]
-map_tap = lambda on=1: (press(11, on), advance(300))
+map_tap = lambda on=1: (press(23, Map.smooth), press(11, on), advance(300))      # smooth: by the unit's chips, see second_stories.py. All here is about the processor
 
 
-class Map: line = stream = None; gap, sent, on, number, clip = 62, 0, False, 500, CLIP
+class Map: line = stream = None; gap, sent, on, number, clip, smooth = 62, 0, False, 500, CLIP, 0
 
 
 def map_opens(settings=SETTINGS, clip=CLIP):
@@ -92,6 +92,15 @@ def gauge():
     map_tap(0); check("a tap: the car's own map is there again, and the page asks", until(lambda: map_state() == MAP_OVER, 1000) and until(given_back, 1000), (props, shown_at(), noted())); check("CarPlay does not end with it", props["live"] == 2); check("the library's pointers are its own", until(own, 5000), lib.pointers())
     press(12, 1); advance(500); check("the answer is in the log", map_lines("the owner HAS SEEN the iPhone's map between the gauges")); check("what the map showed is not", not map_lines("] picture ") and not base64.b64encode(CLIP[0][:60]).decode()[:40] in the_log()); check("the settings are", len(map_lines("settings 0: ")) == 1)
     writes = len(Screens.writes); advance(3000); check("nothing more is asked of the display", len(Screens.writes) == writes and shown_at() == AT_HOME); Map.on = False; quits(); around()
+
+
+def gaugeheld():
+    """a message from us is on the page: the iPhone comes, and CarPlay waits for the answer, however long that takes (main.qml). The driver display does not take that for a failure"""
+    code = int(re.search(r"^Version\s*=\s*(\d+)", open(os.path.join(ROOT, "app.conf")).read(), re.M)[1]); put(HOME + "data\\message", b"%d 1 %d Get it." % (code, code + 1)); begins(); check("the message is on the page", props["newer"] == 1, props); map_tap(); check("the button: on, and it waits for the iPhone", map_state() == WAITS, props)
+    lib.start(); lib.serve(); lib.w32(lib.client + 0x5C, 2); Car.put(Car.SESSION, 2); lib.runs = True; soon_done.append((now + Phone.comes_ms, comes)); advance(150000)
+    check("two and a half minutes later: the iPhone is there, nothing is asked of it, and nothing has failed", props["car"] == 2 and props["live"] == 0 and map_state() > 0 and "no picture has come" not in the_log(), (props, map_lines("")[-4:]))
+    press(24, 32); press(2, 2); check("Later: CarPlay's picture comes, in full size", on_screen() and until(lambda: props["pictureHeight"] == 856, 9000), props); map_opens(); check("and the iPhone's map is between the gauges", until(lambda: map_state() == MAP_SHOWS, 4000) and is_map(), (props, map_lines("")[-6:]))
+    check("the message is gone", props["newer"] == 0 and re.match(rb"\d+ \d{8} ", open(real(HOME + "data\\message"), "rb").read()), props); map_tap(0); check("off again", until(given_back, 1500), shown_at()); Map.on = False; quits(); around()
 
 
 def gaugesame():
@@ -451,7 +460,7 @@ def lost_under(over_it):
     map_shows(); big = with_length(b"\x41" + over_it); Map.on = False
     for i in range(5): sends(big); lib.let_run(60)
     n = len(lib.phone.commands); Map.on = True; soon_done.append((now + Map.gap, map_goes_on)); Map.sent = 5; check("the iPhone is asked for one", until(lambda: len(lib.phone.commands) > n, 3000), lib.phone.commands); check("a map that stands still would look as if it were true: the car's comes back", until(lambda: map_state() == MAP_SHOWS or shown_at() == AT_HOME, 5000))
-    check("the whole one comes, and the map is right again", until(lambda: map_state() == MAP_SHOWS and is_map(), 6000), (props, map_lines("")[-4:])); check("that is in the log", re.search("not read in time [1-9]", "".join(map_lines("so far"))) or until(lambda: re.search("not read in time [1-9]", "".join(map_lines("so far"))), 6000)); Map.on = False; quits(); check("all is the car's own", given_back()); around()
+    check("the whole one comes, and the map is right again", until(lambda: map_state() == MAP_SHOWS and is_map(), 6000), (props, map_lines("")[-4:])); check("it was noticed as such, not only because it was late", "[gauge] a picture is missing" in the_log()); check("that is in the log", re.search("not read in time [1-9]", "".join(map_lines("so far"))) or until(lambda: re.search("not read in time [1-9]", "".join(map_lines("so far"))), 6000)); Map.on = False; quits(); check("all is the car's own", given_back()); around()
 
 
 def gaugelost():
@@ -623,3 +632,89 @@ def gaugenoareas():
     connect(); check("the picture comes", on_screen() and until(lambda: map_state() == MAP_ASKED, 1500), props); check("(no areas, and the second screen)", len(Phone.told[-1]["displays"]) == 2 and "viewAreas" not in Phone.told[-1]["displays"][0], Phone.told[-1]["displays"])
     map_opens(); check("THE MAP COMES WITHOUT IT", until(lambda: map_state() == MAP_SHOWS, 4000) and is_map(), props); advance(8000); check("and stays", map_state() == MAP_SHOWS and is_map(), props); check("the log says so once", the_log().count("could not be told where the dock is to be") == 1, the_log()[-600:])
     Map.on = False; quits(); check("all is the car's own", given_back()); around()
+
+
+# ---- view/keep.c: what was chosen is still so at the next start
+CHOICES, AUTO, AUTO_AGAIN = HOME + "data\\choices", HOME + "data\\auto-try", HOME + "data\\auto-try-2"
+chosen = lambda: open(real(CHOICES)).read() if os.path.exists(real(CHOICES)) else None
+marks_there = lambda: (os.path.exists(real(AUTO)), os.path.exists(real(AUTO_AGAIN)))
+def begins_with(choices, *marks):
+    """an earlier start has left these files"""
+    os.makedirs(os.path.dirname(real(CHOICES)), exist_ok=True)
+    if choices is not None: open(real(CHOICES), "w").write(choices)
+    for name in marks: open(real(name), "w").write("1")
+    begins()
+
+
+def gaugekept():
+    """it was on when the app ended, and some other things were chosen: all of that is so again, without a tap"""
+    begins_with("11101020"); check("it is on by itself, and waits for the iPhone", map_state() == WAITS, props); check("the page's keys show what is on, and it says what to do", [int(props[k]) for k in ("view", "arrival", "compass", "largeMap", "dock", "smooth", "last")] == [1, 0, 1, 0, 2, 0, 1], props); check("a mark is there from the start", marks_there() == (True, False), marks_there()); advance(21000); check("and goes, as it waits well", marks_there() == (False, False), marks_there())
+    connect(); check("CarPlay is there", on_screen(), props); advance(300); told = Phone.told[-1]["displays"]; check("the iPhone is told of it as it was chosen", told[1]["initialURL"] == "maps:/car/instrumentcluster/map?showETA=no&maneuverLayout=topAlignedYes&showCompass=yes".replace("Yes", "") and told[1]["widthPixels"] == 640, told); check("a mark is there while it is new", marks_there() == (True, False), marks_there()); map_opens()
+    check("the map is there", until(lambda: map_state() == MAP_SHOWS, 4000) and is_map(), props); check("the mark goes after a minute", until(lambda: marks_there() == (False, False), 61000) and map_state() == MAP_SHOWS, marks_there()); check("nothing was written meanwhile", chosen() == "11101020", chosen()); press(11, 0); check("a tap turns it off, for the next start as well", until(lambda: map_state() == MAP_OVER, 1000) and chosen() == "10101020", chosen()); Map.on = False; quits(); around()
+
+
+def gaugekeptfirst():
+    """the very first start: it is off, and what is tapped for is kept at once"""
+    begins(); check("it is off", map_state() == OFF and not int(props.get("last", 0)) and chosen() is None, (props, chosen())); press(18, 1); check("a choice is kept", chosen() == "10010101", chosen()); after = [(press(k, v), chosen())[1] for k, v in ((18, 0), (17, 1), (20, 1), (23, 0), (15, 2), (16, 0), (16, 1))]; check("each of them, at once", after == ["10010001", "10011001", "10011011", "10011010", "10211010", "10201010", "10211010"], after)
+    press(15, 0); press(17, 0); press(20, 0); press(11, 1); advance(300); check("and that it is on", chosen() == "11010000", chosen()); connect(); check("CarPlay is there", on_screen(), props); map_opens(); check("the map is there", until(lambda: map_state() == MAP_SHOWS, 4000) and is_map(), props); check("a mark is there", marks_there() == (True, False)); Map.on = False; quits(); check("the app was closed in that minute: no mark stays", marks_there() == (False, False), marks_there()); check("the next start begins with it on", chosen() == "11010000", chosen()); around()
+
+
+def gaugekeptunplugged():
+    """the iPhone is unplugged in the first minute, and then the ignition is turned off"""
+    begins_with("11010000"); connect(); on_screen(); map_opens(); check("the map is there", until(lambda: map_state() == MAP_SHOWS, 4000), props); Map.on = False; unplug(); check("no mark stays", until(lambda: marks_there() == (False, False), 3000), marks_there()); quits(); around()
+
+
+def gaugekeptonce():
+    """the last start died with it: one may have been the ignition, so it is on, with another mark"""
+    begins_with("11010000", AUTO); check("it is on", map_state() == WAITS, props); connect(); on_screen(); map_opens(); check("the map is there", until(lambda: map_state() == MAP_SHOWS, 4000), props); check("the other mark", marks_there() == (True, True), marks_there()); check("it goes well: both are gone", until(lambda: marks_there() == (False, False), 61000), marks_there()); Map.on = False; quits(); around()
+
+
+def gaugekepttwice():
+    """the last two starts died with it"""
+    expected_errors.add(STORY); begins_with("11010000", AUTO, AUTO_AGAIN); check("it is off, and stays off at the next start", map_state() == OFF and chosen() == "10010000" and marks_there() == (False, False), (props, chosen(), marks_there())); connect(); advance(3000); check("the iPhone is told of nothing", len(Phone.told[-1]["displays"]) == 1, Phone.told[-1]); unplug(); advance(1000)
+    press(11, 1); advance(300); check("a tap turns it on", map_state() == WAITS and chosen() == "11010000", (props, chosen())); quits(); around()
+
+
+def gaugekeptcut(): expected_errors.add(STORY); begins_with("11"); check("a file that is cut off: as at the first start", map_state() == OFF and [int(props[k]) for k in ("arrival", "smooth")] == [1, 1], props); quits(); around()
+def gaugekeptother(): expected_errors.add(STORY); begins_with("21010000"); check("a file of another version: as at the first start", map_state() == OFF and int(props["smooth"]) == 1, props); quits(); around()
+def gaugekeptwrong(): expected_errors.add(STORY); begins_with("11970000"); check("choices that do not exist are left out, the others count", map_state() == WAITS and [int(props[k]) for k in ("view", "arrival", "smooth")] == [0, 1, 0], props); quits(); around()
+def gaugesound():
+    """who has the sound is in the log each time that it changes: for a driver whose music stops when voice control speaks"""
+    begins(); Car.put(0xC9100, 2); connect(); check("CarPlay is there", on_screen(), props); said_ = lambda: [x.split("says that ")[1] for x in the_log().splitlines() if "has the sound" in x]; n = len(said_())
+    for who in (1, 2, 1): Car.put(0xC9100, who); advance(500)
+    check("each change once", said_()[n:] == ["it has the sound", "the car has the sound", "it has the sound"], said_()); quits(); around()
+
+
+def gaugekeptwaiting():
+    """the app is closed while the iPhone has been asked for its map and has not sent one yet"""
+    begins_with("11010000"); connect(); check("CarPlay is there", on_screen(), props); advance(1000); check("a mark is there", marks_there() == (True, False), (marks_there(), props)); quits(); check("no mark stays", marks_there() == (False, False), marks_there()); around()
+
+
+def gaugekeptdies():
+    """the last start died before there was an iPhone, and this one does too: the marks say so at once"""
+    begins_with("11010000", AUTO); check("the second mark is there before anything else", marks_there() == (True, True), marks_there()); advance(21000); check("it waits well: only its own mark goes", marks_there() == (True, False), marks_there()); connect(); check("with the iPhone it is there again", until(lambda: marks_there() == (True, True), 2000), marks_there()); quits(); check("closed as it should: that is a good start", marks_there() == (False, False), marks_there()); around()
+
+
+def gaugekeptold():
+    """an old mark, and a start without the driver display that ends as it should"""
+    begins_with("10010000", AUTO); check("it is off, and the old mark is still there", map_state() == OFF and marks_there() == (True, False), marks_there()); quits(); check("the old mark is gone", marks_there() == (False, False), marks_there()); around()
+
+
+def gaugekeptoldoff():
+    """an old mark, and the owner turns it off by hand"""
+    begins_with("11010000", AUTO); press(11, 0); advance(1000); check("no mark stays", marks_there() == (False, False) and chosen() == "10010000", (marks_there(), chosen())); quits(); around()
+
+
+def gaugekeptcarends():
+    """the car's CarPlay program dies while the map is new: that counts, also if the app is closed as it should afterwards"""
+    expected_errors.add(STORY); begins_with("11010000"); connect(); on_screen(); map_opens(); check("the map is there", until(lambda: map_state() == MAP_SHOWS, 4000), props); Map.on = False; Car.lives = False; running.remove("DiPO.exe"); check("it says so", until(lambda: map_state() == ENDED, 9000), props); check("and that is noted at once, as the app may be closed now", "has ended while the driver display was new" in the_log()); Car.lives = True; running.insert(2, "DiPO.exe"); advance(61000); check("the mark stays, and so does the choice", marks_there() == (True, False) and chosen() == "11010000", (marks_there(), chosen())); quits(); check("also when it is closed as it should", marks_there() == (True, False), marks_there()); around()
+
+
+def gaugekeptcannot():
+    """a car whose CarPlay library is another one: it can never go, so it is not tried at each start"""
+    expected_errors.add(STORY); lib.text; at = lib.lib + 0x3C8E0; keep = lib.read(at, 4); lib.w32(at, lib.r32(at) ^ 1); begins_with("11010000"); check("it says so", until(lambda: map_state() == OTHER_CAR, 9000), props); check("off at the next start", until(lambda: chosen() == "10010000", 1000) and marks_there() == (False, False), (chosen(), marks_there())); lib.write(at, keep); quits(); around()
+
+
+def gaugekeptnomap():
+    """no map comes, as no map app is open: it ends by itself, and is tried again at the next start"""
+    begins_with("11010000"); connect(); on_screen(); check("it ends by itself", until(lambda: map_state() == MAP_NONE, 90000), props); advance(1000); check("no mark stays, and the choice does", marks_there() == (False, False) and chosen() == "11010000", (marks_there(), chosen())); press(21, 1); check("the home tile in its place: off at the next start", until(lambda: chosen() == "10010000", 1000), chosen()); quits(); around()

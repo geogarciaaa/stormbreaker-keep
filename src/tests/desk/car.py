@@ -10,7 +10,7 @@ class Car(Bench):
         # what dipo_initialize puts together: the client, its settings (as DiPO.exe hands them over) and DiPO.exe's functions
         cfg = s.cfg = s.alloc(0xC0); t = s.text_at
         s.w32(cfg + 4, t('02:11:22:33:44:55')); s.w32(cfg + 8, t('Volvo')); s.w32(cfg + 0xC, t('XC90')); s.w32(cfg + 0x10, t('Volvo Cars')); s.w32(cfg + 0x14, t('Windows CE')); s.w32(cfg + 0x18, t('02:11:22:33:44:56'))
-        s.w32(cfg + 0x60, width, height, 165, 189, 0x0A, fps); s.w32(cfg + 0x78, t(MAIN_UUID)); s.w32(cfg + 0x84, 1); s.w32(cfg + 0x40, 1)
+        s.w32(cfg + 0x60, width, height, 165, 189, 0x0A, fps); s.w32(cfg + 0x78, t(MAIN_UUID)); s.w32(cfg + 0x84, 1); s.w32(cfg + 0x40, 1); s.w32(cfg + 0xA4, 1, 1, 2)      # the last: the car has a touch screen, and two numbers that name it
         host = s.alloc(0x44); s.pictures = []
         for at, name in (0, 'dipo_told'), (0xC, 'dipo_stream'), (0x10, 'dipo_picture'): s.w32(host + at, s.stub(name))
         s.client = s.alloc(0xA0); s.w32(s.client + 0x34, cfg, host, 0x1234); s.w32(s.client + 0x4C, s.L(0x1210C, 0, 0, 0)); s.w32(s.client + 0x5C, 2)
@@ -91,14 +91,14 @@ class App:
             vs, va, rs, ra = struct.unpack_from('<4I', d, pe + 24 + o + 40 * i + 8); b.write(APP + va, d[ra:ra + min(vs, rs)])
         e = APP + struct.unpack_from('<I', d, pe + 24 + 96)[0]; cnt = b.r32(e + 24); f, nm, od = (APP + b.r32(e + k) for k in (28, 32, 36)); s.ex = {}
         for i in range(cnt): s.ex[b.cstr(APP + b.r32(nm + 4 * i)).decode()] = APP + b.r32(f + 4 * struct.unpack('<H', b.read(od + 2 * i, 2))[0])
-        names = 'inside outside wishes thunk small resize_on map_on area_wanted key_wanted zoom_wanted infos sessions setups areas_offered maps_offered error area_sent area_now tells answers answer asked came ended port settings_bytes put start session busy screen_up telling reading listener conn key_set settings room ring key iv build queue changing writing word lib told stop_telling main_key_wanted switch_ms button_on asks ask_area ask_how ask_bytes ask_raw show_wanted hide_wanted url_now map_url told_width told_fps icon_on dock icons_offered home_taps told_dock icon'.split()
+        names = 'inside outside wishes thunk small resize_on map_on fingers_on second fingers second_reports area_wanted key_wanted zoom_wanted infos sessions setups areas_offered maps_offered error area_sent area_now tells answers answer asked came ended port settings_bytes put start session busy screen_up telling reading listener conn key_set settings room ring key iv build queue changing writing word lib told stop_telling main_key_wanted switch_ms button_on asks ask_area ask_how ask_bytes ask_raw show_wanted hide_wanted url_now map_url told_width told_fps icon_on dock icons_offered home_taps told_dock icon told_area'.split()
         s.at = dict(zip(names, struct.unpack('<%dI' % len(names), b.read(s.ex['desk_sizes'], 4 * len(names))))); s.at['size'] = s.at['inside']
         s.outside = APP_MEMORY; b.w32(s.outside, *[b.stub(x) for x in ('dipo_peek', 'dipo_poke', 'dipo_room', 'dipo_give_back', 'dipo_flush')])
         s.there = 0
-    def wish(s, resize=1, map=1, small=(0, 0, 748, 428), fps=30, size=(640, 384, 115, 69), safe=(96, 16, 448, 352), button=0, icon=0, dock=0, pictures=()):      # pictures: up to three of (bytes, side), for the icon
+    def wish(s, resize=1, map=1, small=(0, 0, 748, 428), fps=30, size=(640, 384, 115, 69), inner=None, safe=(96, 16, 448, 352), button=0, icon=0, dock=0, fingers=0, pictures=()):      # inner: where in the map's picture the iPhone draws, all of it if not said; pictures: up to three of (bytes, side), for the icon
         at, all_three = APP_MEMORY + 0xA000, []
         for data, side in pictures: s.b.write(at, data); all_three += [at, len(data), side]; at += len(data) + 15 & ~15
-        s.b.w32(APP_MEMORY + 0x100, *small, *size, fps, *safe, resize, map, button, icon, dock, *(all_three + [0] * 9)[:9])
+        s.b.w32(APP_MEMORY + 0x100, *small, *size, fps, *(inner or (0, 0, *size[:2])), *safe, resize, map, button, icon, dock, fingers, *(all_three + [0] * 9)[:9])
     def install(s):
         b = s.b; b.w32(APP_MEMORY + 0x200, s.there); r = b.call(s.ex['desk_install'], s.outside, b.lib, APP_MEMORY + 0x100, APP_MEMORY + 0x200, APP_MEMORY + 0x1000)
         s.there = b.r32(APP_MEMORY + 0x200); return r - (1 << 32) if r >> 31 else r
@@ -106,7 +106,7 @@ class App:
     def find(s): return s.b.call(s.ex['desk_find'], s.outside, s.b.lib)
     def same(s): return s.b.call(s.ex['desk_same'], s.outside, s.b.lib, s.there)
     def remove(s): return s.b.call(s.ex['desk_remove'], s.outside, s.b.lib, s.there)
-    HOOKS = {'inside_info': (0, 0x3C8E0), 'inside_session': (1, 0), 'inside_setup': (2, 0x3D534), 'inside_over': (3, 0x3CCEC), 'inside_control': (6, 0x3CEC0), 'inside_ui': (7, 0x3D440)}      # which thunk, and where the library goes on after it
+    HOOKS = {'inside_info': (0, 0x3C8E0), 'inside_session': (1, 0), 'inside_setup': (2, 0x3D534), 'inside_over': (3, 0x3CCEC), 'inside_control': (6, 0x3CEC0), 'inside_ui': (7, 0x3D440), 'inside_report': (8, 0x1910)}      # which thunk, and where the library goes on after it
     def hook(s, name): return s.at['thunk'] + 16 * s.HOOKS[name][0]
     def leaves(s, name, f): s.b.tap(s.b.lib + s.HOOKS[name][1], lambda b: f())
     def gone(s): s.b.uc.mem_unmap(APP, 0x100000); s.b.uc.mem_unmap(APP_MEMORY, 0x20000)

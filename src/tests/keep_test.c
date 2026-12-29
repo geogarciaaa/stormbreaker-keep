@@ -30,8 +30,8 @@ static void check(const char *what, int ok) { checks++; if (!ok) fails++; printf
 enum { OURS = 0x10000, RING = 0x400000 };
 static inside there_is;
 static u8 ring_is[INSIDE_RING], room_is[1 << 20];
-volatile int gauge_state, gauge_shown, gauge_needs_whole, gauge_hidden, carplay_size, carplay_live, carplay_w, carplay_h;
-static int gauge_on, begins, ends, puts_, marks[6], large, mark_writes, removed, decoder_bad;
+volatile int gauge_state, gauge_shown, gauge_needs_whole, gauge_hidden, gauge_ask_now, carplay_size, carplay_live, carplay_w, carplay_h;
+static int gauge_on, begins, ends, puts_, marks[8], large, smooth, chips_refused, part_wide, mark_writes, removed, decoder_bad;
 int gauge_begin(void) { begins++; if (decoder_bad) return 0; gauge_on = 1; gauge_state = GAUGE_OFF; gauge_shown = 0; gauge_needs_whole = 0; return 1; }
 void gauge_end(void) { if (gauge_on) ends++; gauge_on = 0; }
 void gauge_stream(void) {}
@@ -48,13 +48,18 @@ static int peek(u32 at, void *to, u32 n)
   return 0;
 }
 static int poke(u32 at, const void *from, u32 n) { if (at < OURS || at + n > OURS + sizeof there_is) return 0; memcpy((u8 *)&there_is + (at - OURS), from, n); return 1; }
-static int which(const wchar_t *n) { const wchar_t *const all[] = { KEEP_ON, KEEP_TRY, RATE_20, RATE_25, LARGE_ON, NO_FILL }; for (int i = 0; i < 6; i++) { int k = 0; while (all[i][k] && all[i][k] == n[k]) k++; if (all[i][k] == n[k]) return i; } abort(); }
+static int which(const wchar_t *n) { const wchar_t *const all[] = { KEEP_ON, KEEP_TRY, RATE_20, RATE_25, LARGE_ON, NO_FILL, RATE_30, RATE_60 }; for (int i = 0; i < 8; i++) { int k = 0; while (all[i][k] && all[i][k] == n[k]) k++; if (all[i][k] == n[k]) return i; } abort(); }
 int carplay_mark(const wchar_t *n, int on) { marks[which(n)] = on; mark_writes++; return 1; }
 int carplay_marked(const wchar_t *n) { return marks[which(n)]; }
 void carplay_resize(void) { carplay_size = 2; }
 int same30(const outside *o, u32 lib, u32 at) { (void)o; (void)lib; (void)at; return 1; }
-int look_is(int what) { return what == LOOK_LARGE && large; }
-void look_choose(int what, int value) { if (what == LOOK_LARGE) large = value; }
+int look_is(int what) { return what == LOOK_LARGE ? large : what == LOOK_SMOOTH && smooth; }
+int second_may(void) { return smooth && !chips_refused; }
+void second_begin(const u32 part[4]) { (void)part; }
+void second_end(void) {}
+volatile int dim_quick;
+void gauge_part(const u32 is[4]) { part_wide = is[2] != 0; }
+void look_choose(int what, int value) { if (what == LOOK_LARGE) large = value; if (what == LOOK_SMOOTH) smooth = value; }
 static u32 url_changes; u32 look_changes(void) { return url_changes; }
 static const char *url_is = "m"; static u32 url_changes;
 void look_text(char *to, int room) { (void)room; strcpy(to, url_is); }
@@ -80,9 +85,10 @@ static void picture(void)
   there_is.writing = there_is.put; sent++;
 }
 static void run(u32 ms) { for (u32 t = 0; t < ms; t += 40) { now_ms += 40; if (sending && t % 80 == 0) picture(); resize_look(&the_car); } }
+static u32 tells_fps;                                   /* 0: 15, as an iPhone from before */
 static void plug(void)
 {
-  there_is.session = 0x5000; there_is.sessions++; there_is.infos++; there_is.maps_offered++; there_is.told_width = 640; there_is.told_fps = 15; there_is.told_dock = 0; there_is.icons_offered++; there_is.came++; there_is.start = there_is.put; there_is.settings_bytes = 20;
+  there_is.session = 0x5000; there_is.sessions++; there_is.infos++; there_is.maps_offered++; there_is.told_width = want[MAP_TEST].map_width; there_is.told_area = want[MAP_TEST].map_area[2]; there_is.told_fps = tells_fps ? tells_fps : 15; there_is.told_dock = 0; there_is.icons_offered++; there_is.came++; there_is.start = there_is.put; there_is.settings_bytes = 20;
   carplay_live = LIVE_YES; sending = 1;
 }
 static void unplug(void) { there_is.session = 0; there_is.ended = there_is.came; sending = 0; carplay_live = 0; }
@@ -92,7 +98,7 @@ static void app(int keep_mark, int try_mark, int careful)      /* started anew *
   memset(&there_is, 0, sizeof there_is); there_is.ring = (u8 *)(uintptr_t)RING;
   phase = OFF; wanted = NO_TEST; mode = 0; there = 0; checked = 0; risky = proven = 0; alone_since = 0; map_state = 0; gauge_state = 0; gauge_shown = 0; gauge_on = 0; sending = 0; fail_with = 0; decoder_bad = 0; begins = ends = puts_ = mark_writes = removed = 0;
   carplay_live = 0; carplay_size = 0; memset(&map, 0, sizeof map); memset(&was, 0, sizeof was);
-  marks[0] = keep_mark; marks[1] = try_mark; if (!keeps_rate) marks[2] = marks[3] = marks[4] = 0; large = 0; map_rate = 15; ask_known = 0; the_car = (resize_car){ .library = 0x100000, .peek = peek, .poke = poke, .expected = 1 };
+  marks[0] = keep_mark; marks[1] = try_mark; if (!keeps_rate) marks[2] = marks[3] = marks[4] = marks[6] = marks[7] = 0; large = 0; map_rate = 15; ask_known = no_wide = 0; smooth = chips_refused = 0; map_refused = 0; tells_fps = 0; the_car = (resize_car){ .library = 0x100000, .peek = peek, .poke = poke, .expected = 1 };
   map_first(careful);
 }
 
@@ -157,12 +163,17 @@ int main(void)
   app(1, 0, 0); run(400); plug(); run(2000); gauge_shown = 0; fail_with = GAUGE_NO_DECODER; run(200); decoder_bad = 1; run(10000); check("the decoder cannot begin again: it ends", phase == OFF && map_state == GAUGE_NO_DECODER);
 
   { /* rate.c */
-    int k = 0; rate_look well = { 5000, 100, 5, 0, 200 }, slow = { 5000, 100, 40, 0, 0 }, late = { 5000, 100, 0, 1, 0 }, crowded = { 5000, 100, 0, 0, 2500 }, brief = { 900, 10, 10, 1, 900 };
-    check("rate: a good minute changes nothing", ({ int n = 0; for (int i = 0; i < 12; i++) n += rate_too_many(&k, &well); !n && !k; }));
-    check("rate: one bad line is forgiven", !rate_too_many(&k, &slow) && !rate_too_many(&k, &well) && !k);
-    check("rate: three bad ones, of each kind, are too many", !rate_too_many(&k, &slow) && !rate_too_many(&k, &late) && rate_too_many(&k, &crowded) && !k);
-    check("rate: a short line does not count", !rate_too_many(&k, &brief) && !k);
-    check("rate: only the three", rate_known(20) == 20 && rate_known(25) == 25 && rate_known(60) == 15 && rate_known(0) == 15);
+    int k = 0; rate_look well = { 5000, 100, 5, 0, 200, 95, 0 }, slow = { 5000, 100, 40, 0, 0 }, late = { 5000, 100, 0, 1, 0 }, crowded = { 5000, 100, 0, 0, 2500 }, brief = { 900, 10, 10, 1, 900 };
+    check("rate: a good minute changes nothing", ({ int n = 0; for (int i = 0; i < 12; i++) n += rate_too_many(&k, 25, &well); !n && !k; }));
+    check("rate: one bad line is forgiven", !rate_too_many(&k, 25, &slow) && !rate_too_many(&k, 25, &well) && !k);
+    check("rate: three bad ones, of each kind, are too many", !rate_too_many(&k, 25, &slow) && !rate_too_many(&k, 25, &late) && rate_too_many(&k, 25, &crowded) && !k);
+    check("rate: a short line does not count", !rate_too_many(&k, 25, &brief) && !k);
+    check("rate: only the five", rate_known(20) == 20 && rate_known(25) == 25 && rate_known(30) == 30 && rate_known(60) == 60 && rate_known(45) == 15 && rate_known(0) == 15);
+    check("rate: below them", rate_below(60) == 30 && rate_below(30) == 15 && rate_below(25) == 20 && rate_below(20) == 15);
+    rate_look chips = { 5000, 150, 0, 0, 0, 148, 1 }, half = { 5000, 150, 0, 0, 0, 60, 1 };
+    check("rate: by the chips all is well", ({ int n = 0; for (int i = 0; i < 40; i++) n += rate_too_many(&k, 30, &chips); !n && !k; }));
+    check("rate: they have a minute to begin", ({ int n = 0; for (int i = 0; i < 11; i++) n += rate_too_many(&k, 30, &slow); !n; }) && rate_too_many(&k, 30, &slow) && !k);
+    check("rate: and fewer than half are too few", ({ int n = 0; for (int i = 0; i < 11; i++) n += rate_too_many(&k, 30, &half); !n; }) && rate_too_many(&k, 30, &half) && !k);
     app(1, 0, 0); run(400); check("rate: 15 at first", want[MAP_TEST].map_fps == 15 && map_rate == 15);
     map_choose_rate(25); plug(); run(2000); check("rate: a choice while the map is on waits", want[MAP_TEST].map_fps == 15 && map_state == MAP_SHOWS); for (int i = 0; i < 9; i++) map_load(&late); check("rate: and what is seen meanwhile is not about it", map_rate == 25);
     map_turn(0); run(3000); map_turn(1); run(400); check("rate: it counts from the next time", want[MAP_TEST].map_fps == 25);
@@ -175,8 +186,30 @@ int main(void)
   }
   { /* what the page says about the map's speed */
     app(1, 0, 0); map_choose_rate(20); map_turn(0); run(3000); map_turn(1); run(400); check("live: a new test begins at nothing, and knows what was asked for", map_told == 20 && !map_now && !map_best);
-    map_live(&(rate_look){ 5000, 95, 0, 0, 0 }); check("live: 95 in 5 s are 19", map_now == 19 && map_best == 19); map_live(&(rate_look){ 5010, 60, 10, 0, 0 }); check("live: what was not drawn does not count, and the best stays", map_now == 10 && map_best == 19);
-    map_live(&(rate_look){ 800, 80, 0, 0, 0 }); check("live: a short time says nothing", map_now == 10); map_live(&(rate_look){ 5000, 0, 0, 0, 0 }); check("live: a map that stands still", !map_now && map_best == 19); map_choose_rate(15); unplug();
+    map_live(&(rate_look){ 5000, 95, 0, 0, 0, 95 }); check("live: 95 in 5 s are 19", map_now == 19 && map_best == 19); map_live(&(rate_look){ 5010, 60, 10, 0, 0, 50 }); check("live: what was not drawn does not count, and the best stays", map_now == 10 && map_best == 19);
+    map_live(&(rate_look){ 800, 80, 0, 0, 0, 80 }); check("live: a short time says nothing", map_now == 10); map_live(&(rate_look){ 5000, 0, 0, 0, 0 }); check("live: a map that stands still", !map_now && map_best == 19); map_choose_rate(15); unplug();
+  }
+  { /* by the unit's video chips */
+    app(1, 0, 0); map_choose_rate(30); map_turn(0); run(3000); map_turn(1); run(400);
+    check("chips: 30 are asked for in a picture as large as CarPlay's, and the map is a part of it", want[MAP_TEST].map_fps == 30 && want[MAP_TEST].map_width == FULL_W && want[MAP_TEST].map_height == FULL_H && want[MAP_TEST].map_area[2] == MAP_W && part_wide && smooth && marks[6] && !marks[7]);
+    tells_fps = 30; plug(); run(2000); check("chips: the map shows", map_state == MAP_SHOWS && map_told == 30);
+    map_live(&(rate_look){ 5000, 148, 0, 0, 0, 147, 1 }); check("chips: the page hears that they draw, and how many", map_now == 29 && map_chips);
+    keeps_rate = 1; app(1, 0, 0); run(400); check("chips: kept over a restart", want[MAP_TEST].map_fps == 30 && map_rate == 30 && smooth);
+    app(1, 0, 0); chips_refused = 1; map_turn(0); run(3000); map_turn(1); run(400); check("chips: this unit's cannot: 15 by the processor, in the small picture, and the choice stays", want[MAP_TEST].map_fps == 15 && want[MAP_TEST].map_width == MAP_W && !part_wide && map_rate == 30);
+    app(1, 1, 0); run(400); check("chips: the last run died with the map: 15 again", map_rate == 15 && !smooth && !marks[6]);
+    app(1, 0, 0); map_choose_rate(60); map_turn(0); run(3000); map_turn(1); run(400); check("chips: 60, a trial", want[MAP_TEST].map_fps == 60 && marks[7] && !marks[6]);
+    rate_look poor = { 5000, 200, 0, 1, 0, 40, 1 }; for (int i = 0; i < 12; i++) map_load(&poor); check("chips: too many: 30 the next time", map_rate == 30 && marks[6] && !marks[7]);
+    tells_fps = 60; plug(); sending = 0; run(62000); check("chips: no map in the large picture within a minute: once more", wanted == MAP_TEST || phase == ON); unplug(); run(3000);
+    check("chips: and then in the small one", phase == ON && want[MAP_TEST].map_width == MAP_W && want[MAP_TEST].map_fps == 15); tells_fps = 15; plug(); run(2000); check("chips: which comes", map_state == MAP_SHOWS); keeps_rate = 0; unplug();
+  }
+  { /* wireless adapters: the iPhone is behind them */
+    app(1, 0, 0); run(400);
+    for (int i = 0; i < 2; i++) { plug(); sending = 0; run(6000); unplug(); run(4000); } check("adapter: two that break off are nothing", phase == ON && !map_refused);
+    plug(); sending = 0; run(6000); unplug(); run(4000); check("adapter: the third: CarPlay goes on without the map, and the page knows why", phase == OFF && !wanted && map_refused && map_state == MAP_NONE && removed && marks[0]);
+    plug(); sending = 0; run(60000); check("adapter: and stays without it", phase == OFF); unplug(); map_turn(1); run(400); check("adapter: a tap tries it again", phase == ON && !map_refused);
+    app(1, 0, 0); run(400); for (int i = 0; i < 9; i++) { plug(); run(6000); unplug(); run(4000); } check("adapter: with a map that comes, short drives do no harm", phase == ON && !map_refused);
+    app(1, 0, 0); run(400); for (int i = 0; i < 9; i++) { plug(); sending = 0; run(30000); unplug(); run(4000); } check("adapter: nor connections that last, without a map", phase == ON && !map_refused);
+    app(1, 0, 0); run(400); for (int i = 0; i < 3; i++) { plug(); sending = 0; run(5000); } run(400); plug(); sending = 0; run(400); check("adapter: one connection right after the other", phase != ON && map_refused); unplug();
   }
   { /* what the map shows: the iPhone's side writes down each address that it is told */
     char told[12][URL_BYTES]; int n = 0; u32 at[12];

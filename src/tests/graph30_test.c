@@ -8,7 +8,9 @@
 
 static int fails, checks;
 static char said[1 << 16], calls[1 << 14];
-static void check(const char *what, int ok) { checks++; printf("%s %s\n", ok ? "ok   " : "FAIL ", what); if (!ok) fails++; }
+enum { TOLD = 900 };                                   /* so much of the log's end with each failure */
+static void more_of(void);
+static void check(const char *what, int ok) { checks++; printf("%s %s\n", ok ? "ok   " : "FAIL ", what); if (!ok) { fails++; int n = (int)strlen(said); printf("...%s", said + (n > TOLD ? n - TOLD : 0)); more_of(); } }
 static void called(const char *f, ...) { va_list a; va_start(a, f); vsnprintf(calls + strlen(calls), sizeof calls - strlen(calls) - 1, f, a); va_end(a); }
 
 /* ---- what unit.h promises ---- */
@@ -38,6 +40,7 @@ void box_step(const char *f, ...)                      /* on the disk when it re
   log_sync();
 }
 int fmt(char *out, int cap, const char *f, ...) { va_list a; va_start(a, f); int n = vsnprintf(out, (size_t)cap, f, a); va_end(a); return n; }
+const char *hex_text(char *out, int cap, const u8 *p, u32 n, u32 most) { *out = 0; for (u32 i = 0; i < n && i < most; i++) snprintf(out + 3 * i, (size_t)cap - 3 * i, "%02x ", p[i]); return out; }
 static int blocks;
 void *ihu_alloc(size_t n) { InterlockedIncrement((LONG *)&blocks); return calloc(1, n); }
 void ihu_free(void *p) { InterlockedDecrement((LONG *)&blocks); free(p); }
@@ -87,7 +90,8 @@ static int d_set(void *o, int m) { (void)o; called("set %d;", m); the_mode = m; 
 static void *d_surface(void *o) { surfaces++; return o; }
 static void d_surface_end(void *o) { (void)o; surfaces--; }
 static void d_show(void *o, int x, int y, int w, int h, int a, int b, int c, int d) { (void)o; called("show %d,%d,%d,%d,%d%d%d%d;", x, y, w, h, a, b, c, d); }
-static void d_hide(void *o, int how) { (void)o; called("hide %d;", how); }
+static void plane_gone(void);
+static void d_hide(void *o, int how) { (void)o; called("hide %d;", how); plane_gone(); }
 static void d_disp(void *o, int n) { (void)o; called("disp %d;", n); }
 static void d_init(void *o) { (void)o; called("init;"); }
 
@@ -99,12 +103,18 @@ static thing things[KINDS];
 static struct {
   int com, made, offer_w, join, told_each, keeps_ms, most, most_w, only_true, silent, stubborn, second, stops, stop_hangs, slow, lists, unsynced, leak_events, hang, runs[2], style, dest[4], shape[2], told_w, got, in_w, in_h, bad_stream, order_bad;
   int steps, numbered, back, both, none_free, most_out;     /* each picture lies elsewhere; older ones after newer ones, two at once, no sample free; samples out at most */
+  int anew;                                            /* a renderer that has not had a picture yet */
+  int sour, dec_sour, refused;                         /* as in the unit: once a swap of its pictures has not come about the renderer refuses all that follows, for as long as it is there. The decoder does so too, once it has heard of that */
   int read_late;                                       /* the decoder was stopped while a thread that it does not know of read its picture, or held one */
   volatile int stuck, in_renderer;                     /* the renderer does not come back; so many are in it */
   u32 address, last, first;
   void *relay, *relay_mem;
+  int swallow, no_number, timed;                       /* the decoder says nothing of this picture, or loses each one's time; so many came to the renderer with a time */
+  volatile u32 times[64]; volatile int ntimes;         /* what the unit's filter does: it notes the time of each picture that goes in, and gives the earliest one to the next that comes out */
+  int lags; volatile int late, most_late;              /* it returns before the picture is decoded: up to so many are on their way */
   HANDLE events, player;                               /* player: the unit's own one, which has the decoder and the renderer while this is there */
 } W;
+static void plane_gone(void) { if (W.runs[1] == 2) W.sour = 1; }      /* while the renderer runs: seen in the car, with each picture refused after that */
 static void *p_make(void *o, u32 n) { (void)n; return o; }
 static void p_end(void *o) { (void)o; }
 static u32 p_stop(void *o)
@@ -117,7 +127,7 @@ static u32 p_stop(void *o)
   return 0;
 }
 static u32 picture_address = 0x40000000;
-static struct { thing t; u32 word, was; } sample[4];   /* the decoder's: four, as in the unit's file */
+static struct { thing t; u32 word, was, time; } sample[4];   /* the decoder's: four, as in the unit's file */
 static int samples_out(void) { int n = 0; for (int i = 0; i < 4; i++) n += sample[i].t.refs != 0; return n; }
 static thing *of(int kind) { things[kind].kind = kind; return &things[kind]; }
 static hr query(thing *o, const guid *g, void **out)
@@ -135,6 +145,30 @@ static hr query(thing *o, const guid *g, void **out)
   return 0;
 }
 enum { STEP_BYTES = 0x1000 };
+static volatile int one_time, lagging;
+static hr comes_out(void)
+{
+  int i, k = 0;
+  for (;; W.none_free++, Sleep(1)) { for (i = 0; i < 4 && sample[i].t.refs; i++) ; if (i < 4) break; }
+  sample[i].t.vt = things[OUT_SAMPLE].vt; sample[i].t.kind = OUT_SAMPLE; sample[i].t.at = i;
+  sample[i].word = sample[i].was = picture_address + (u32)(W.steps ? W.numbered++ * STEP_BYTES : 0);
+  while (ADD(one_time, 1) != 1) { ADD(one_time, -1); Sleep(0); }
+  for (int j = 1; j < W.ntimes; j++) if (W.times[j] < W.times[k]) k = j;
+  sample[i].time = W.ntimes ? W.times[k] : 0; if (W.ntimes) W.times[k] = W.times[--W.ntimes];
+  ADD(one_time, -1);
+  ADD(sample[i].t.refs, 1);
+  int out = samples_out(); if (out > W.most_out) W.most_out = out;
+  hr r = M(W.relay_mem, 6, void *)(W.relay_mem, &sample[i].t);
+  if (r < 0) W.dec_sour = 1;
+  M(&sample[i].t, 2)(&sample[i].t);
+  return r;
+}
+static DWORD WINAPI lags_behind(void *unused)
+{
+  (void)unused;
+  for (;;) { if (!W.late || W.runs[0] != 2) { if (W.late && W.runs[0] != 2) W.late = 0; Sleep(1); continue; } Sleep((DWORD)(W.slow ? W.slow : 1)); if (W.runs[0] == 2) { comes_out(); ADD(W.late, -1); } }
+  return 0;
+}
 static hr decode(void *given)
 {
   u8 *d = 0; int n = M(given, 11)(given), key = !M(given, 7)(given), i;
@@ -144,15 +178,18 @@ static hr decode(void *given)
   W.got++;
   if (W.runs[0] != 2 || W.runs[1] != 2) { W.order_bad++; return 0; }
   if (W.silent) return 0;
-  if (W.slow) Sleep((DWORD)W.slow);
-  for (;; W.none_free++, Sleep(1)) { for (i = 0; i < 4 && sample[i].t.refs; i++) ; if (i < 4) break; }
-  sample[i].t.vt = things[OUT_SAMPLE].vt; sample[i].t.kind = OUT_SAMPLE; sample[i].t.at = i;
-  sample[i].word = sample[i].was = picture_address + (u32)(W.steps ? W.numbered++ * STEP_BYTES : 0);
-  ADD(sample[i].t.refs, 1);
-  int out = samples_out(); if (out > W.most_out) W.most_out = out;
-  hr r = M(W.relay_mem, 6, void *)(W.relay_mem, &sample[i].t);
-  M(&sample[i].t, 2)(&sample[i].t);
-  return r;
+  if (W.dec_sour) return (int)0x80004005;
+  u32 from[2] = { 0, 0 }, to[2] = { 0, 0 };
+  if (M(given, 5, u32 *, u32 *)(given, from, to) < 0 || W.no_number) from[0] = 0;
+  while (ADD(one_time, 1) != 1) { ADD(one_time, -1); Sleep(0); }
+  if (W.ntimes < 64) W.times[W.ntimes++] = from[0];
+  ADD(one_time, -1);
+  if (W.swallow && !--W.swallow) return 0;             /* its time stays behind, and the next picture gets it */
+  if (!W.lags) { if (W.slow) Sleep((DWORD)W.slow); return comes_out(); }
+  while (W.late >= W.lags && W.runs[0] == 2) Sleep(1);
+  int l = ADD(W.late, 1); if (l > W.most_late) W.most_late = l;
+  if (!lagging) { lagging = 1; CreateThread(0, 0, lags_behind, 0, 0, 0); }
+  return 0;
 }
 static int method(thing *o, int i, int a, int b, int c, int d)
 {
@@ -212,17 +249,21 @@ static int method(thing *o, int i, int a, int b, int c, int d)
   case WINDOW * 100 + 10: *(int *)a = W.style; return 0;
   case DEC_MEM * 100 + 6: return decode((void *)a);
   case REN_MEM * 100 + 6: {
-    u8 *p = 0; M((void *)a, 3, u8 **)((void *)a, &p);
+    u8 *p = 0; M((void *)a, 3, u8 **)((void *)a, &p); W.timed += sample[((thing *)a)->at].time != 0;
     if (the_mode != 12 || W.runs[1] != 2) W.order_bad++;         /* never a picture while the plane is not ours */
+    if (W.sour) { W.refused++; return (int)0x80004005; }
     if (ADD(W.in_renderer, 1) != 1) W.both++;
     if (W.steps && *(u32 *)p < W.address) W.back++;
-    if (!W.last) W.first = *(u32 *)p;
+    if (!W.last || W.anew) W.first = *(u32 *)p;
+    W.anew = 0;
     W.address = *(u32 *)p; W.last++; if (W.keeps_ms) Sleep((u32)W.keeps_ms);
     while (W.stuck) Sleep(5);
     ADD(W.in_renderer, -1);
     return 0; }
   case OUT_SAMPLE * 100 + 3: *(void **)a = &sample[o->at].word; return 0;
   case OUT_SAMPLE * 100 + 11: return 4;
+  case OUT_SAMPLE * 100 + 5: if (!sample[o->at].time) return E_NOTIME; ((u32 *)a)[0] = sample[o->at].time; ((u32 *)b)[0] = sample[o->at].time + 1; ((u32 *)a)[1] = ((u32 *)b)[1] = 0; return 0;
+  case OUT_SAMPLE * 100 + 6: if (a || b) W.order_bad++; else sample[o->at].time = 0; return 0;
   }
   printf("FAIL  a method nobody is known to use: kind %d, number %d\n", o->kind, i); fails++;
   return E_NOTIMP;
@@ -237,6 +278,8 @@ static hr c_make(const guid *c, void *a, u32 b, const guid *i, void **out)
   thing *t = of(is(c, &C_GRAPH) ? GRAPH : is(c, &C_DEC) ? DEC : REN);
   (void)a; (void)b; (void)i;
   if (W.com != 1) fails++;
+  if (t->kind == REN) W.sour = 0, W.anew = 1;
+  if (t->kind == DEC) W.dec_sour = 0;
   W.made++; t->refs++; *out = t;
   return 0;
 }
@@ -290,6 +333,7 @@ static void picture_of(int kind) { u8 p[300] = { 0, 0, 0, 1, (u8)kind, 0x88 }; m
 static void picture(int whole) { picture_of(whole ? 0x65 : 0x41); }
 static int until(volatile int *what, int is_, int ms) { for (int t = 0; t < ms && *what != is_; t += 5) Sleep(5); return *what == is_; }
 static int until_state(int s, int ms) { for (int t = 0; t < ms && graph30_state() != s; t += 5) Sleep(5); return graph30_state() == s; }
+static int asks_whole(void) { for (int n = 0; n < 400; n++, Sleep(10)) if (graph30_wants_key()) return 1; return 0; }
 static int refs(void) { int n = 0; for (int i = 1; i < KINDS; i++) if (i != OUT_SAMPLE) n += things[i].refs; return n; }
 static int before_up(void) { return gate && !on; }
 static int untouched(void) { return !strstr(calls, "show") && !strstr(calls, "disp") && !strstr(calls, "hide"); }
@@ -409,6 +453,31 @@ static void the_display(void)
   picture(1); picture(0); graph30_place(10, 56, 0, 0); Sleep(150);
   graph30_place(10, 56, 748, 856);
   check("a whole picture that came before the place is kept, and shown without asking for another", until_state(G30_PICTURE, 2000) && !graph30_wants_key());
+  /* into the tile of the home screen, as in the car on 29 December 2026: the plane goes, the iPhone sends a whole picture for the new size, and the plane comes up in another place */
+  graph30_place(0, 0, 0, 0); until(&surfaces, 0, 1000); Sleep(60); W.refused = 0; W.made = 0; calls[0] = 0; n = (int)W.last;
+  graph30_place(8, 500, 748, 396); until((volatile int *)&I.renewed, 0, 1); Sleep(200);
+  check("the filters are new, and wait for a whole picture before anything is shown", W.made == 3 && !strstr(calls, "show") && the_mode == 2 && !started && refs() && W.com == 1);
+  picture(1); check("the tile: its picture is up", until_state(G30_PICTURE, 2000) && strstr(calls, "show 8,500,748,396,0000;"));
+  for (int i = 0; i < 5; i++) { picture(0); Sleep(10); }
+  check("and goes on: the renderer refuses none", until((volatile int *)&W.last, n + 6, 1000) && !W.refused && I.fed && !W.order_bad);
+  W.made = 0; graph30_place(10, 56, 748, 856); until(&surfaces, 0, 1000); picture(1); until_state(G30_PICTURE, 2000); picture(0);
+  check("straight to another place: new ones, too", until((volatile int *)&W.last, n + 8, 1000) && W.made == 3 && !W.refused && strstr(calls, "show 10,56,748,856"));
+  W.made = 0; graph30_place(10, 56, 748, 856); picture(0); check("the same place again: nothing is made anew", until((volatile int *)&W.last, n + 9, 1000) && !W.made);
+  n = (int)W.last; W.sour = 1; for (int i = 0; i < 8; i++) { picture(0); Sleep(15); }
+  check("the renderer refuses all of a sudden: it gets new filters, and a whole picture is asked for", until(&W.made, 3, 1000) && graph30_state() == G30_READY && asks_whole() && strstr(said, "refuses all pictures"));
+  picture(1); check("and with that the picture is back", until_state(G30_PICTURE, 2000) && (int)W.last > n && !W.sour);
+  int made = W.made; W.sour = 1; picture(0); until((volatile int *)&I.fails, 1, 500); W.sour = 0; for (int i = 0; i < 6; i++) { picture(0); Sleep(5); }
+  check("one that is refused is no reason", W.made == made && graph30_state() == G30_PICTURE && !I.fails);
+  for (int k = 0; k < SPOILED_TIMES + 2; k++) {        /* I.drawn: the test does not wait for so many pictures */
+    I.drawn += SPOILED_OVER; W.sour = 1; for (int j = 0; j < 45 && graph30_state() == G30_PICTURE; j++) { picture(0); Sleep(4); }
+    until_state(G30_READY, 1000); picture(1); until_state(G30_PICTURE, 1000);
+  }
+  check("now and then on a long drive: each time it goes on", graph30_state() == G30_PICTURE && W.made == made + 3 * (SPOILED_TIMES + 2) && I.spoiled == 1);      /* each time a graph, a decoder and a renderer */
+  left_behind = 1; graph30_place(0, 0, 0, 0); until(&surfaces, 0, 1000); graph30_place(10, 56, 748, 856); picture(1);
+  check("what an earlier opening has left behind says nothing about these filters", until_state(G30_PICTURE, 2000)); left_behind = 0;
+  for (int i = 0; i < SPOILED_TIMES + 1 && graph30_state() != G30_FAILED; i++) { until_state(G30_PICTURE, 1000); W.sour = 1; for (int j = 0; j < 45 && graph30_state() == G30_PICTURE; j++) { picture(0); Sleep(4); } picture(1); Sleep(120); }
+  check("again and again: then it ends, as ever", graph30_state() == G30_FAILED && strstr(graph30_error(), "does not take the pictures"));
+  graph30_close(); up(); check("the next opening begins as ever", graph30_state() == G30_PICTURE && !I.renewed);
   pm_held = CreateEventW(0, 0, 0, 0); pm_release = CreateEventW(0, 1, 0, 0);
   HANDLE holder = CreateThread(0, 0, hold_renderer_lock, 0, 0, 0);
   check("a second thread holds the renderer lock", holder && WaitForSingleObject(pm_held, 1000) == 0);
@@ -710,7 +779,9 @@ static void own_thread(void)
   check("closes: the thread has ended, all is given back", graph30_close() && ALL_BACK() && the_mode == 2);
   check("what was drawn is still known", graph30_apart()); check("an opening that fails at once has nothing to do with that", !graph30_open(8, 8, 0, 8, 748, 856) && graph30_state() == G30_FAILED && !graph30_apart()); state = G30_NONE;
   fresh(); W.steps = 1; late_drawer = 150; CARPLAY(); PLACE(); graph30_give(stream, (u32)n); picture(1); for (int i = 0; i < 4; i++) picture(0);
-  check("the first picture is drawn, however late the thread is: it may carry a new type", until_state(G30_PICTURE, 3000) && W.first == GIVEN(1)); late_drawer = 0; Sleep(60); check("and all is given back", graph30_close() && ALL_BACK());
+  check("the first picture is drawn, however late the thread is: it may carry a new type", until_state(G30_PICTURE, 3000) && W.first == GIVEN(1)); 
+  graph30_place(0, 0, 0, 0); until(&surfaces, 0, 1000); until((volatile int *)&I.renewed, 1, 1000); PLACE(); u32 so_far = I.decoded; picture(1); for (int i = 0; i < 4; i++) picture(0);
+  check("and so is the first one of new filters", until_state(G30_PICTURE, 3000) && W.first == GIVEN(so_far + 1)); late_drawer = 0; Sleep(60); check("and all is given back", graph30_close() && ALL_BACK());
   fresh(); W.steps = 1; SHOWN(); int both = one_waits(200), before = (int)W.last;
   began = GetTickCount(); check("closed while one is drawn and one waits: the first is waited for, the other is not drawn any more", both && graph30_close() && (int)W.last == before && !W.in_renderer && !W.order_bad && !W.read_late && GetTickCount() - began < 1000 && !strstr(said, "still on its way") && ALL_BACK());
   fresh(); W.steps = 1; SHOWN(); both = one_waits(200); calls[0] = 0; the_mode = 7;
@@ -777,9 +848,118 @@ static void slow_ones(void)
 
 }
 
+/* ---- a second video in the same decoder. Its pictures are heads of real ones with nothing behind them: turns.c reads them, and tests/turns_test.py shows that what it makes of them is right ---- */
+enum { ROUND = 16 };
+static u32 long_each;                                  /* 0: no picture is kept for long; else the first three, and then each so many a one, in three places in turns, as an iPhone does it */
+static int long_place(u32 frame) { return long_each && (frame < 3 || frame % long_each == 0) ? (int)((frame < 3 ? frame : frame / long_each) % 3) : -1; }
+static int head_of(int sets, int w, int h, int whole_, u32 frame)      /* in `stream`, with lengths in front */
+{
+  int n = 0;
+  memset(stream, 0, sizeof stream);
+  for (int i = sets ? 0 : 2; i < 3; i++) {
+    bit_at = (n + 4) * 8;
+    if (!i) { put(0x67, 8); put(100, 8); put(0, 8); put(31, 8); put_ue(0); put_ue(1); put_ue(0); put_ue(0); put(0, 2); put_ue(0); put_ue(2); put_ue(4); put(0, 1); put_ue((u32)(w + 15) / 16 - 1); put_ue((u32)(h + 15) / 16 - 1); put(3, 2); put(0, 1); put(0, 1); put(1, 1); }
+    else if (i == 1) { put(0x68, 8); put_ue(0); put_ue(0); put(2, 2); put_ue(0); put_ue(0); put_ue(0); put(0, 3); put_ue(0); put_ue(0); put_ue(0); put(0, 3); put(1, 1); }
+    else {
+      put(whole_ ? 0x65 : 0x41, 8); put_ue(0); put_ue(whole_ ? 7 : 5); put_ue(0); put(frame % ROUND, 4);
+      if (whole_) { put_ue(0); put(0, 1); put(long_each != 0, 1); }
+      else {
+        int before = long_place(frame - 1), is = long_place(frame);
+        put(0, 1); put(before >= 0, 1); if (before >= 0) { put_ue(2); put_ue((u32)before); put_ue(3); }
+        put(is >= 0, 1); if (is >= 0) { put_ue(4); put_ue(3); put_ue(6); put_ue((u32)is); put_ue(0); }
+        put_ue(0);
+      }
+      put_ue(0); while (bit_at & 7) put(1, 1);
+      for (int k = 0; k < 40; k++) put(0x5A, 8);
+    }
+    int l = (bit_at + 7) / 8 - n - 4;
+    stream[n + 3] = (u8)l; n += 4 + l;
+  }
+  return n;
+}
+static void more_of(void) { printf("[state %d, gate %d, away %d; two: on %d broken %d breaks %d alone %d never %d; in %u out %u given %u came %u run %u proven %u held %u; fed %u decoded %u, late %d most %d, times %d]\n", state, gate, away, two.on, two.broken, two.breaks, two.alone, two.never, two.in, two.out, two.given, two.came, two.run, two.proven, two.held, I.fed, I.decoded, W.late, W.most_late, W.ntimes); }
+static u32 car_frame, map_frame, map_number, map_run;
+static void car_picture(int whole_)                    /* CarPlay's */
+{
+  if (whole_) car_frame = 0;
+  int n = head_of(whole_, 748, 856, whole_, car_frame++);
+  for (int at = 0, l; at < n; at += 4 + l) { l = stream[at + 3]; memcpy(stream + at, "\0\0\0\1", 4); }
+  graph30_give(stream, (u32)n);
+}
+static int map_picture(int whole_, int w)              /* the second video's; 0: it is not taken */
+{
+  if (whole_) { map_frame = 0; map_run = graph30_second_run(); }
+  int n = head_of(whole_, w, 856, whole_, map_frame++), sets = whole_ ? stream[3] + 4 + stream[stream[3] + 7] + 4 : 0;
+  return graph30_second_give(map_run, stream, (u32)sets, stream + sets, (u32)(n - sets), ++map_number);
+}
+static int came_out(int n) { return until((volatile int *)&two.out, n, 1500); }
+static int runs_for_two(void)                          /* CarPlay is up, and the second video may come */
+{
+  fresh(); W.steps = 1; if (CARPLAY() != 1) return 0;
+  PLACE(); car_picture(1); if (!until_state(G30_PICTURE, 3000)) return 0;
+  for (int i = 1; i < TWO_PROVEN; i++) { if (graph30_second_run()) return 0; car_picture(0); came_out(i + 1); }
+  return until((volatile int *)&two.proven, TWO_PROVEN, 1000) && graph30_second_run();
+}
+static int use_it(void *renderer, int (*can)(const u8 *, u32), void *about) { (void)can; *(int *)about = renderer == (void *)&things[REN] && inside; return 7; }
+static int none_waits(void) { for (int n = 0; n < 200; n++, Sleep(10)) if (!two.waits && !count && two.in == two.out) return 1; return 0; }
+static HANDLE uses; static int stopped_meanwhile;
+static int uses_long(void *renderer, int (*can)(const u8 *, u32), void *about) { (void)renderer; (void)can; (void)about; SetEvent(uses); Sleep(60); stopped_meanwhile = W.runs[0] != 2 || W.runs[1] != 2; return 1; }
+static DWORD WINAPI uses_renderer(void *unused) { (void)unused; graph30_with_renderer(uses_long, 0); return 0; }
+static void two_videos(void)
+{
+  unsigned at = 0; int about = 0, shown;
+  graph30_two = 0; fresh(); W.steps = 1; CARPLAY(); PLACE(); car_picture(1); until_state(G30_PICTURE, 3000); for (int i = 0; i < 12; i++) car_picture(0);
+  check("not wanted: nothing is different, and no second video is taken", until((volatile int *)&I.decoded, 13, 1000) && !two.on && !graph30_second_run() && !two.in && !W.timed && graph30_close() && ALL_BACK());
+  graph30_two = 1; map_number = 100; HANDLE e = CreateEventW(0, 0, 0, 0); graph30_second_tell(e);
+  check("no renderer yet: nobody can use it", graph30_with_renderer(use_it, &about) == -1 && !about);
+  check("the second video has to wait until CarPlay's pictures have come back under their numbers", runs_for_two());
+  shown = (int)W.last; check("it begins with a whole one", !graph30_second_done(0, &at) && map_picture(1, 748) && came_out(9) && !WaitForSingleObject(e, 1000));
+  check("its address is known, and the renderer has not had it", graph30_second_done(0, &at) == 101 && at == GIVEN(9) && graph30_second_done(101, &at) == 101 && (Sleep(60), (int)W.last == shown));
+  until(&drawing, 0, 500); for (int i = 0; i < 10; i++) { map_picture(0, 748); car_picture(0); came_out(11 + 2 * i); }
+  check("both in turns: each is known again, and only the newest three can be had", came_out(29) && graph30_second_done(0, &at) == 111 && graph30_second_done(109, &at) == 109 && !graph30_second_done(108, &at) && two.came == 11 && I.decoded == 18);
+  Sleep(80); check("the renderer has had CarPlay's only, and none with a time", (int)W.last > shown && !W.timed && !W.order_bad && !W.back && W.address == W.last * 0 + W.address && two.breaks == 0);
+  check("the renderer can be used meanwhile, and is held for so long", graph30_with_renderer(use_it, &about) == 7 && about == 1 && !inside);
+  check("a picture of the second one is missing: it has to begin anew, CarPlay goes on", (map_frame++, map_picture(0, 748)) && until((volatile int *)&map_run, (int)map_run, 1) && (Sleep(50), graph30_second_run() && graph30_second_run() != map_run) && !map_picture(0, 748) && graph30_state() == G30_PICTURE);
+  int out = (int)two.out; car_picture(0); check("which it can", came_out(out + 1) && map_picture(1, 748) && came_out(out + 2) && graph30_second_done(0, &at) == (int)map_number);
+  check("the places of those before a whole one are free: they cannot be had any more", map_number > 1 && !graph30_second_done(111, &at) && !graph30_second_done(110, &at));
+  car_picture(1); check("a whole one of CarPlay's in between changes nothing", came_out(out + 3) && map_picture(0, 748) && came_out(out + 4) && graph30_second_done(0, &at) == (int)map_number);
+  graph30_place(0, 0, 0, 0); until((volatile int *)&the_mode, 2, 1000); check("CarPlay has no place: the second one is not taken", !graph30_second_run() && !map_picture(0, 748)); PLACE(); check("the old filters are gone, and with them the places of their pictures", until((volatile int *)&I.renewed, 1, 2000) && !graph30_second_done(0, &at)); car_picture(1); until_state(G30_PICTURE, 2000);
+  check("its place is back: only after some pictures again", !graph30_second_run()); for (int i = 0; i < TWO_PROVEN; i++) { car_picture(0); Sleep(5); }
+  check("and then from a whole one", until((volatile int *)&two.proven, TWO_PROVEN + 1, 1000) && !graph30_second_give(map_run, stream, 0, stream, 40, 5) && map_picture(1, 748) && !W.order_bad);
+  W.slow = 30; for (int i = 0; i < 12; i++) map_picture(0, 748); check("closed while some wait: all is given back", graph30_close() && ALL_BACK() && !two.head && (Sleep(20), blocks == 0)); W.slow = 0;
+
+  check("another size", runs_for_two() && map_picture(1, 640) && (Sleep(60), !graph30_second_run()) && two.never && !map_picture(1, 640)); car_picture(0); check("CarPlay goes on, alone", came_out(TWO_PROVEN + 1) && graph30_state() == G30_PICTURE && strstr(said, "not the same size") && graph30_close()); two.never = 0;
+  runs_for_two(); map_picture(1, 748); came_out(TWO_PROVEN + 1); W.slow = 20; int taken = 0; for (int i = 0; i < 60; i++) taken += map_picture(0, 748); check("too many wait: no more is taken", taken >= TWO_WAIT && taken <= TWO_WAIT + 3);
+  car_picture(0); check("CarPlay's do not wait behind them", until((volatile int *)&I.fed, TWO_PROVEN + 1, 200) && two.waits > TWO_WAIT / 2); W.slow = 0; check("and all goes on", none_waits() && graph30_close() && ALL_BACK() && (Sleep(20), blocks == 0));
+  runs_for_two(); map_picture(1, 748); came_out(TWO_PROVEN + 1); W.slow = 20; for (int i = 0; i < 3; i++) map_picture(0, 748);
+  map_frame++; for (int i = 0; i < 6; i++) map_picture(0, 748); u32 was = two.run; W.slow = 0; check("what was given behind a missing one is thrown away, all of it, and that is said once", none_waits() && (Sleep(50), two.run == was + 1) && two.given == 4);
+  uses = CreateEventW(0, 0, 0, 0); CreateThread(0, 0, uses_renderer, 0, 0, 0); WaitForSingleObject(uses, 1000);
+  check("closed while the scaler reads the decoder's memory: nothing is stopped before it is done", graph30_close() && !stopped_meanwhile && !inside && !lent && ALL_BACK() && (Sleep(20), blocks == 0));
+
+  runs_for_two(); map_picture(1, 748); W.lags = 4; W.slow = 5; int right = 1; for (int i = 0; i < 3 * TWO_LEVEL / 2; i++) { car_picture(0); right &= map_picture(0, 748); Sleep(9); }
+  check("a decoder that is always some pictures behind: each video goes on, and it is held up only now and then to see that none is missing", right && until((volatile int *)&I.fed, TWO_PROVEN + 3 * TWO_LEVEL / 2, 3000) && until((volatile int *)&two.given, 1 + 3 * TWO_LEVEL / 2, 2000) && came_out((int)two.in) && W.most_late > 1 && two.held > 0 && two.held <= 4 && !two.breaks && graph30_second_done(0, &at) == (int)map_number && !W.timed && graph30_state() == G30_PICTURE && graph30_close() && ALL_BACK()); W.lags = W.slow = 0;
+  runs_for_two(); map_picture(1, 748); W.swallow = 3; for (int i = 0; i < TWO_LEVEL + 60 && !strstr(said, "has not given"); i++) { if (i & 1) map_picture(0, 748); else car_picture(0); until((volatile int *)&I.fed, (int)I.fed, 1); Sleep(2); }
+  check("the decoder swallows a picture: nobody knows any more whose they are. It is noticed", until(&away, 1, 3000) && strstr(said, "has not given a picture back") && !graph30_second_run()); check("the picture is away as with the camera, and it is asked for anew", the_mode == 2 && !strstr(said, "still on its way") && asks_whole());
+  check("the next try is for both again", graph30_close() && ALL_BACK() && runs_for_two() && two.breaks == 1 && graph30_close());
+  fresh(); W.steps = 1; W.no_number = 1; CARPLAY(); PLACE(); car_picture(1); check("the numbers do not come back: CarPlay's picture is not lost, and it begins anew", until(&away, 1, 3000) && W.last + (I.decoded == 1) >= 1 && !I.fails && two.alone && graph30_close());
+  fresh(); W.steps = 1; CARPLAY(); PLACE(); car_picture(1); check("the third time CarPlay is alone", until_state(G30_PICTURE, 2000) && !two.on && !graph30_second_run() && !two.in && graph30_close() && ALL_BACK());
+  two.alone = 0; two.breaks = 0;
+  for (long_each = 1; long_each <= 5; long_each += 4) {      /* the driver display was refused in the car for this, 29 December 2026 */
+    check(long_each == 1 ? "pictures that are kept for long: both videos are taken" : "with others between them, too", runs_for_two() && map_picture(1, 748)); right = 1;
+    for (int i = 0; i < 27; i++) { car_picture(0); right &= map_picture(0, 748); Sleep(3); }
+    check("each one, and CarPlay goes on", right && none_waits() && two.came == 28 && !two.breaks && !two.never && !strstr(said, "that picture is"));
+    check("as many of the newest can be had as are kept without a gap", graph30_second_done(0, &at) == (int)map_number && !!graph30_second_done(map_number - 1, &at) == (long_each == 1) && !!graph30_second_done(map_number - 2, &at) == (long_each == 1));
+    check("the places in the decoder's memory are counted", graph30_close() && ALL_BACK() && strstr(said, "places for its pictures"));
+  }
+  long_each = 0;
+  keeps = 4; fresh(); W.steps = 1; CARPLAY(); PLACE(); graph30_give(stream, (u32)settings_of(748, 856)); picture(1);
+  check("a CarPlay stream that cannot be put in turns: alone from then on", until(&away, 1, 3000) && two.alone && strstr(said, "of another kind") && strstr(said, "that picture is of CarPlay's video") && graph30_close() && ALL_BACK()); two.alone = 0; two.breaks = 0;
+  fresh(); W.most = 1000; W.steps = 1; CARPLAY(); check("no renderer joins: there is nothing for two", graph30_capture() && !two.on && graph30_close()); graph30_two = 0;
+}
+
 int main(int argc, char **argv)
 {
-  static void (*const part[])(void) = { the_display, carplay, own_thread, slow_ones, finer, choosing, in_each_way, directly };
+  static void (*const part[])(void) = { the_display, carplay, own_thread, slow_ones, finer, choosing, in_each_way, directly, two_videos };
   unsigned which = argc > 1 ? (unsigned)atoi(argv[1]) : 0;
   setvbuf(stdout, 0, _IONBF, 0);                       /* what was checked is seen even if the rest hangs */
   if (which >= sizeof part / sizeof *part) return 1;
