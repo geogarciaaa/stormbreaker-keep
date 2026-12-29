@@ -67,6 +67,7 @@ def program():
     sources = sorted(glob.glob(view + "/*.c") + glob.glob(os.path.join(HERE, "resize", "*.c")))      # resize/: what the resize test puts into DiPO.exe, and what puts it there. tests/desk tests these two with the car's own library
     if os.environ.get("NEMFAKEGRAPH"):      # emulator stories replace the real COM/video-plane graph with a recording stand-in
         sources = [s for s in sources if not s.endswith("graph30.c")] + [os.path.join(HERE, "tests", "fake_graph30.c")]
+        flags = flags + ["-DEMULATED"]
     colours = os.path.join(view, "convert.c")
     c = compile_all(tc.cc, flags, [s for s in sources if s != colours], objdir) + compile_all(tc.cc, flags + [VECTOR], [colours], objdir) + decoder(tc, flags)
     cxx = compile_all(tc.cxx, flags + tc.cxxflags, sorted(glob.glob(view + "/*.cpp")), objdir)

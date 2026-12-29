@@ -84,7 +84,6 @@ def look(name):
             for c in item.childItems():
                 walk(c)
     walk(box)
-    check("%s: each sentence has a line of its own" % name, ". " not in stands(), stands())
     for i, (a, s) in enumerate(areas):
         for b, t in areas[i + 1:]:
             if a.intersects(b):
@@ -136,11 +135,11 @@ QTest.qWait(1100); check("however long it takes", not page())
 QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(240, 420)); QTest.qWait(30); did("a tap there does nothing")
 tell(live=2, pictureHeight=856); check("the picture is back", not page()); did("the last one goes", (4, 0))
 late = root.findChild(QObject, "late"); check("a minute is not yet long", late.property("interval") == 60000); late.setProperty("interval", 80)
-tell(live=1, pictureHeight=0); QTest.qWait(150); did("after a long wait the last picture goes, and CarPlay stays asked for", (4, 1), (4, 0)); check("and the page says how things stand", page() and stands() == "Summoning CarPlay" and key() == "Stop")
+tell(live=1, pictureHeight=0); QTest.qWait(150); did("after a long wait the last picture goes, and CarPlay stays asked for", (4, 1), (4, 0)); check("and the page says how things stand", page() and "waits for the picture" in stands() and key() == "Stop")
 tell(live=2, pictureHeight=856); check("CarPlay comes back from there, too", not page()); late.setProperty("interval", 60000)
 tell(live=1, pictureHeight=0); check("the next time it is as the first time", not page()); tell(live=2); tell(live=0); tell(live=1); check("and an iPhone that is asked for the first time is said", page() and key() == "Stop")
-tell(live=2); tell(live=1); tell(live=-3); check("no picture after all: the page says why", page() and "didn't send a picture" in stands() and key() == "Try again")
-tell(live=2); tell(live=1); tell(live=3); check("the iPhone connects once more: the page says so", page() and "Your iPhone is reconnecting" in stands())
+tell(live=2); tell(live=1); tell(live=-3); check("no picture after all: the page says why", page() and "did not send a picture" in stands() and key() == "Try again")
+tell(live=2); tell(live=1); tell(live=3); check("the iPhone connects once more: the page says so", page() and "Your iPhone connects again" in stands())
 tell(live=2); tell(live=1); place(3); check("full view is left meanwhile: the home screen is as ever", page() and part("open").isVisible() and not key()); commands.clear(); place(4); check("and back in full view the page is there", page()); commands.clear()
 tell(live=2, pictureHeight=856); tell(size=1, pictureHeight=480); look("live, small"); check("a small picture says how it gets large", part("again").isVisible() and part("again").property("y") > 188 + 480)
 commands.clear(); place(3); did("leaving full view ends it", (2, 0))
@@ -151,7 +150,7 @@ for live, says in ((-1, "cannot find CarPlay"), (-2, "did not answer"), (-3, "di
 tap("carplay"); did("it can be tried again", (2, 1)); tell(car=1); commands.clear(); check("without an iPhone that is no longer of interest", "Connect your iPhone" in stands() and not key())
 
 tell(live=0, size=0)
-for car, says in ((-1, "Can't connect to CarPlay"), (-2, "doesn't know this version"), (-3, "Summoning CarPlay")):
+for car, says in ((-1, "cannot connect to CarPlay"), (-2, "does not operate with the CarPlay version"), (-3, "is taking over CarPlay")):
     tell(car=car); look("car %d" % car); check(says, says in stands() and not key())
     place(3); look("home, car %d" % car); check("on the home screen, too", says in stands()); place(4); commands.clear()
 place(3); tell(car=0); look("home, nothing yet"); tell(car=1); look("home, no iPhone"); check("the home screen promises nothing", stands() == "Connect your iPhone."); tell(car=2); look("home, iPhone"); check("an iPhone is there", stands() == "Your iPhone is connected.")

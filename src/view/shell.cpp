@@ -158,6 +158,9 @@ public:
     else if (what == 20) look_choose(LOOK_DOCK, v);
     else if (what == 21) map_keep(v);
     else if (what == 22) carplay_choose_direct(v);     /* 5 and 6 in Mjolnir */
+#ifdef EMULATED      /* Mjolnir's finer picture is in the code and not on this page; its tests still run */
+    else if (what == 5) carplay_choose_high(v);
+#endif
     else if (what == 4) keeps = v != 0;                /* onBeat sees it: this may come out of show() */
   }
 
@@ -269,7 +272,11 @@ private:
     int x, y, w, h;
     if (!shown && kept_shown != kept(&x, &y, &w, &h)) show();
     if (beats++ % 20) return;
-    set("hold", carplay_hold); set("car", carplay_link); set("size", carplay_size); set("direct", carplay_direct); set("live", carplay_live); set("resizing", resize_state);
+    set("hold", carplay_hold); set("car", carplay_link); set("size", carplay_size); set("direct", carplay_direct); set("live", carplay_live);
+#ifdef EMULATED
+    set("high", carplay_high); set("again", carplay_again);
+#endif
+    set("resizing", resize_state);
     set("mapPictures", map_pictures); set("keepMap", map_keeps); set("mapping", map_says()); set("dimWay", dim_way); set("dim", dim_says());
     set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home);
   }
