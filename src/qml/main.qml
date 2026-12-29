@@ -350,7 +350,7 @@ Item {
 
         // Below a small CarPlay. No touch from here goes to the iPhone, and a tap anywhere makes CarPlay large again: so it does not matter if the car shows only black here
         Rectangle {
-            objectName: "strip"
+            objectName: "below"
             visible: plane.strip
             y: plane.smallHeight; width: parent.width; height: parent.height - y
             color: T.surface
