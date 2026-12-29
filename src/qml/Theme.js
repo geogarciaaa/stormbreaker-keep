@@ -9,3 +9,4 @@ var text2 = "#a9a9b6"              // less important text
 var primary = "#3f7fe0"            // the button to press next
 var primaryDown = "#2f63b3"
 var onPrimary = "#ffffff"
+var good = "#97c459"               // the iPhone is there

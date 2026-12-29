@@ -6,10 +6,11 @@ Rectangle {
     id: key
     property string label: ""
     property bool strong: false
+    property int size: 32
     signal tapped()
     height: 92; radius: 18
     opacity: enabled ? 1 : 0.4
     color: strong ? (press.pressed ? T.primaryDown : T.primary) : (press.pressed ? T.line : T.card)
-    Text { anchors.centerIn: parent; text: key.label; color: key.strong ? T.onPrimary : T.text; font.pixelSize: 32 }
+    Text { anchors.centerIn: parent; text: key.label; color: key.strong ? T.onPrimary : T.text; font.pixelSize: key.size }
     MouseArea { id: press; anchors.fill: parent; onClicked: key.tapped() }
 }

@@ -45,11 +45,13 @@ Item {
     // view/gauge.c to look for it in the display's memory. It takes no finger
     property bool labelled: showing && mapOn && labelTime.running
     onLabelledChanged: command(19, labelled ? 1 : 0)
-    onShowingChanged: if (showing && mapOn) labelTime.restart()
+    onShowingChanged: { if (showing) settings = false; if (showing && mapOn) labelTime.restart() }
     Timer { id: labelTime; objectName: "labelTime"; interval: 10000 }
     property bool over: false                     // the map has ended while CarPlay had the screen: the page comes back
     property int dim: 0                           // view/dim.c. -7: an earlier run of the app was cut off, and the car's map could not be put back
     property int chip: 0                          // view/chip.h. -8: an earlier version of the app was cut off in its video test, and the unit was not restarted since: CarPlay gets no decoder before that
+    property bool settings: false                 // the second page, with what is set once. CarPlay, and leaving full view, close it
+    property bool inSettings: settings && full && car > 0
     property bool tapped: false                   // the map's key: before that there is nothing to say about it
 
     function ended(why) {                         // the map, by itself
@@ -72,7 +74,7 @@ Item {
                            : mapping === 3 ? "Your iPhone sent " + mapPictures + " pictures. The app prepares the driver display."
                            : mapping === 4 ? "Your iPhone is on the driver display."
                            : mapping === 5 ? "The map of your car is on the driver display again."
-                           : mapping === 6 ? "Your iPhone did not send a picture for the driver display. Open Maps in CarPlay." + (largeMap ? " Set Large text to off." : "") + " Then turn on the driver display again." : ended(mapping)
+                           : mapping === 6 ? "Your iPhone did not send a picture for the driver display. Open Maps in CarPlay." + (largeMap ? " Set Large text to off." : "") + " Then turn on Driver map again." : ended(mapping)
     property string says: damaged ? "Restart your head unit before you use CarPlay again. This corrects a problem in its memory."
                         : chip === -8 ? "The app stopped during a video test. Restart your head unit before you use CarPlay again."
                         : (tapped || keepMap) && mapSays !== "" ? mapSays : dim === -7 ? ended(-12) : "Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked."
@@ -115,6 +117,7 @@ Item {
     function close() { halfway.stop(); over = false; command(2, 0) }
     Timer { id: halfway; objectName: "halfway"; interval: 10000; onTriggered: if (plane.over && plane.full && !plane.asked && !plane.back) plane.close() }
     onFullChanged: {
+        settings = false
         if (full) { next(); return }
         back = false; asked = false; close()
     }
@@ -152,130 +155,162 @@ Item {
             objectName: "page"
             anchors.fill: parent
             visible: !plane.showing && !plane.back
-            Image {
-                x: 28; y: 20; width: 104; height: width
-                source: "axe.png"; smooth: true
-            }
-            Text {
-                objectName: "heading"
-                x: 152; y: 48
-                text: "STORMBREAKER"; color: T.text; font.pixelSize: 40; font.bold: true; font.letterSpacing: 6
-            }
-            Text {
-                objectName: "stands"
-                x: 36; y: 140; width: parent.width - 72
-                text: plane.stands; color: T.text2; font.pixelSize: 28; wrapMode: Text.WordWrap
-            }
-            Key {
-                objectName: "open"
-                visible: !plane.full
-                x: 36; width: parent.width - 72
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 36
-                label: "Open full view"; strong: true; onTapped: plane.fullScreenAsked()
-            }
-            Text {
-                objectName: "says"
-                visible: plane.full
-                x: 36; y: 262; width: parent.width - 72
-                text: plane.says; color: T.text; font.pixelSize: 28; wrapMode: Text.WordWrap
-            }
-            Column {
-                visible: plane.full
-                x: 36; width: parent.width - 72; spacing: 16
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 36
-                Column {                          // the map between the gauges cannot be touched, and the iPhone has no keys for this
-                    objectName: "optionKeys"
-                    visible: plane.mapping === 4
-                    width: parent.width; spacing: 12
-                    Row {
-                        width: parent.width; spacing: 12
-                        Key { objectName: "zoomIn"; width: (parent.width - parent.spacing) / 2; height: 76; label: "Zoom in"; onTapped: plane.command(14, 1) }
-                        Key { objectName: "zoomOut"; width: (parent.width - parent.spacing) / 2; height: 76; label: "Zoom out"; onTapped: plane.command(14, 0) }
-                    }
-                    Key {
-                        objectName: "view"
-                        width: parent.width; height: 76
-                        label: plane.view === 0 ? "View: map and turn" : plane.view === 1 ? "View: map only" : "View: turn only"
-                        onTapped: { plane.view = (plane.view + 1) % 3; plane.command(15, plane.view) }
-                    }
-                    Row {
-                        width: parent.width; spacing: 12
-                        Key {
-                            objectName: "arrival"
-                            width: (parent.width - parent.spacing) / 2; height: 76
-                            label: plane.arrival ? "Arrival time: on" : "Arrival time: off"
-                            onTapped: { plane.arrival = !plane.arrival; plane.command(16, plane.arrival ? 1 : 0) }
-                        }
-                        Key {
-                            objectName: "compass"
-                            width: (parent.width - parent.spacing) / 2; height: 76
-                            label: plane.compass ? "Compass: on" : "Compass: off"
-                            onTapped: { plane.compass = !plane.compass; plane.command(17, plane.compass ? 1 : 0) }
-                        }
-                    }
+            // ---- the main page ----
+            Item {
+                objectName: "main"
+                anchors.fill: parent
+                visible: !plane.inSettings
+                Image {
+                    x: 32; y: 18; width: 72; height: width
+                    source: "axe.png"; smooth: true
                 }
-                Row {
-                    visible: plane.car > 0 && (plane.mapOn || plane.live < 1)
-                    width: parent.width; spacing: 16
-                    Key {
-                        objectName: "mapTest"
-                        width: plane.mapOn ? parent.width : parent.width - parent.spacing - 220
-                        label: plane.mapOn ? "Driver display: on" : "Driver display: off"
-                        onTapped: { plane.tapped = true; plane.command(11, plane.mapOn ? 0 : 1) }
-                    }
-                    Key {                         // pictures a second, view/rate.h. It goes down by itself if the unit cannot keep up
-                        objectName: "mapRate"
-                        visible: !plane.mapOn
-                        width: 220
-                        label: "Map: " + plane.mapRate + "/s"
-                        onTapped: plane.command(23, plane.mapRate === 15 ? 20 : plane.mapRate === 20 ? 25 : 15)
-                    }
+                Text {
+                    objectName: "heading"
+                    x: 124; y: 32
+                    text: "STORMBREAKER"; color: T.text; font.pixelSize: 34; font.bold: true; font.letterSpacing: 4
                 }
-                Row {
-                    visible: plane.car > 0 && !plane.mapOn && plane.live < 1
-                    width: parent.width; height: 76; spacing: 16
-                    Key {
-                        objectName: "mapKeep"
-                        width: plane.direct < 0 ? parent.width : (parent.width - parent.spacing) / 2; height: 76
-                        label: plane.keepMap ? "Keep on: yes" : "Keep on: no"
-                        onTapped: { plane.tapped = true; plane.command(21, plane.keepMap ? 0 : 1) }
-                    }
-                    Key {                         // CarPlay moves more smoothly, view/direct.c. Mjolnir's name for it
-                        objectName: "direct"
-                        visible: plane.direct >= 0
-                        width: (parent.width - parent.spacing) / 2; height: 76
-                        label: plane.direct === 1 ? "Odinforce: on" : plane.direct === 2 ? "Odinforce: failed" : "Odinforce: off"
-                        onTapped: plane.command(22, plane.direct === 1 ? 0 : 1)
-                    }
+                Key {
+                    objectName: "settings"
+                    visible: plane.full && plane.car > 0
+                    anchors.right: parent.right; anchors.rightMargin: 36; y: 20
+                    width: 176; height: 68
+                    label: "Settings"; onTapped: plane.settings = true
                 }
-                Row {                             // the iPhone hears of these two when it connects, so not while the map is on
-                    objectName: "before"
-                    visible: plane.car > 0 && !plane.mapOn && plane.live < 1
-                    width: parent.width; spacing: 16
-                    Key {
-                        objectName: "largeMap"
-                        width: (parent.width - parent.spacing) / 2
-                        label: plane.largeMap ? "Large text: on" : "Large text: off"
-                        onTapped: { plane.largeMap = !plane.largeMap; plane.command(18, plane.largeMap ? 1 : 0) }
-                    }
-                    Key {
-                        objectName: "dock"
-                        width: (parent.width - parent.spacing) / 2
-                        label: plane.dock === 0 ? "Icon bar: auto" : plane.dock === 1 ? "Icon bar: bottom" : "Icon bar: side"
-                        onTapped: { plane.dock = (plane.dock + 1) % 3; plane.command(20, plane.dock) }
+                Rectangle {
+                    id: card
+                    x: 36; y: 104; width: parent.width - 72; height: standsText.height + 32; radius: 16
+                    color: T.card
+                    Rectangle { x: 22; y: 24; width: 18; height: width; radius: 9; color: plane.car === 2 ? T.good : T.text2 }
+                    Text {
+                        id: standsText
+                        objectName: "stands"
+                        x: 58; y: 16; width: parent.width - 80
+                        text: plane.stands; color: T.text; font.pixelSize: 28; wrapMode: Text.WordWrap
                     }
                 }
                 Key {
-                    objectName: "carplay"
-                    visible: plane.car > 0 && (plane.mapping !== 1 || plane.keepMap === 1) && (plane.live === 1 || (plane.live !== 3 && (plane.car === 2 || plane.leftAlone)))      // else there is nothing that a tap could do
-                    width: parent.width
-                    label: plane.live === 1 ? "Stop" : plane.live < 0 ? "Try again" : "Open CarPlay"
-                    onTapped: {
-                        plane.asked = plane.live !== 1
-                        if (!plane.asked) { plane.command(2, 0); return }
-                        if (!plane.large) plane.command(1, 1)
-                        plane.command(2, 1)
+                    objectName: "open"
+                    visible: !plane.full
+                    x: 36; width: parent.width - 72
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 36
+                    label: "Open full view"; strong: true; onTapped: plane.fullScreenAsked()
+                }
+                Text {
+                    objectName: "says"
+                    visible: plane.full
+                    x: 36; y: card.y + card.height + 22; width: parent.width - 72
+                    text: plane.says; color: T.text2; font.pixelSize: 28; wrapMode: Text.WordWrap
+                }
+                Column {
+                    visible: plane.full
+                    x: 36; width: parent.width - 72; spacing: 16
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 36
+                    Key {
+                        objectName: "carplay"
+                        visible: plane.car > 0 && (plane.mapping !== 1 || plane.keepMap === 1) && (plane.live === 1 || (plane.live !== 3 && (plane.car === 2 || plane.leftAlone)))      // else there is nothing that a tap could do
+                        width: parent.width; height: 124; strong: plane.live !== 1; size: 40
+                        label: plane.live === 1 ? "Stop" : plane.live < 0 ? "Try again" : "Open CarPlay"
+                        onTapped: {
+                            plane.asked = plane.live !== 1
+                            if (!plane.asked) { plane.command(2, 0); return }
+                            if (!plane.large) plane.command(1, 1)
+                            plane.command(2, 1)
+                        }
                     }
+                    Option {
+                        objectName: "mapTest"
+                        visible: plane.car > 0 && (plane.mapOn || plane.live < 1)
+                        width: parent.width; height: 104
+                        title: "Driver map"; on: plane.mapOn
+                        sub: plane.mapping === 4 ? "Your iPhone is between the gauges" : plane.mapOn ? "It waits for your iPhone" : "Maps from your iPhone, between the gauges"
+                        onTapped: { plane.tapped = true; plane.command(11, plane.mapOn ? 0 : 1) }
+                    }
+                    Row {                         // the map between the gauges cannot be touched, and the iPhone has no keys for this
+                        objectName: "optionKeys"
+                        visible: plane.mapping === 4
+                        width: parent.width; spacing: 16
+                        Key { objectName: "zoomIn"; width: (parent.width - parent.spacing) / 2; height: 84; label: "Zoom in"; onTapped: plane.command(14, 1) }
+                        Key { objectName: "zoomOut"; width: (parent.width - parent.spacing) / 2; height: 84; label: "Zoom out"; onTapped: plane.command(14, 0) }
+                    }
+                }
+            }
+
+            // ---- the settings: what is set once ----
+            Item {
+                objectName: "settingsPage"
+                anchors.fill: parent
+                visible: plane.inSettings
+                Key { objectName: "back"; x: 36; y: 20; width: 150; height: 68; label: "Back"; onTapped: plane.settings = false }
+                Text { x: 212; y: 34; text: "Settings"; color: T.text; font.pixelSize: 34; font.bold: true }
+                Column {
+                    x: 36; y: 104; width: parent.width - 72; spacing: 9
+                    Column {                      // these are read when the map is turned on, and the iPhone hears of some of them when it connects: so not while the map is on
+                        objectName: "before"
+                        width: parent.width; spacing: 9
+                        enabled: !plane.mapOn && plane.live < 1
+                        Option {
+                            objectName: "mapKeep"
+                            width: parent.width; title: "Start map with the car"; sub: "It also comes back by itself"; on: plane.keepMap === 1
+                            onTapped: { plane.tapped = true; plane.command(21, plane.keepMap ? 0 : 1) }
+                        }
+                        Option {
+                            objectName: "largeMap"
+                            width: parent.width; title: "Large text"; sub: "On the driver map. Less work for the head unit"; on: plane.largeMap
+                            onTapped: { plane.largeMap = !plane.largeMap; plane.command(18, plane.largeMap ? 1 : 0) }
+                        }
+                        Rectangle {               // pictures a second, view/rate.h. It goes down by itself if the unit cannot keep up
+                            objectName: "speed"
+                            width: parent.width; height: 76; radius: 16; color: T.card
+                            opacity: enabled ? 1 : 0.4
+                            Column {
+                                x: 22; anchors.verticalCenter: parent.verticalCenter
+                                Text { text: "Map speed"; color: T.text; font.pixelSize: 28 }
+                                Text { text: "Pictures a second"; color: T.text2; font.pixelSize: 20 }
+                            }
+                            Row {
+                                anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                                spacing: 10
+                                Key { objectName: "rate15"; width: 104; height: 56; size: 26; opacity: 1; label: "15"; strong: plane.mapRate === 15; onTapped: plane.command(23, 15) }
+                                Key { objectName: "rate20"; width: 104; height: 56; size: 26; opacity: 1; label: "20"; strong: plane.mapRate === 20; onTapped: plane.command(23, 20) }
+                                Key { objectName: "rate25"; width: 104; height: 56; size: 26; opacity: 1; label: "25"; strong: plane.mapRate === 25; onTapped: plane.command(23, 25) }
+                            }
+                        }
+                        Option {                  // view/direct.c. Mjolnir's name for it is Odinforce
+                            objectName: "direct"
+                            visible: plane.direct >= 0
+                            width: parent.width; title: "Smoother CarPlay"; sub: plane.direct === 2 ? "Odinforce. Your car went back to the usual way" : "Odinforce"
+                            on: plane.direct === 1; value: plane.direct === 2 ? "Failed" : ""
+                            onTapped: plane.command(22, plane.direct === 1 ? 0 : 1)
+                        }
+                        Option {
+                            objectName: "dock"
+                            width: parent.width; title: "CarPlay icon bar"; value: plane.dock === 0 ? "Auto" : plane.dock === 1 ? "Bottom" : "Side"
+                            onTapped: { plane.dock = (plane.dock + 1) % 3; plane.command(20, plane.dock) }
+                        }
+                    }
+                    Option {                      // these three count at once
+                        objectName: "view"
+                        width: parent.width; title: "Driver map shows"; value: plane.view === 0 ? "Map and turn" : plane.view === 1 ? "Map only" : "Turn only"
+                        onTapped: { plane.view = (plane.view + 1) % 3; plane.command(15, plane.view) }
+                    }
+                    Option {
+                        objectName: "arrival"
+                        width: parent.width; title: "Arrival time"; on: plane.arrival
+                        onTapped: { plane.arrival = !plane.arrival; plane.command(16, plane.arrival ? 1 : 0) }
+                    }
+                    Option {
+                        objectName: "compass"
+                        width: parent.width; title: "Compass"; on: plane.compass
+                        onTapped: { plane.compass = !plane.compass; plane.command(17, plane.compass ? 1 : 0) }
+                    }
+                }
+                Text {
+                    objectName: "note"
+                    x: 36; width: parent.width - 72
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 14
+                    horizontalAlignment: Text.AlignHCenter
+                    text: plane.mapOn ? "To change the gray ones, turn Driver map off first." : "After a change, connect your iPhone again."
+                    color: T.text2; font.pixelSize: 22
                 }
             }
         }
