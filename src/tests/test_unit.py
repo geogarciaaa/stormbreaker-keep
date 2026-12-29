@@ -1829,7 +1829,7 @@ def camerahomecall():
 
 def sizefills():
     """while the iPhone draws in the upper part only, the video plane is only as high as that; unless the driver wants it black. 99: what resize.c says, in the emulator's build"""
-    high = lambda: Graph.get(13); connected(); live(); advance(1500); check("CarPlay is large", high() == 856 and props["fills"] == 1, (high(), props)); n, opened = Graph.get(7), Graph.opened()
+    high = lambda: Graph.get(19); connected(); live(); advance(1500); check("CarPlay is large", high() == 856 and props["fills"] == 1, (high(), props)); n, opened = Graph.get(7), Graph.opened()
     press(99, 4); advance(1500); check("small: only as high as that", high() == 480, high()); press(99, 3); advance(500); check("on its way: all of it", high() == 856, high()); press(99, 4); advance(500); check("small", high() == 480, high())
     advance(20000); check("CarPlay goes on, with the same decoder", props["live"] == 2 and Graph.opened() == opened and Graph.get(7) == n + 3, (props, Graph.get(7) - n))
     press(24, 0); advance(1000); check("the driver wants it black", high() == 856 and props["fills"] == 0 and os.path.exists(real(HOME + "data\\size-black")), (high(), props)); press(24, 1); advance(1000); check("and not black", high() == 480 and props["fills"] == 1 and not os.path.exists(real(HOME + "data\\size-black")), high()); press(99, 0); advance(500); check("large again", high() == 856, high())

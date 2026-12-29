@@ -31,7 +31,7 @@ enum { OURS = 0x10000, RING = 0x400000 };
 static inside there_is;
 static u8 ring_is[INSIDE_RING], room_is[1 << 20];
 volatile int gauge_state, gauge_shown, gauge_needs_whole, gauge_hidden, carplay_size, carplay_live, carplay_w, carplay_h;
-static int gauge_on, begins, ends, puts_, marks[5], large, mark_writes, removed, decoder_bad;
+static int gauge_on, begins, ends, puts_, marks[6], large, mark_writes, removed, decoder_bad;
 int gauge_begin(void) { begins++; if (decoder_bad) return 0; gauge_on = 1; gauge_state = GAUGE_OFF; gauge_shown = 0; gauge_needs_whole = 0; return 1; }
 void gauge_end(void) { if (gauge_on) ends++; gauge_on = 0; }
 void gauge_stream(void) {}
@@ -48,7 +48,7 @@ static int peek(u32 at, void *to, u32 n)
   return 0;
 }
 static int poke(u32 at, const void *from, u32 n) { if (at < OURS || at + n > OURS + sizeof there_is) return 0; memcpy((u8 *)&there_is + (at - OURS), from, n); return 1; }
-static int which(const wchar_t *n) { const wchar_t *const all[] = { KEEP_ON, KEEP_TRY, RATE_20, RATE_25, LARGE_ON }; for (int i = 0; i < 5; i++) { int k = 0; while (all[i][k] && all[i][k] == n[k]) k++; if (all[i][k] == n[k]) return i; } abort(); }
+static int which(const wchar_t *n) { const wchar_t *const all[] = { KEEP_ON, KEEP_TRY, RATE_20, RATE_25, LARGE_ON, NO_FILL }; for (int i = 0; i < 6; i++) { int k = 0; while (all[i][k] && all[i][k] == n[k]) k++; if (all[i][k] == n[k]) return i; } abort(); }
 int carplay_mark(const wchar_t *n, int on) { marks[which(n)] = on; mark_writes++; return 1; }
 int carplay_marked(const wchar_t *n) { return marks[which(n)]; }
 void carplay_resize(void) { carplay_size = 2; }
@@ -206,6 +206,7 @@ int main(void)
     unplug(); PHONE(2000); check("size: unplugged: it waits", phase == ON && resize_state == RESIZE_WAITS); there_is.area_now = there_is.area_wanted = AREA_FULL; plug(); sending = 0; there_is.areas_offered++; the_car.keys++; PHONE(2000); TAP(AREA_SMALL); PHONE(1500); check("size: the next connection: it works", resize_state == RESIZE_SMALL);
     resize_turn(0); PHONE(4000); check("size: turned off while small: CarPlay is large first, and then our code is let go", phase == OFF && there_is.area_now == AREA_FULL && removed); check("size: the map was never begun", !begins);
   }
+  { app(0, 0, 0); check("fill: on at first", resize_fills == 1); resize_fill(0); app(0, 0, 0); check("fill: off is kept over a restart", !resize_fills && marks[5]); resize_fill(1); app(0, 0, 0); check("fill: and on", resize_fills && !marks[5]); }
   { /* the size button: whose a finger is */
     int all = 0, some = 0; wanted = BUTTON_TEST;
     for (int is = RESIZE_WAITS; is <= RESIZE_MUTE; is++) for (int y = 0; y < 856; y += 4) for (int x = 0; x < 748; x += 4) { resize_state = is; int ours = resize_covers(x, y); if (is != RESIZE_SMALL) all += ours; else some += ours != (y >= SMALL_H); }

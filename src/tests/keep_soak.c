@@ -77,9 +77,9 @@ int graph30_waiting(void) { return 0; }
 void set_start_codes(u8 *p, u32 n) { for (u32 i = 0; i + 4 <= n;) { u32 l = (u32)p[i] << 24 | p[i + 1] << 16 | p[i + 2] << 8 | p[i + 3]; p[i] = p[i + 1] = p[i + 2] = 0; p[i + 3] = 1; i += 4 + l; } }
 
 volatile int carplay_size, carplay_live, carplay_w, carplay_h;
-static int marks[5], mark_writes;
+static int marks[6], mark_writes;
 static int rate = 15;
-static int which(const wchar_t *n) { const wchar_t *const all[] = { KEEP_ON, KEEP_TRY, RATE_20, RATE_25, LARGE_ON }; for (int i = 0; i < 5; i++) { int k = 0; while (all[i][k] && all[i][k] == n[k]) k++; if (all[i][k] == n[k]) return i; } abort(); }
+static int which(const wchar_t *n) { const wchar_t *const all[] = { KEEP_ON, KEEP_TRY, RATE_20, RATE_25, LARGE_ON, NO_FILL }; for (int i = 0; i < 6; i++) { int k = 0; while (all[i][k] && all[i][k] == n[k]) k++; if (all[i][k] == n[k]) return i; } abort(); }
 int carplay_mark(const wchar_t *n, int on) { marks[which(n)] = on; mark_writes++; return 1; }
 int carplay_marked(const wchar_t *n) { return marks[which(n)]; }
 void carplay_resize(void) { carplay_size = 2; }
