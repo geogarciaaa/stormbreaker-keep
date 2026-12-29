@@ -40,6 +40,11 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.5.0** (on the branch `more-features` only, no car has run it)
+- **Map speed 60** makes pictures of its own between those of the iPhone. An iPhone sends about 26 of its map in a second. The app measures how the map moves, flat or tilted, and has the head unit's scaler draw the newest picture again, moved on to where the map is by then. The card with the next turn and the arrow stay where they are. On the computer: 48 to 56 a second on straight roads and in bends that are wide, and only the iPhone's own in turns. Before it goes on with that, the app compares its first pictures with the iPhone's, dot by dot. If they are not right, or if it takes too long, it stops by itself.
+- A third picture in the memory that the app borrows for the driver display, so that up to 58 a second fit in.
+- New page **More**: **Pinch to zoom** and **CarPlay on home screen** (both by mazzarin, Stormbreaker 0.1.11 to 0.1.13), a light menu, four accent colors, and **Save logs to USB**.
+
 **0.4.0** (on the branch `smooth-map` only, no car has run it)
 - **Map speed** has two new choices. **30** has the head unit's video chip decode and draw the driver map, by the method of mazzarin's Stormbreaker 0.1.13. If the chip refuses, the processor goes on with 15. **60** asks the iPhone for 60 as a trial, and has room for about 45 on the driver display. Apple Maps is not known to draw more than about 30 for a driver display.
 - The log has a line with `SPEED`: how many pictures came, how many were shown, and how evenly.

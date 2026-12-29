@@ -1,13 +1,25 @@
-// Nordlys - the colours of the whole app, by the role they play: the night, and the northern lights in it. Change them here only; build.py draws night.png and glow.png with the same ones.
+// Nordlys - the colours of the whole app, by the role they play: the northern lights over the night, or over a pale morning. Change them here only; build.py draws night.png, day.png and the glow pictures with the same ones.
 .pragma library
 
-var surface = "#0b0f1e"            // behind everything
-var card = "#d91b2342"             // a button that is not the next step; the night is seen through it a little
-var edge = "#33406e"               // around it
-var line = "#3b4880"               // the same while it is pressed, and what is off
-var text = "#ffffff"
-var text2 = "#b8c1de"              // less important text
-var primary = "#5fe0b5"            // the button to press next, and what is on
-var primaryDown = "#43b590"
-var onPrimary = "#0b0f1e"
-var good = "#5fe0b5"               // the iPhone is there
+var accents = [["#5fe0b5", "#43b590"], ["#7be27a", "#55b355"], ["#a99bf5", "#8375d6"], ["#6fcdf2", "#46a3cb"]]      // aurora, green, violet, ice: the one for what is on, and the same while it is pressed
+var names = ["Aurora", "Green", "Violet", "Ice"]
+
+function colours(light, accent) {
+    var a = accents[accent] || accents[0]
+    return light ? {
+        surface: "#e9eef8",                       // behind everything
+        card: "#e6ffffff",                        // a button that is not the next step; the sky is seen through it a little
+        edge: "#b9c4e0",                          // around it
+        line: "#cdd7ee",                          // the same while it is pressed, and what is off
+        text: "#10162c",
+        text2: "#46527a",                         // less important text
+        primary: a[0],                            // the button to press next, and what is on
+        primaryDown: a[1],
+        onPrimary: "#0b0f1e",
+        good: a[1],                               // the iPhone is there
+        sky: "day.png"
+    } : {
+        surface: "#0b0f1e", card: "#d91b2342", edge: "#33406e", line: "#3b4880", text: "#ffffff", text2: "#b8c1de",
+        primary: a[0], primaryDown: a[1], onPrimary: "#0b0f1e", good: a[0], sky: "night.png"
+    }
+}

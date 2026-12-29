@@ -165,6 +165,9 @@ public:
     else if (what == 22) carplay_choose_direct(v);     /* 5 and 6 in Mjolnir */
     else if (what == 25) pinch_turn(v);
     else if (what == 27) { look_choose(LOOK_NIGHT, v); choices_save(); }
+    else if (what == 28) { look_choose(LOOK_MENU, v); choices_save(); }
+    else if (what == 29) { look_choose(LOOK_ACCENT, v); choices_save(); }
+    else if (what == 30) stick_save();
     else if (what == 26) { tile_turn(v); tile_told = -1; show(); }
 #ifdef EMULATED      /* Mjolnir's finer picture is in the code and not on this page; its tests still run */
     else if (what == 5) carplay_choose_high(v);
@@ -176,7 +179,7 @@ public:
   /* what choices.c has read: the page's keys begin with it */
   void kept_choices()
   {
-    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT } };
+    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT } };
     for (unsigned i = 0; i < sizeof ONES / sizeof *ONES; i++) set(ONES[i].name, look_is(ONES[i].what));
   }
 
@@ -244,7 +247,7 @@ public:
     int x = 0, y = 0, w = 0, h = 0;
     if (hardware && last.layoutState == 4 && fits() && carplay_live > 0 && carplay_w > 0 && carplay_h > 0) {
       x = carplay_x; y = carplay_y; w = carplay_w; h = carplay_h;
-      if (resize_fills && resize_state == RESIZE_SMALL && h == FULL_H) h = SMALL_HIGH;      /* the page has what is below, see "below" in main.qml */
+      if (resize_fills && !tile_on() && resize_state == RESIZE_SMALL && h == FULL_H) h = SMALL_HIGH;      /* the page has what is below, see "below" in main.qml */
     } else if (in_tile() && !changing && (fits() || carplay_live != LIVE_YES) && carplay_live > 0 && carplay_w == FULL_W && carplay_h == FULL_H) {
       /* the upper left part of the picture, dot by dot: the iPhone draws nothing in the rest. The first picture of a stream is for full view, and has to be drawn all the same, or nobody ever knows that
        * there is one: after the camera, for one. The page covers it, and then the iPhone is told of the tile */
@@ -323,9 +326,10 @@ private:
 #ifdef EMULATED
     set("high", carplay_high); set("again", carplay_again);
 #endif
-    set("resizing", resize_state); set("fills", resize_fills);
+    set("tileOn", tile_on());                          /* first: the two sizes are the tile's then, and not the size button's */
+    set("resizing", resize_state); set("stick", stick_state); set("fills", resize_fills);
     set("mapPictures", map_pictures); set("keepMap", map_keeps); set("mapRate", map_rate); set("mapTold", map_told); set("mapNow", map_now); set("mapBest", map_best); set("smooth", carplay_smooth); set("carBest", carplay_best); set("largeMap", look_is(LOOK_LARGE)); set("mapping", map_says()); set("dimWay", dim_way); set("dim", dim_says());
-    set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home); set("fullTaps", resize_full); set("tileOn", tile_on()); set("pinching", pinch_state); set("pinch", pinch_on()); set("chips", map_chips); set("mapMade", map_made); set("refused", map_refused);
+    set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home); set("fullTaps", resize_full); set("pinching", pinch_state); set("pinch", pinch_on()); set("chips", map_chips); set("mapMade", map_made); set("refused", map_refused);
   }
 
   void watch()

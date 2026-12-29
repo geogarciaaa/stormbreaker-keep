@@ -1,8 +1,11 @@
-"""tests/keep.py - builds tests/keep_test.c for the PC with zig and runs it: "Keep the map on"."""
+"""tests/keep.py - builds tests/keep_test.c for the PC with zig and runs it: "Keep the map on"; and two more, see below."""
 import os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-exe = os.path.join(ROOT, "build", "keep_test.exe" if os.name == "nt" else "keep_test")
-os.makedirs(os.path.dirname(exe), exist_ok=True)
 inc = ["-I" + os.path.join(ROOT, *p) for p in (("tests", "host30", "posix"), ("tests", "host30"), ("resize",), ("view",))]
-subprocess.check_call([sys.executable, "-m", "ziglang", "cc", "-std=gnu11", "-w", *inc, "-o", exe, os.path.join(ROOT, "tests", "keep_test.c")])
-sys.exit(subprocess.call([exe]))
+os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
+bad = 0
+for test in ("keep_test", "made_test") + (() if os.name == "nt" else ("third_test",)):      # made_test.c: pictures of our own between those of the iPhone; third_test.c: the third picture on the driver display
+    exe = os.path.join(ROOT, "build", test + (".exe" if os.name == "nt" else ""))
+    subprocess.check_call([sys.executable, "-m", "ziglang", "cc", "-O1", "-fno-sanitize=undefined", "-std=gnu11", "-D_GNU_SOURCE", "-w", "-Wno-incompatible-function-pointer-types", "-Wno-int-conversion", *inc, "-o", exe, os.path.join(ROOT, "tests", test + ".c"), "-lm"])
+    bad |= subprocess.call([exe])
+sys.exit(bad)

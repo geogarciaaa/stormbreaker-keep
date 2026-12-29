@@ -166,7 +166,7 @@ static int draws(u32 to, void *about)                  /* a dim_writer */
   int parts = 1, map = 1;
   d->at = (bet_move){ 0, 0, 0 };
   if (!d->number && cut[2] == GAUGE_W && cut[3] == GAUGE_H) {
-    d->at = moved_now((unsigned)d->was);
+    if (own.proofs >= PROOFS || (unsigned)d->was == is.seen) d->at = moved_now((unsigned)d->was);      /* until it is proven, a new picture of the iPhone is drawn whole and where it belongs: with that one ours are compared */
     if (!between_none(d->at)) parts = between_parts(d->at, part, &map);
   }
   u32 all_ms = 0;
@@ -188,7 +188,7 @@ static int draws(u32 to, void *about)                  /* a dim_writer */
     d->result = -1;
     return 0;
   }
-  if (d->result == SCALER_DONE && parts > 1 && own.proofs < PROOFS && (unsigned)d->was == is.seen) {
+  if (d->result == SCALER_DONE && parts > 1 && own.proofs < PROOFS && (unsigned)d->was == is.seen && between_none(own.at)) {
     int is_so = is_right(part, map, parts, d->at, own.at);
     if (is_so < 0) { own.state = -1; carplay_mark(MADE_REFUSED, 1); d->result = -1; return 0; }
     if (is_so && ++own.proofs == PROOFS) LOG("[second] pictures of our own are right: %d of them were compared, dot by dot", PROOFS);
@@ -258,6 +258,7 @@ void second_check(const soft_picture *p, unsigned number)
 int second_moved(void)
 {
   if (is.state != SECOND_RUNS || !is.seen || !second_alive() || !may_make() || !between_moves()) return 0;
+  if (own.proofs < PROOFS && !between_none(own.at)) return 0;
   return !is_same(moved_now(is.seen), own.at);
 }
 int second_soon(void) { return is.state == SECOND_RUNS && may_make() && between_moves(); }

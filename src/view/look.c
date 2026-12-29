@@ -9,10 +9,10 @@ static volatile u32 changes;
 
 void look_choose(int what, int value)
 {
-  static const int MOST[LOOK_CHOICES] = { [LOOK_VIEW] = VIEWS - 1, [LOOK_ARRIVAL] = 1, [LOOK_COMPASS] = 1, [LOOK_LARGE] = 1, [LOOK_DOCK] = 2, [LOOK_FINGERS] = 1, [LOOK_SMOOTH] = 1, [LOOK_NIGHT] = 2 };
+  static const int MOST[LOOK_CHOICES] = { [LOOK_VIEW] = VIEWS - 1, [LOOK_ARRIVAL] = 1, [LOOK_COMPASS] = 1, [LOOK_LARGE] = 1, [LOOK_DOCK] = 2, [LOOK_FINGERS] = 1, [LOOK_SMOOTH] = 1, [LOOK_NIGHT] = 2, [LOOK_MENU] = 1, [LOOK_ACCENT] = 3 };
   if (what < 0 || what >= LOOK_CHOICES || value < 0 || value > MOST[what]) { LOGE("[look] there is no choice %d with %d", what, value); return; }
   is[what] = value;
-  if (what != LOOK_NIGHT) changes++;                   /* that is not in the address */
+  if (what < LOOK_NIGHT) changes++;                    /* the others are not in the address */
   LOG("[look] view %d, arrival time %d, compass %d, large %d; CarPlay's dock %d, two fingers %d; smooth %d; night %d", is[LOOK_VIEW], is[LOOK_ARRIVAL], is[LOOK_COMPASS], is[LOOK_LARGE], is[LOOK_DOCK], is[LOOK_FINGERS], is[LOOK_SMOOTH], is[LOOK_NIGHT]);
 }
 int look_is(int what) { return is[what]; }

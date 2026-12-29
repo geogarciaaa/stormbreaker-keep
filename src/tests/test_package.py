@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests", "desk"))
 import car as desk  # noqa: E402
 
 FILES = ["ManifestFile.ini", "Nordlys.exe", "app_pane.png", "carplay-120.png", "carplay-180.png", "carplay-256.png", "chip-both.bin", "chip-main.bin", "chip-map.bin", "driver.bin", "icon.png", "licenses/AndroidAuto-GPL-3.0.txt", "licenses/AndroidAuto-THIRD-PARTY.md", "licenses/FFmpeg-LGPL-2.1.txt", "licenses/GPL-2.0.txt", "licenses/NOTICE.txt",
-         "licenses/openihu.txt", "mini.png", "qml/Key.qml", "qml/Theme.js", "qml/axe.png", "qml/main.qml", "tile_icon.png"]
+         "licenses/openihu.txt", "mini.png", "qml/Key.qml", "qml/Option.qml", "qml/Theme.js", "qml/Words.qml", "qml/axe.png", "qml/day.png", "qml/glow0.png", "qml/glow1.png", "qml/glow2.png", "qml/glow3.png", "qml/main.qml", "qml/night.png", "tile_icon.png"]
 THUMB, ALIGN, LEAST_CODE = 0x1C2, 16, 5000
 MAY_SAY_NEMOPLAY = {"nemoplay.exe", "\\Temp\\Nemoplay-decoder.open"}      # that Mjolnir runs already; and the mark the two share, see view/graph30.c
 REAL_PICTURES = b"[graph] scan %d"                                 # only view/graph30.c says that

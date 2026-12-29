@@ -171,9 +171,9 @@ def carplay_icon(side):
     return canvas.convert("RGB").quantize(256, kmeans=2) # the iPhone gets all three in one answer, so they are to be small
 
 
-def night_sky(w=374, h=512):
+def night_sky(w=374, h=512, light=False):
     """behind the page, shown twice as large: the night, some stars, and the northern lights as two curtains. Dark enough for white words"""
-    top, low = (14, 20, 44), (8, 10, 22)
+    top, low = ((206, 218, 242), (240, 244, 252)) if light else ((14, 20, 44), (8, 10, 22))
     pic = Image.new("RGB", (w, h))
     dots = pic.load()
     curtains = ((95, 224, 181), 0.52, 236, 34, 0.0, 150), ((143, 135, 240), 0.46, 288, 40, 1.9, 130)      # colour, how bright, where its lower edge is, how much that swings, how far along, how high the rays go
@@ -192,15 +192,16 @@ def night_sky(w=374, h=512):
             grain = ((x * 7 + y * 13 + x * y) % 5 - 2) * 0.4      # no steps in the dark
             dots[x, y] = tuple(max(0, min(255, int(v + grain + 0.5))) for v in rgb)
     paint = ImageDraw.Draw(pic)
-    for n in range(46):
+    for n in range(0 if light else 46):
         x, y, shine = (n * 97 + 31) % w, (n * n * 11 + n * 53) % 170, 90 + n * 37 % 120
         paint.point((x, y), fill=(shine, shine, min(255, shine + 25)))
     return pic
 
 
-def glow(w=240, h=120, round_=24):
+GLOWS = ((95, 224, 181), (143, 135, 240)), ((123, 226, 122), (95, 208, 170)), ((169, 155, 245), (214, 160, 240)), ((111, 205, 242), (140, 170, 250))      # as accents in qml/Theme.js
+def glow(which=0, w=240, h=120, round_=24):
     """the button to press next: from the one colour of the lights to the other"""
-    k, a, b = 4, (95, 224, 181), (143, 135, 240)
+    k, (a, b) = 4, GLOWS[which]
     row = Image.new("RGB", (w, 1))
     for x in range(w): row.putpixel((x, 0), tuple(int(p + (q - p) * x / (w - 1)) for p, q in zip(a, b)))
     pic, edge = row.resize((w, h)).convert("RGBA"), Image.new("L", (w * k, h * k))
@@ -218,7 +219,8 @@ def package():
     for side in CARPLAY_ICON: carplay_icon(side).save(os.path.join(PKG, "carplay-%d.png" % side), optimize=True)
     axe().resize((PAGE_AXE, PAGE_AXE), Image.LANCZOS).save(os.path.join(PKG, "qml", "axe.png"))
     night_sky().save(os.path.join(PKG, "qml", "night.png"), optimize=True)
-    glow().save(os.path.join(PKG, "qml", "glow.png"), optimize=True)
+    night_sky(light=True).save(os.path.join(PKG, "qml", "day.png"), optimize=True)
+    for i in range(len(GLOWS)): glow(i).save(os.path.join(PKG, "qml", "glow%d.png" % i), optimize=True)
     with open(os.path.join(PKG, "driver.bin"), "wb") as f: f.write(driver_picture().tobytes())
     for name in ("chip-main.bin", "chip-map.bin", "chip-both.bin"): shutil.copy(os.path.join(HERE, "tests", "data", name), PKG)      # the clips of the test with the unit's own decoder: tests/data/make_chip.py
     shutil.copy(exe, PKG)
