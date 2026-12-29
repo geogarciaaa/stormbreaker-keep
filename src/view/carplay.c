@@ -999,6 +999,7 @@ static trial direct = { L"direct-try", L"direct-well", "pictures have gone into 
 static int left_out[WAYS];                             /* for the rest of this run */
 static volatile int direct_asked;                      /* 1, -1: the page wants it, or does not */
 volatile int carplay_direct = CHOICE_NOT;
+volatile int carplay_smooth, carplay_best;
 void carplay_choose_direct(int on) { direct_asked = on ? 1 : -1; }
 /* 0.1.20 to 0.1.22 had a smoothness test there. It has told what it was to tell, so its marks only lie about. */
 static const wchar_t *const test_marks[] = { L"test", L"test-try", L"test-ok", L"swap-try", L"swap-ok" };
@@ -1052,13 +1053,25 @@ static int usual_way(void) { return direct_state == DIRECT_ON ? WAY_ORDER : left
 static void direct_begins(void)                        /* right before the decoder is opened. Not beside another trial: one thing at a time */
 {
   int on = carplay_direct == CHOICE_ON;
-  if (on && (high.on || drawn.on)) { LOG("[car] direct drawing waits for the next time: another trial comes first"); on = 0; }
+  carplay_smooth = on ? SMOOTH_NOT_YET : SMOOTH_OFF; carplay_best = 0;
+  if (on && (high.on || drawn.on)) { LOG("[car] direct drawing waits for the next time: another trial comes first"); on = 0; carplay_smooth = SMOOTH_WAITS; }
   if (on && !trial_begins(&direct)) { LOGE("[car] without a mark direct drawing does not begin"); on = 0; }
   direct_want(on);
+}
+static void best_second(u32 now)                       /* each time round while the picture is up, for the page */
+{
+  static u32 at, then;
+  static int by_then;
+  int by = video_plane();
+  u32 ms = now - at, shown = on_screen();
+  if (ms < 1000) return;
+  if (ms < 1500 && by == by_then && shown >= then) { int is = (int)((shown - then) * 1000 / ms); if (is > carplay_best) carplay_best = is; }
+  at = now; then = shown; by_then = by;
 }
 static u32 direct_since;                               /* the pictures go there directly since then; 0: they do not */
 static void direct_goes_on(u32 now)                    /* each time round while the picture is up */
 {
+  if (direct_state == DIRECT_ON) carplay_smooth = SMOOTH_ON; else if (direct_state == DIRECT_SLOW) carplay_smooth = SMOOTH_HALF;
   if (direct_state < DIRECT_ON) direct_since = 0; else if (!direct_since) direct_since = now | 1;
   if (carplay_direct == CHOICE_ON && direct_state == DIRECT_REFUSED) direct_off("the picture cannot go into the display directly");
   ways_change(usual_way());
@@ -1612,7 +1625,7 @@ static DWORD worker(void *unused)
       log_speed(now);
       LOGD("[ring] %u pictures, %u kB, the largest %u; decoded %u, drawn %u; used %u, %u kept from the unit's player; %u MB free", count.pictures, count.bytes >> 10, count.most, video_pictures, on_screen(), ring->used, gate.hidden, free_memory());
     }
-    direct_goes_on(now);
+    direct_goes_on(now); best_second(now);
     if (looked == now) watch_drawing(now, since);
     if (video_failed && sent_as() == AS_HIGH) {
       if (graph30_other_width()) { LOG("[car] once more, with the other width"); state = 0; end_live(LIVE_ASKED); continue; }

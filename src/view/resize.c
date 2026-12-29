@@ -63,6 +63,7 @@ enum { RISK_MS = 60000, ALONE_MS = 60000 };            /* ALONE: so long the car
 #define RATE_20  L"map-20"                            /* the choice of rate.h; neither file: the usual one */
 #define RATE_25  L"map-25"
 #define LARGE_ON L"map-large"                          /* "Large text", for the map that begins with the app */
+volatile int map_told, map_now, map_best;
 volatile int map_rate = RATE_USUAL;                    /* what the next map test asks for */
 static int rate_now = RATE_USUAL, strikes, ask_known;  /* what this one has asked for; ask_known: none came with the usual one, so MAP_FPS_KNOWN */
 #define KEEP_ON  L"map-keep"                           /* the switch */
@@ -516,6 +517,7 @@ static void size_map(void)
   for (u32 i = 0; i < sizeof usual / sizeof *usual; i++) *to[i] = large ? usual[i] * 3 / 4 : usual[i];
   rate_now = map_rate; strikes = 0;                    /* not in between: an iPhone hears it when it connects, and one that was told of another number is not taken for ours */
   w->map_fps = ask_known ? MAP_FPS_KNOWN : (u32)rate_now;
+  map_told = (int)w->map_fps; map_now = map_best = 0;
   LOG("[map] at most %u pictures a second%s", w->map_fps, large ? ", three quarters of the size" : "");
 }
 static void map_begin(void)
@@ -765,6 +767,13 @@ static void keep_rate(int rate)
 }
 void map_choose_rate(int rate) { ask_known = 0; keep_rate(rate); LOG("[map] chosen: %d pictures a second, from the next time that the map is turned on", map_rate); }
 void map_large(int on) { carplay_mark(LARGE_ON, on != 0); look_choose(LOOK_LARGE, on != 0); }
+void map_live(const rate_look *l)
+{
+  if (l->ms < RATE_LOOK_MS) return;                    /* too short to say anything */
+  unsigned drawn = l->came > l->passed ? l->came - l->passed : 0;
+  map_now = (int)((drawn * 1000 + l->ms / 2) / l->ms);
+  if (map_now > map_best) map_best = map_now;
+}
 void map_load(const rate_look *l)                      /* on gauge.c's thread */
 {
   if (rate_now == RATE_USUAL || map_rate != rate_now || !rate_too_many(&strikes, l)) return;

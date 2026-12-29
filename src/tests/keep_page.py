@@ -30,5 +30,14 @@ tell(live=2, pictureHeight=856, planeMode=1); commands.clear(); check("size: lar
 tell(resizing=4); look("size, small"); check("size: small: what is below is ours", seen("below") and edge("below").top() == 56 + 480 and not part("again").isVisible(), edge("below")); commands.clear(); tap("below"); did("size: a tap below makes it large again", (7, 0)); tell(resizing=3); check("size: on its way", not seen("below")); tell(resizing=2); tell(live=0, pictureHeight=0, planeMode=0); commands.clear()
 for how in (5, 6, 7, *range(-7, 0), -13): tell(resizing=how); look("size, %d" % how); check("size: %d is said" % how, says() not in ("", None) and "driver display" not in says() or how in (-2, -4, -6, -7), says())
 tell(resizing=0, car=1); commands.clear()
+# how it goes
+tell(car=2, live=0, mapping=0, resizing=0, direct=1, smooth=0, carBest=0); check("readout: nothing before CarPlay was open", not seen("readout")); text = lambda n: part(n).property("text")
+for smooth, direct, words in ((0, 0, "is off"), (0, 1, "starts when you open it"), (1, 1, "the next time"), (2, 1, "did not start"), (3, 1, "was active"), (4, 1, "half speed"), (3, 2, "failed")):
+    tell(carBest=52, smooth=smooth, direct=direct); look("readout, %d %d" % (smooth, direct)); check("readout: " + words, seen("readout") and text("carRate") == "CarPlay: up to 52 pictures a second" and words in text("carSmooth"), text("carSmooth"))
+tell(smooth=3, direct=1, mapping=4, mapTold=25, mapNow=0, mapBest=0); check("map: before the first seconds are over", part("mapTest").property("sub") == "Your iPhone is between the gauges"); tell(mapNow=19, mapBest=24); look("readout, map"); room_for(); check("map: its speed", part("mapTest").property("sub") == "Now 19 a second. Best 24, asked for 25", part("mapTest").property("sub"))
+for why in (*range(-13, 0), 2, 3, 5, 6): tell(mapping=why); look("readout, map %d" % why)
+tell(mapping=0)
+for what in (5, 6, 7, -5, -13): tell(resizing=what); part("sizeButton"); look("readout, size %d" % what)
+tell(resizing=0, mapping=1, keepMap=1); check("readout: not where the page has to say more", not seen("readout")); tell(mapping=0, keepMap=0, carBest=0, smooth=0, direct=0, car=1); commands.clear()
 faces = {f.property("name") for f in root.findChildren(QObject) if f.metaObject().className() == "QQuickFontLoader"}
 check("the page's own font" if not os.environ.get("NO_FONT") else "without the font: in the font of the unit", bool(faces) and all(faces) if not os.environ.get("NO_FONT") else not any(faces), faces)

@@ -22,6 +22,7 @@ To go back, uninstall it.
 - **Map speed** (pictures of the map a second): 15, 20 or 25. If the head unit cannot keep up, the next lower number is used the next time. Turn on **Large text** with 20 or 25: there are then about half as many pixels to decode.
 - **Size button**: your iPhone shows its own button with two arrows, which makes CarPlay smaller or larger. It cannot be on together with the driver map. In the car of the original author, five taps of five changed the size. This version has not been in a car.
 - **Smoother CarPlay** (Odinforce, from Mjolnir 0.1.25) draws CarPlay more smoothly. It is off at first. Try it after everything else works.
+- **How it goes**: the page says how many pictures a second the map has now, and how many CarPlay had while it was open last. It also says whether **Smoother CarPlay** was active.
 
 `src/` has the full source. GitHub builds the package and publishes it only if the tests pass. The logs are in the branch `ci-logs-new-look`.
 

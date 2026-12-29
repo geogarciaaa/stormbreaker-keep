@@ -46,6 +46,17 @@ Item {
     property bool arrival: true
     property bool compass: false
     property bool largeMap: false
+    // How it goes, for the page. mapTold: pictures a second that this iPhone was asked for; mapNow, mapBest: how many were shown in the last seconds, and the most so far. carBest: the most pictures of CarPlay within a second,
+    // and smooth: how direct drawing went, since CarPlay was opened last. 0: off, 1: it waits for the next time, 2: it has not begun, 3: on, 4: for each second picture
+    property int mapTold: 0
+    property int mapNow: 0
+    property int mapBest: 0
+    property int carBest: 0
+    property int smooth: 0
+    property string smoothSays: direct === 2 ? "Smoother CarPlay failed. Your car uses the usual way"
+                              : smooth === 1 ? "Smoother CarPlay starts the next time you open it"
+                              : smooth === 2 ? "Smoother CarPlay did not start" : smooth === 3 ? "Smoother CarPlay was active"
+                              : smooth === 4 ? "Smoother CarPlay was active, at half speed" : direct === 1 ? "Smoother CarPlay starts when you open it" : "Smoother CarPlay is off"
     property int mapRate: 15                      // pictures a second that the iPhone is asked for, view/rate.h. It too counts from the next time
     property int homeTaps: 0                      // our icon in CarPlay was tapped: this page comes, as after the home button and Open full view. The map goes on
     onHomeTapsChanged: if (showing) close()
@@ -220,6 +231,16 @@ Item {
                     visible: plane.full
                     x: 36; width: parent.width - 72; spacing: 16
                     anchors.bottom: parent.bottom; anchors.bottomMargin: 36
+                    Rectangle {                   // how it went the last time that CarPlay was open
+                        objectName: "readout"
+                        visible: plane.carBest > 0 && plane.car > 0 && plane.live === 0 && plane.mapping !== 1 && plane.resizing !== 1
+                        width: parent.width; height: 84; radius: 16; color: T.card
+                        Column {
+                            x: 22; anchors.verticalCenter: parent.verticalCenter
+                            Words { objectName: "carRate"; text: "CarPlay: up to " + plane.carBest + " pictures a second"; color: T.text; font.pixelSize: 26 }
+                            Words { objectName: "carSmooth"; text: plane.smoothSays; color: T.text2; font.pixelSize: 20 }
+                        }
+                    }
                     Key {
                         objectName: "carplay"
                         visible: plane.car > 0 && plane.resizing !== 1 && (plane.mapping !== 1 || plane.keepMap === 1) && (plane.live === 1 || (plane.live !== 3 && (plane.car === 2 || plane.leftAlone)))      // else there is nothing that a tap could do
@@ -237,7 +258,7 @@ Item {
                         visible: plane.car > 0 && (plane.mapOn || plane.live < 1)
                         width: parent.width; height: 104
                         title: "Driver map"; on: plane.mapOn; enabled: !plane.sizeOn
-                        sub: plane.sizeOn ? "Turn Size button off first" : plane.mapping === 4 ? "Your iPhone is between the gauges" : plane.mapOn ? "It waits for your iPhone" : "Maps from your iPhone, between the gauges"
+                        sub: plane.sizeOn ? "Turn Size button off first" : plane.mapping === 4 ? (plane.mapBest > 0 ? "Now " + plane.mapNow + " a second. Best " + plane.mapBest + ", asked for " + plane.mapTold : "Your iPhone is between the gauges") : plane.mapOn ? "It waits for your iPhone" : "Maps from your iPhone, between the gauges"
                         onTapped: { plane.tapped = true; plane.last = 1; plane.command(11, plane.mapOn ? 0 : 1) }
                     }
                     Option {

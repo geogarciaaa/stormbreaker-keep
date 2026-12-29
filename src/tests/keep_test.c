@@ -172,6 +172,11 @@ int main(void)
     app(1, 1, 0); run(400); check("rate: the last run died with the map, so 15 again", map_rate == 15 && !marks[2] && !marks[3]); app(1, 0, 0); run(400); check("rate: and it stays", want[MAP_TEST].map_fps == 15); keeps_rate = 0;
     app(1, 0, 0); the_car.library = 0x100000; map_choose_rate(20); map_choose_rate(25); check("rate: one mark only", !marks[2] && marks[3]);
   }
+  { /* what the page says about the map's speed */
+    app(1, 0, 0); map_choose_rate(20); map_turn(0); run(3000); map_turn(1); run(400); check("live: a new test begins at nothing, and knows what was asked for", map_told == 20 && !map_now && !map_best);
+    map_live(&(rate_look){ 5000, 95, 0, 0, 0 }); check("live: 95 in 5 s are 19", map_now == 19 && map_best == 19); map_live(&(rate_look){ 5010, 60, 10, 0, 0 }); check("live: what was not drawn does not count, and the best stays", map_now == 10 && map_best == 19);
+    map_live(&(rate_look){ 800, 80, 0, 0, 0 }); check("live: a short time says nothing", map_now == 10); map_live(&(rate_look){ 5000, 0, 0, 0, 0 }); check("live: a map that stands still", !map_now && map_best == 19); map_choose_rate(15); unplug();
+  }
   { /* the size button, with an iPhone that answers after 200 ms and then sends a whole picture */
     u32 due = 0; int no = 0;
 #define PHONE(ms) for (u32 e = 0; e < (ms); e += 40) { the_car.pictures++; if (there_is.session && there_is.area_wanted != there_is.area_now) { if (!due) due = now_ms + 200; else if (now_ms >= due) { due = 0; if (no) there_is.area_wanted = there_is.area_now; else { there_is.area_now = there_is.area_wanted; the_car.keys++; } there_is.answers++; } } run(40); }

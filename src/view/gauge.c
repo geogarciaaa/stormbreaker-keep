@@ -160,6 +160,7 @@ static void log_sums(u32 t)
     if (!(++lines % PROGRAMS_EACH)) log_programs();
     map_load(&(rate_look){ t - sum.since, sum.came, sum.passed, sum.late, sum.yields });
   }
+  map_live(&(rate_look){ t - sum.since, sum.came, sum.passed, sum.late, sum.yields });
   memset(&sum, 0, sizeof sum);
   sum.since = t;
 }

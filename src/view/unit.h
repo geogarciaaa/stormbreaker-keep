@@ -91,6 +91,8 @@ extern volatile int carplay_size;                      /* 0: the unit's own; 1: 
 extern volatile int carplay_live;                      /* below 0: why it ended */
 extern volatile int carplay_high;                      /* HIGH_: whether the iPhone is to send the finer picture. NOT: not on this unit; FAILED: off, as it did not go well */
 enum { HIGH_NOT = -1, HIGH_OFF, HIGH_ON, HIGH_FAILED };
+enum { SMOOTH_OFF, SMOOTH_WAITS, SMOOTH_NOT_YET, SMOOTH_ON, SMOOTH_HALF };      /* WAITS: another trial came first, so it begins the next time that CarPlay opens; NOT_YET: it was to begin, and has not; HALF: only each second picture */
+extern volatile int carplay_smooth, carplay_best;      /* for the page: how direct drawing went since CarPlay was opened last, and the most pictures on the screen within a second */
 extern volatile int carplay_direct;                    /* CHOICE_: the pictures go into the display directly, see direct.c. NOT: not on this unit; FAILED: off again, as it did not go well */
 enum { CHOICE_NOT = -1, CHOICE_OFF, CHOICE_ON, CHOICE_FAILED };
 void carplay_choose_direct(int on);                    /* from the next opening on. Kept for the next start */
@@ -140,6 +142,8 @@ extern volatile int map_keeps;                         /* "Keep driver display o
 extern volatile int map_rate;                          /* pictures a second that the iPhone is asked for, see rate.h */
 void map_choose_rate(int rate);                        /* from the page; it is kept, and counts from the next map test on */
 void map_large(int on);                                /* "Large text", and it is kept */
+extern volatile int map_told, map_now, map_best;       /* for the page: pictures a second that this iPhone was asked for at most, how many were shown in the last seconds, and the most so far */
+void map_live(const rate_look *l);                     /* from gauge.c, each few seconds, also if nothing came */
 void map_load(const rate_look *l);                     /* from gauge.c: how the last seconds went */
 void map_keep(int on);                                 /* that switch */
 void map_first(int careful);                           /* what the switch was at the last run. careful: the app has ended soon after its last start, so nothing begins by itself */
