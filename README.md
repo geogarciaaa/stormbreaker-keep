@@ -5,6 +5,8 @@ A changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensu
 > [!CAUTION]
 > **No car has run this version yet.** It was tested on a computer only. Try it while parked, at your own risk, and check that your reversing camera still appears before you drive.
 
+> The branch `main` changes as little as possible. New things come on branches of their own: `new-look` has a simpler page and the iPhone's size button.
+
 ## Install
 
 1. In Homebrew, open **Repositories**, tap **Add repository**, and enter this repository as `user/name`.
@@ -19,7 +21,7 @@ To go back, uninstall it and install the original from `mazzarin/sensus-apps`.
 - **Map: 15/s** (pictures of the map a second): 15, 20 or 25. If the head unit cannot keep up, the next lower number is used the next time. Turn on **Large text** with 20 or 25: there are then about half as many pixels to decode.
 - **Odinforce** (from Mjolnir 0.1.25) draws CarPlay more smoothly. It is off at first. Try it after everything else works.
 
-`src/` has the full source. GitHub builds the package and publishes it only if the tests pass. The logs are in the branch `ci-logs`.
+`src/` has the full source. GitHub builds the package and publishes it only if the tests pass. The logs are in the branch `ci-logs-main`.
 
 ## Licence and credits
 

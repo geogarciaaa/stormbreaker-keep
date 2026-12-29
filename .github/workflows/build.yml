@@ -1,12 +1,12 @@
 name: Build and test
 on:
   push:
-    branches: [main]
+    branches-ignore: ["ci-logs**"]
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: build
+  group: build-${{ github.ref_name }}
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -60,4 +60,4 @@ jobs:
       - name: Keep the test logs
         if: always()
         run: |
-          cd /tmp/logs && git init -q -b ci-logs && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "logs of $GITHUB_SHA" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ci-logs
+          cd /tmp/logs && git init -q -b "ci-logs-$GITHUB_REF_NAME" && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "logs of $GITHUB_SHA" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" "ci-logs-$GITHUB_REF_NAME"
