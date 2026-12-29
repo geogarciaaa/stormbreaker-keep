@@ -1,4 +1,4 @@
-// Stormbreaker Keep - one line of the settings: what it is, a few words about it, and how it stands. A tap anywhere on it changes it.
+// Nordlys - one line of the settings: what it is, a few words about it, and how it stands. A tap anywhere on it changes it.
 import QtQuick 2.0
 import "Theme.js" as T
 

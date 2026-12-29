@@ -593,7 +593,7 @@ def gaugeround():
 
 def gaugeicon():
     """our icon in CarPlay is tapped while the iPhone's map is between the gauges: CarPlay goes, the page with its keys comes, and the map stays; then CarPlay again"""
-    map_shows(); check("the iPhone knows the icon beside its second screen", knows_icon() == (True, "Storm Keep", OUR_ICON), Phone.told[-1].keys())
+    map_shows(); check("the iPhone knows the icon beside its second screen", knows_icon() == (True, "Nordlys", OUR_ICON), Phone.told[-1].keys())
     for n in (1, 2):
         check("tapped", taps_icon() and props["homeTaps"] == n, props); press(2, 0); check("CarPlay goes", until(lambda: props["live"] == 0, 3000), props); advance(4000); check("the map stays", map_state() == MAP_SHOWS and is_map(), props)
         Car.menu(Car.OTHER); press(2, 1); check("CarPlay is back", on_screen(), props); advance(1000); check("and the map is still there", map_state() == MAP_SHOWS and is_map(), props)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs StormKeep.exe, the very file for the unit, in an ARM emulator. From kaamo5's Lysview (GPL 2.0).
+"""Runs Nordlys.exe, the very file for the unit, in an ARM emulator. From kaamo5's Lysview (GPL 2.0).
 
   NEMFAKEGRAPH=1 python build.py && python tests/test_unit.py [story] [-v]        needs: pip install "unicorn>=2"
 
@@ -38,7 +38,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "build", "pkg")
 UNIT = os.path.join(ROOT, "build", "test", sys.argv[1])
 HOME = "\\HDD3\\Qt\\0x000000EC\\"
-EXE = "StormKeep.exe"
+EXE = "Nordlys.exe"
 STUBS, HEAP, HEAP_SIZE, STACKS, STACK, BACK, SHARED = 0x70000000, 0x20000000, 0x08000000, 0x60000000, 0x100000, 0x700FFF00, 0x58000000
 R = [UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3]
 NEVER = float("inf")
@@ -957,7 +957,7 @@ def show():
     Car.unplug(); advance(600)
     check("the player was let go", Car.player == "none")
     place(2); advance(500)
-    check("as a small tile it has its name", "Storm Keep" in tiles and not [t for t in tiles if t not in ("", "Storm Keep")], tiles)
+    check("as a small tile it has its name", "Nordlys" in tiles and not [t for t in tiles if t not in ("", "Nordlys")], tiles)
 
 
 def soft():

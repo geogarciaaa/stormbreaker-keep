@@ -1,8 +1,8 @@
 # Stormbreaker
 
-> **This is a changed version, 0.1.10-look5 (29 December 2026), of mazzarin's Stormbreaker 0.1.10.** No car has run it yet.
+> **This is a changed version, 0.2.0 (29 December 2026), of mazzarin's Stormbreaker 0.1.10.** No car has run it yet.
 >
-> - **An app of its own**: Storm Keep, number `0x000000EC`. It can be installed beside the original Stormbreaker and has its own folder and log (`logs\StormKeep`). Only one of them can run at a time. The text below still calls it Stormbreaker.
+> - **An app of its own**: Nordlys (Storm Keep until 0.1.10-look5), number `0x000000EC`. It can be installed beside the original Stormbreaker and has its own folder and log (`logs\Nordlys`). Only one of them can run at a time. The text below still calls it Stormbreaker.
 > - **A new page**: one large key for CarPlay, one switch for the driver map, and all the rest behind **Settings**. The text below still uses the old names of the keys.
 > - **Start map with the car** (in **Settings**) starts the driver display with the app. If the display fails, only the driver display pauses, for 5 to 60 seconds, and then it comes back. CarPlay stays. It ends after five failures in a row or 30 in all.
 > - **Map speed** (pictures of the map a second): 15, 20 or 25, from the next time that you turn the driver display on. If the unit cannot keep up, the next lower number is used the next time. With **Large text** on, there are about half as many pixels to decode. **Large text** is now kept over a restart. No car has tried 20 or 25 yet (`view/rate.c`).

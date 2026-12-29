@@ -810,7 +810,7 @@ def listens(): own = []; lib.tap(lib.lib + 0x3D440, lambda b: own.append(1)); re
 
 def resizeicon():
     """our icon is in CarPlay, with the dock where the owner wants it. A tap brings the page, a key there brings CarPlay back, and the test goes on"""
-    own = listens(); button_ready_with(2); check("the iPhone knows the icon, its name and its pictures", knows_icon() == (True, "Storm Keep", OUR_ICON), Phone.told[-1].keys()); check("the log has it", "the iPhone was told of our icon" in the_log())
+    own = listens(); button_ready_with(2); check("the iPhone knows the icon, its name and its pictures", knows_icon() == (True, "Nordlys", OUR_ICON), Phone.told[-1].keys()); check("the log has it", "the iPhone was told of our icon" in the_log())
     check("a tap: the page hears of it, and the car's own function does not", taps_icon() and not own and "OUR ICON IN CARPLAY WAS TAPPED, number 1" in the_log(), (props, own)); press(2, 0); check("the page ends CarPlay", until(lambda: props["live"] == 0, 3000), props); advance(5000)
     Car.menu(Car.OTHER); press(2, 1); check("and brings it back", on_screen() and until(lambda: state() == READY, 1500), (state(), props)); check("the size button works", asks_for(1) and until(lambda: state() == SMALL, 1000), state()); asks_for(0); until(lambda: state() == READY, 1000)
     tap(0); check("the test ends", until(own_again, 1500), lib.pointers()); assert lib.phone.good("POST", "/command", {"type": "requestUI"}) == {}; advance(500); check("a tap on what is left of the icon goes to the car's own function", (len(own), props["homeTaps"]) == (1, 1), (own, props)); quits(); around()
@@ -822,7 +822,7 @@ own_again = own
 def resizeiconlost():
     """one of the pictures is not in the package, or none: the test goes on with what is there"""
     expected_errors.add(STORY); os.remove(real(HOME + "app\\carplay-180.png")); begins(); tap(2); connect(); check("the picture comes", on_screen(), props); advance(300)
-    check("the iPhone knows the other two", knows_icon() == (True, "Storm Keep", [OUR_ICON[0], OUR_ICON[2]]) and "carplay-180.png cannot be read" in the_log(), knows_icon()[:2]); check("and the areas, without a word about the dock", Phone.told[-1]["displays"][0]["viewAreas"] == WITH_BUTTON); quits(); around()
+    check("the iPhone knows the other two", knows_icon() == (True, "Nordlys", [OUR_ICON[0], OUR_ICON[2]]) and "carplay-180.png cannot be read" in the_log(), knows_icon()[:2]); check("and the areas, without a word about the dock", Phone.told[-1]["displays"][0]["viewAreas"] == WITH_BUTTON); quits(); around()
 def resizeiconnone():
     expected_errors.add(STORY); [os.remove(real(HOME + "app\\carplay-%d.png" % side)) for side in (120, 180, 256)]
     begins(); tap(1); connect(); check("the picture comes", on_screen(), props); advance(300); check("no icon, and nothing about one that is not the car's own", "oemIcons" not in Phone.told[-1] and Phone.told[-1].get("oemIconLabel") != "Stormbreaker" and "told of our icon" not in the_log(), Phone.told[-1].keys())

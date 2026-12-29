@@ -1,8 +1,8 @@
-# Storm Keep
+# Nordlys
 
 Full-screen CarPlay **and your iPhone's map between the gauges**, on a Volvo with the older Sensus head unit (**IHU 3.0**). Tested on a 2017 XC90.
 
-Storm Keep is a changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensus-apps) 0.1.10. It has its own app number, so **it installs next to the original** and does not replace it.
+Nordlys (Norwegian for *northern lights*, called Storm Keep before 0.2.0) is a changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensus-apps) 0.1.10. It has its own app number, so **it installs next to the original** and does not replace it.
 
 > [!CAUTION]
 > This is unofficial test software, and you use it at your own risk. Try each new version while parked. Before you drive, check that the reversing camera still comes up. If it does not, close the app, restart the head unit, and do not drive with it.
@@ -23,22 +23,25 @@ Storm Keep is a changed version of [mazzarin's Stormbreaker](https://github.com/
 ## Install
 
 1. In Homebrew on the car's screen, open **Repositories**, tap **Add repository**, and enter `mortymortmort/stormkeep`.
-2. Install **Storm Keep** (green axe).
+2. Install **Nordlys** (northern lights). If Storm Keep is installed, Homebrew warns that both have the same ID. Tap **Replace**: only Storm Keep goes, with its settings.
 3. Restart the head unit.
 
 Leave **Stormbreaker Keep** (blue axe) alone. It is an old version that takes the place of the original Stormbreaker.
 
-Only one of these apps can run at a time: Storm Keep, Stormbreaker, Mjolnir or Nemoplay. Close the others first.
+Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemoplay. Close the others first.
 
 ## First start
 
 1. Show the car's own map between the gauges.
-2. Open Storm Keep and turn on **Driver map**.
+2. Open Nordlys and turn on **Driver map**.
 3. Connect your iPhone. If it is connected already, unplug it and plug it in again. CarPlay opens by itself.
 
 **Map speed** and **Large text** count from the next time that you turn the driver map on *and* connect the iPhone again. **Smoother CarPlay** counts from the next time that you open CarPlay.
 
 ## What was changed
+
+**0.2.0**
+- A new name and a new icon. Nothing else is different from 0.1.10-look5.
 
 **0.1.10-look5**
 - After a phone call, full view and CarPlay should come back by themselves. No car has confirmed it yet.
@@ -73,12 +76,12 @@ GitHub builds each version and publishes it only if these tests pass:
 
 ## If something goes wrong
 
-Close the app, unplug the iPhone and restart the head unit. The log is in `\HDD3\homebrew\logs\StormKeep`. In Homebrew, tap the **ⓘ** and then **Save to USB**. The log has technical data of your car, so do not post it in public.
+Close the app, unplug the iPhone and restart the head unit. The log is in `\HDD3\homebrew\logs\Nordlys`. In Homebrew, tap the **ⓘ** and then **Save to USB**. The log has technical data of your car, so do not post it in public.
 
 ## Branches
 
 - `main`: the list that Homebrew reads. Its `src/` is the older 0.1.10-keep3.
-- `new-look`: the source of Storm Keep, in `src/`.
+- `new-look`: the source of Nordlys, in `src/`.
 - `ci-logs-…`: the logs of the tests.
 
 ## Licence and credits

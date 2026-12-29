@@ -52,7 +52,7 @@ jobs:
           set -o pipefail
           V=$(sed -n 's/^VersionName *= *\([^ ;]*\).*/\1/p' src/app.conf)
           if [ -f "packages/0x000000EC-$V.zip" ]; then echo "$V is there already: nothing new to publish"; else
-          python /tmp/store/tools/repo-tool.py add . src/build/pkg --name "Storm Keep" --version "$V" --author "mazzarin, changed" --ihu 3.0 --icon src/build/pkg/icon.png --summary "Test app: iPhone Maps on the driver display, kept on. Changed Stormbreaker 0.1.10. No car has run it yet. Test it while parked."
+          python /tmp/store/tools/repo-tool.py add . src/build/pkg --name "Nordlys" --version "$V" --author "mazzarin, changed" --ihu 3.0 --icon src/build/pkg/icon.png --summary "Test app: iPhone Maps on the driver display, kept on. Changed Stormbreaker 0.1.10. No car has run it yet. Test it while parked."
           fi
           python /tmp/store/tools/repo-tool.py check . 2>&1 | tee /tmp/logs/check.txt
       - name: Publish

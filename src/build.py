@@ -100,30 +100,28 @@ def curve(*points, steps=24):
     return out + [points[-1]]
 
 
-AXE, FINE = 128, 8                         # what the axe is drawn in, and how many times larger
-STEEL, WOOD = ("#2fe6b8", "#ffffff"), ("#ff9a3c", "#ffe2bd")      # the glow, and the line in it
+AXE, FINE = 96, 10                         # what the sign is drawn in, and how many times larger
+SKY = ("#1d2547", "#0c1022")               # the night behind it, above and below
+LIGHTS = (((22, 80), (36, 46), (50, 64), (64, 82), (78, 44), "#8f87f0", 7), ((20, 66), (32, 26), (46, 48), (60, 70), (76, 24), "#5fe0b5", 9))      # two ribbons, each of two bends: its points, its colour, and how thick
 
 
 def axe():
-    """Stormbreaker as a line of light, lying as Thor's hammer does in a headlamp, on nothing: an axe above, a hammer below, and a handle of wood"""
-    k, thick, neck, back = FINE, 4.4, 73, 94             # neck, back: where the handle meets the head, and the head's other side
-    blade = curve((55, 38), (65, 27), (82, 21.5), (100, 24), (113, 33))                           # the cutting edge
-    head = (curve((neck, 74), (neck, 60), (68, 48), (55, 38)) + blade + curve((113, 33), (101, 46), (back, 59), (back, 74))
-            + rounded([(back, 74, 0), (back, 82, 3), (102, 86, 3), (102, 105, 5), (65, 105, 5), (65, 86, 3), (neck, 82, 3), (neck, 74, 0)], 10) + [(neck, 74)])
-    top, under = curve((14, 78), (30, 69), (50, 64), (neck, 63)), curve((18, 88.5), (33, 80), (51, 75), (neck, 74))
-    pic = Image.new("RGBA", (AXE * k, AXE * k), (127, 178, 255, 0))
-    for lines, (glow, colour) in (((top, under, [top[0], under[0]]), WOOD), ((head, curve((66, 46), (83, 41), (102, 44.5))), STEEL)):
+    """Nordlys, the northern lights: two ribbons of light and a star, on nothing"""
+    k = FINE
+    pic = Image.new("RGBA", (AXE * k, AXE * k), (95, 224, 181, 0))
+    for a, b, c, d, e, colour, thick in LIGHTS:
+        bend = lambda p, q, r: [tuple((1 - t) ** 2 * u + 2 * t * (1 - t) * v + t * t * w for u, v, w in zip(p, q, r)) for t in (n / 200 for n in range(201))]
+        line, r = [(x * k, y * k) for x, y in bend(a, b, c) + bend(c, d, e)], thick * k / 2
         light = Image.new("L", pic.size)
-        d, r = ImageDraw.Draw(light), thick * k / 2
-        for line in lines:
-            p = [(x * k, y * k) for x, y in line]
-            d.line(p, fill=255, width=round(thick * k))
-            for x, y in p: d.ellipse([x - r, y - r, x + r, y + r], fill=255)      # no gaps where the line bends
-        for paint, mask in [(glow, light.filter(ImageFilter.GaussianBlur(far * k)).point(lambda v, m=much: int(v * m))) for far, much in ((7, 0.85), (7 / 3, 0.6))] + [(colour, light)]:
-            one = Image.new("RGBA", pic.size, paint)
+        paint = ImageDraw.Draw(light)
+        for x, y in line: paint.ellipse([x - r, y - r, x + r, y + r], fill=255)
+        for mask in (light.filter(ImageFilter.GaussianBlur(4 * k)).point(lambda v: int(v * 0.55)), light):
+            one = Image.new("RGBA", pic.size, colour)
             one.putalpha(mask)
             pic = Image.alpha_composite(pic, one)
-    return pic
+    star = Image.new("RGBA", pic.size, (255, 255, 255, 0))
+    ImageDraw.Draw(star).ellipse([22 * k, 20 * k, 30 * k, 28 * k], fill="#ffffff")
+    return Image.alpha_composite(pic, star)
 
 
 DRIVER_W, DRIVER_H = 640, 480                            # the picture between the gauges: DIM_W and DIM_H in view/dim.c
@@ -137,17 +135,21 @@ def driver_picture():
     d = ImageDraw.Draw(pic)
     for inset, colour in FRAMES: d.rectangle([inset, inset, DRIVER_W - 1 - inset, DRIVER_H - 1 - inset], outline=colour, width=frame)
     pic.alpha_composite(axe().resize((small, small), Image.LANCZOS), ((DRIVER_W - small) // 2, axe_top))
-    d.text((DRIVER_W // 2, name_at), "STORM KEEP", fill="#ffffff", font=ImageFont.load_default(letters), anchor="mm")
+    d.text((DRIVER_W // 2, name_at), "NORDLYS", fill="#ffffff", font=ImageFont.load_default(letters), anchor="mm")
     r, g, b, _ = pic.split()
     return Image.merge("RGBA", (b, g, r, Image.new("L", pic.size, 255)))
 
 
+def night(size):
+    return Image.composite(Image.new("RGB", size, SKY[1]), Image.new("RGB", size, SKY[0]), Image.linear_gradient("L").resize(size)).convert("RGBA")
+
+
 def icon(side, share):
-    """the app: the axe on glossy black. share: how much of the canvas it takes"""
+    """the app: the lights in the night. share: how much of the canvas it takes"""
     pic = axe()
     edge = Image.new("L", pic.size)
-    ImageDraw.Draw(edge).rounded_rectangle([0, 0, pic.width - 1, pic.height - 1], 30 * FINE, fill=255)
-    black = Image.composite(Image.new("RGB", pic.size, "#0b0c0f"), Image.new("RGB", pic.size, "#3a3e47"), Image.linear_gradient("L").resize(pic.size)).convert("RGBA")
+    ImageDraw.Draw(edge).rounded_rectangle([0, 0, pic.width - 1, pic.height - 1], 22 * FINE, fill=255)
+    black = night(pic.size)
     pic = Image.alpha_composite(black, pic)
     pic.putalpha(edge)
     inner = round(side * share)
@@ -160,10 +162,10 @@ CARPLAY_ICON = (120, 180, 256)                           # the sizes that view/r
 
 
 def carplay_icon(side):
-    """the way back, among the icons of CarPlay: the iPhone rounds the corners itself, so the black goes to the edge"""
+    """the way back, among the icons of CarPlay: the iPhone rounds the corners itself, so the night goes to the edge"""
     pic = axe()
-    black = Image.composite(Image.new("RGB", pic.size, "#0b0c0f"), Image.new("RGB", pic.size, "#3a3e47"), Image.linear_gradient("L").resize(pic.size)).convert("RGBA")
-    inner = round(side * 0.84)
+    black = night(pic.size)
+    inner = side
     canvas = black.resize((side, side), Image.LANCZOS)
     canvas.alpha_composite(pic.resize((inner, inner), Image.LANCZOS), ((side - inner) // 2,) * 2)
     return canvas.convert("RGB").quantize(256, kmeans=2) # the iPhone gets all three in one answer, so they are to be small

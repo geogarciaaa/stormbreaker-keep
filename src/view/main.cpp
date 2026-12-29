@@ -1,4 +1,4 @@
-/* main.cpp - Storm Keep's page (StormKeep.exe), started by QtArbiter when the tile is opened.
+/* main.cpp - Nordlys's page (Nordlys.exe), started by QtArbiter when the tile is opened.
  *
  * It registers with the unit under the ID on its command line (args.h), shows qml\main.qml with the unit's own Qt 5.1, answers
  * the HMI (shell.cpp) and gets the phone's picture from the unit's own CarPlay programs (carplay.c).
@@ -31,7 +31,7 @@ extern "C" int ihu_main(void)
   g_data = data;
   log_start();
   args_get(&args);
-  LOG("[view] Storm Keep " APP_VERSION " in %S, %d arguments: %S; ihu_main at %x", dir, args.argc - 1, ihu_cmdline ? ihu_cmdline : L"(none)", (unsigned)ihu_main);
+  LOG("[view] Nordlys " APP_VERSION " in %S, %d arguments: %S; ihu_main at %x", dir, args.argc - 1, ihu_cmdline ? ihu_cmdline : L"(none)", (unsigned)ihu_main);
   log_run();
   box_start();
   box_run();
