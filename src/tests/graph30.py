@@ -20,7 +20,7 @@ CC = [sys.executable, "-m", "ziglang", "cc"]
 def in_container(test, part, name, target):
     source, name = os.path.join(T, test + ".c"), "%s-%d-%s" % (test.replace("_", "-"), part, name)
     exe = os.path.join(OUT, name)
-    made = subprocess.run(CC + ["-target"] + target + ["-static", "-I", os.path.join(T, "host30", "posix")] + FLAGS + [source, "-o", exe], capture_output=True, text=True)
+    made = subprocess.run(CC + ["-target"] + target + ["-static", "-I", os.path.join(T, "host30", "posix")] + FLAGS + [source] + ([os.path.join(HERE, "view", "turns.c")] if test == "graph30_test" else []) + ["-o", exe], capture_output=True, text=True)
     if made.returncode: return name, 1, made.stderr
     tar = io.BytesIO()
     with tarfile.open(fileobj=tar, mode="w") as t: t.add(exe, "test")
@@ -50,7 +50,7 @@ if os.name == "nt":
     bad = 0
     for test, part in TESTS:
         exe = os.path.join(OUT, test + ".exe")
-        subprocess.check_call(CC + ["-target", "x86-windows-gnu"] + FLAGS + [os.path.join(T, test + ".c"), "-o", exe])
+        subprocess.check_call(CC + ["-target", "x86-windows-gnu"] + FLAGS + [os.path.join(T, test + ".c")] + ([os.path.join(HERE, "view", "turns.c")] if test == "graph30_test" else []) + ["-o", exe])
         bad |= subprocess.call([exe, str(part)])
     sys.exit(bad)
 with ThreadPoolExecutor(6) as pool:                       # ten containers at once were too many for an older Docker
