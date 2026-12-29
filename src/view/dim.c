@@ -570,6 +570,7 @@ static int rest(u32 *t)                                /* until the display has 
   u32 all = dim_quick ? REST_QUICK_MS : REST_MS;
   if (!live.first && *t - live.last < all) Sleep(all - (*t - live.last));
   *t = took(TOOK_REST, *t);
+  if (dim_quick && !live.first && *t - live.looked_at < 2 * REST_MS) return 1;      /* it was looked at right before the last picture was shown, and is again before this one is: once for each is enough here, and saves some ms */
   int is = still_ours(0);
   *t = took(TOOK_DRIVER, *t);
   return is;
