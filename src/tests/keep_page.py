@@ -4,7 +4,7 @@ ROWS = "mapKeep", "largeMap", "speed", "direct", "dock", "view", "arrival", "com
 label_is = lambda n: part(n).property("label")
 check("keep: off at first", label_is("mapKeep") == "Start map with the car: off"); check("no word of Odinforce where the unit has none", not seen("direct"))
 tap("mapKeep"); did("keep: a tap asks for it", (21, 1)); tell(keepMap=1); check("keep: and it says so", label_is("mapKeep") == "Start map with the car: on"); commands.clear(); tap("mapKeep"); did("keep: another tap ends it", (21, 0)); tell(keepMap=0); commands.clear()
-tell(direct=0); look("settings, all"); check("odinforce: off", seen("direct") and label_is("direct") == "Smoother CarPlay: off")
+tell(direct=0); look("settings, all"); check("solvind: off", seen("direct") and label_is("direct") == "Smoother CarPlay: off" and part("direct").property("sub") == "Solvind")
 tap("direct"); did("odinforce: a tap asks for it", (22, 1)); tell(direct=1); check("odinforce: on", label_is("direct") == "Smoother CarPlay: on"); commands.clear(); tap("direct"); did("odinforce: another tap ends it", (22, 0))
 tell(direct=2); look("settings, odinforce failed"); check("odinforce: it did not go well", label_is("direct") == "Smoother CarPlay: Failed"); commands.clear(); tap("direct"); did("odinforce: a tap tries it again", (22, 1))
 for rate in (15, 20, 25): commands.clear(); tap("rate%d" % rate); did("speed: %d" % rate, (23, rate)); tell(mapRate=rate); check("speed: only that one is marked", [part("rate%d" % r).property("strong") for r in (15, 20, 25)] == [r == rate for r in (15, 20, 25)])

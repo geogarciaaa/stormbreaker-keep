@@ -352,10 +352,10 @@ Item {
                                 Key { objectName: "rate25"; width: 104; height: 56; size: 26; opacity: 1; label: "25"; strong: plane.mapRate === 25; onTapped: plane.command(23, 25) }
                             }
                         }
-                        Option {                  // view/direct.c. Mjolnir's name for it is Odinforce
+                        Option {                  // view/direct.c. Solvind is the solar wind, which makes the northern lights. Mjolnir's name for it is Odinforce
                             objectName: "direct"
                             visible: plane.direct >= 0
-                            width: parent.width; title: "Smoother CarPlay"; sub: plane.direct === 2 ? "Odinforce. Your car went back to the usual way" : "Odinforce"
+                            width: parent.width; title: "Smoother CarPlay"; sub: plane.direct === 2 ? "Solvind. Your car went back to the usual way" : "Solvind"
                             on: plane.direct === 1; value: plane.direct === 2 ? "Failed" : ""
                             onTapped: plane.command(22, plane.direct === 1 ? 0 : 1)
                         }
