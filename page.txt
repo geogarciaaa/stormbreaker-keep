@@ -1,0 +1,1249 @@
+ok     home: inside: NORDLYS
+ok     home: inside: Nordlys looks for CarPlay in your car.
+ok     home: inside: Open full view
+ok     opened, and nothing is known yet: it stays on the home screen
+ok     the camera is on: not over it
+ok     not at once
+ok     then full view comes by itself, also without an iPhone: the tests are there
+ok     only once
+ok     and not after the key for the home screen
+ok     opened again: again
+ok     also after a start that ended badly, as CarPlay does not open by itself
+ok     the car's program is found much later: the screen is not taken
+ok     full view was opened by hand meanwhile: nothing more is asked for
+ok     Open full view asks the unit
+ok     in full view CarPlay does not open by itself
+ok     nothing found yet: inside: NORDLYS
+ok     nothing found yet: inside: Nordlys looks for CarPlay in your car.
+ok     nothing found yet: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     nothing can be done before the car's program is found
+ok     which it says
+ok     no iPhone: inside: NORDLYS
+ok     no iPhone: inside: Settings
+ok     no iPhone: inside: Connect your iPhone.
+ok     no iPhone: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     no iPhone: inside: Driver map: off
+ok     no iPhone: inside: Size button: off
+ok     nothing is wanted without an iPhone either
+ok     the page says to connect it
+ok     there is no button for CarPlay
+ok     ready: inside: NORDLYS
+ok     ready: inside: Settings
+ok     ready: inside: Your iPhone is connected.
+ok     ready: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     ready: inside: Open CarPlay
+ok     ready: inside: Driver map: off
+ok     ready: inside: Size button: off
+ok     an iPhone comes: CarPlay does not cover the tests
+ok     ready
+ok     a tap sets the size where it was left alone, and opens it
+ok     one tap opens it
+ok     the iPhone is unplugged before its picture came: the next one opens by itself
+ok     once
+ok     asking: inside: NORDLYS
+ok     asking: inside: Settings
+ok     asking: inside: Nordlys waits for the picture from your iPhone.
+ok     asking: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     asking: inside: Stop
+ok     while it asks, that is said
+ok     and a tap stops it
+ok     once more: inside: NORDLYS
+ok     once more: inside: Settings
+ok     once more: inside: Your iPhone connects again to get full view. This can take 30 seconds.
+ok     once more: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     while the iPhone connects once more, that is said
+ok     not back: inside: NORDLYS
+ok     not back: inside: Settings
+ok     not back: inside: Your iPhone did not send a picture. Disconnect your iPhone. Then connect it again.
+ok     not back: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     not back: inside: Driver map: off
+ok     not back: inside: Size button: off
+ok     nothing was asked for
+ok     what to do if it does not come back
+ok     and it can be asked once more
+ok     the page makes room
+ok     a finger on the picture is told at once
+ok     on the video plane nothing covers the picture
+ok     else there is a ground under it
+ok     the reversing camera comes: no word, and nothing to tap
+ok     the last picture is to stay
+ok     however long it takes
+ok     a tap there does nothing
+ok     the picture is back
+ok     the last one goes
+ok     a minute is not yet long
+ok     after a long wait the last picture goes, and CarPlay stays asked for
+ok     and the page says how things stand
+ok     CarPlay comes back from there, too
+ok     the next time it is as the first time
+ok     and an iPhone that is asked for the first time is said
+ok     no picture after all: the page says why
+ok     the iPhone connects once more: the page says so
+ok     full view is left meanwhile: the home screen is as ever
+ok     and back in full view the page is there
+ok     live, small: inside: To get full view, disconnect your iPhone. Then connect it again.
+ok     a small picture says how it gets large
+ok     leaving full view ends it
+ok     small: inside: NORDLYS
+ok     small: inside: Settings
+ok     small: inside: Your iPhone is connected.
+ok     small: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     small: inside: Open CarPlay
+ok     small: inside: Driver map: off
+ok     small: inside: Size button: off
+ok     back in full view it waits for a tap
+ok     and the page is there until then
+ok     the iPhone was unplugged after its picture: the next one does not cover the tests
+ok     ended -1: inside: NORDLYS
+ok     ended -1: inside: Settings
+ok     ended -1: inside: Nordlys cannot find CarPlay in your car. Tap Try again.
+ok     ended -1: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     ended -1: inside: Try again
+ok     ended -1: inside: Driver map: off
+ok     ended -1: inside: Size button: off
+ok     why it ended: cannot find CarPlay
+ok     ended -2: inside: NORDLYS
+ok     ended -2: inside: Settings
+ok     ended -2: inside: CarPlay in your car did not answer. Tap Try again.
+ok     ended -2: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     ended -2: inside: Try again
+ok     ended -2: inside: Driver map: off
+ok     ended -2: inside: Size button: off
+ok     why it ended: did not answer
+ok     ended -3: inside: NORDLYS
+ok     ended -3: inside: Settings
+ok     ended -3: inside: Your iPhone did not send a picture. Tap Try again.
+ok     ended -3: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     ended -3: inside: Try again
+ok     ended -3: inside: Driver map: off
+ok     ended -3: inside: Size button: off
+ok     why it ended: did not send a picture
+ok     ended -4: inside: NORDLYS
+ok     ended -4: inside: Settings
+ok     ended -4: inside: Your car cannot show the picture now. Tap Try again. If this does not help, restart your head unit.
+ok     ended -4: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     ended -4: inside: Try again
+ok     ended -4: inside: Driver map: off
+ok     ended -4: inside: Size button: off
+ok     why it ended: restart your head unit
+ok     it can be tried again
+ok     without an iPhone that is no longer of interest
+ok     car -1: inside: NORDLYS
+ok     car -1: inside: Nordlys cannot connect to CarPlay in your car. It made no changes.
+ok     car -1: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     cannot connect to CarPlay
+ok     home, car -1: inside: NORDLYS
+ok     home, car -1: inside: Nordlys cannot connect to CarPlay in your car. It made no changes.
+ok     home, car -1: inside: Open full view
+ok     on the home screen, too
+ok     car -2: inside: NORDLYS
+ok     car -2: inside: Nordlys does not operate with the CarPlay version in your car. It made no changes.
+ok     car -2: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     does not operate with the CarPlay version
+ok     home, car -2: inside: NORDLYS
+ok     home, car -2: inside: Nordlys does not operate with the CarPlay version in your car. It made no changes.
+ok     home, car -2: inside: Open full view
+ok     on the home screen, too
+ok     car -3: inside: NORDLYS
+ok     car -3: inside: Nordlys is taking over CarPlay. This can take a few seconds.
+ok     car -3: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     is taking over CarPlay
+ok     home, car -3: inside: NORDLYS
+ok     home, car -3: inside: Nordlys is taking over CarPlay. This can take a few seconds.
+ok     home, car -3: inside: Open full view
+ok     on the home screen, too
+ok     home, nothing yet: inside: NORDLYS
+ok     home, nothing yet: inside: Nordlys looks for CarPlay in your car.
+ok     home, nothing yet: inside: Open full view
+ok     home, no iPhone: inside: NORDLYS
+ok     home, no iPhone: inside: Connect your iPhone.
+ok     home, no iPhone: inside: Open full view
+ok     the home screen promises nothing
+ok     home, iPhone: inside: NORDLYS
+ok     home, iPhone: inside: Your iPhone is connected.
+ok     home, iPhone: inside: Open full view
+ok     an iPhone is there
+ok     no iPhone: the page promises nothing
+ok     nor after a bad start
+ok     size left alone: inside: NORDLYS
+ok     size left alone: inside: Settings
+ok     size left alone: inside: Your head unit stopped soon after the last start. To try full view again, tap Open CarPlay.
+ok     size left alone: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     size left alone: inside: Open CarPlay
+ok     size left alone: inside: Driver map: off
+ok     size left alone: inside: Size button: off
+ok     the size was left alone after a bad start: that is said, and a tap changes it, also without an iPhone
+ok     that tap
+ok     then it is as ever
+ok     why it ended is only for full view
+ok     home, not back: inside: NORDLYS
+ok     home, not back: inside: Your iPhone did not send a picture. Disconnect your iPhone. Then connect it again.
+ok     home, not back: inside: Open full view
+ok     but not what to do
+ok     home, once more: inside: NORDLYS
+ok     home, once more: inside: Your iPhone connects again to get full view. This can take 30 seconds.
+ok     home, once more: inside: Open full view
+ok     the picture is only for full view
+ok     home, no banner: inside: NORDLYS
+ok     home, no banner: inside: Your iPhone is connected.
+ok     home, no banner: inside: Open full view
+ok     on the home screen there is nothing of it
+ok     menu: inside: NORDLYS
+ok     menu: inside: Settings
+ok     menu: inside: Connect your iPhone.
+ok     menu: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     menu: inside: Driver map: off
+ok     menu: inside: Size button: off
+ok     the menu without an iPhone: the driver display and its two settings
+ok     the page says what it is for, and when
+ok     nothing is left of the old tests
+ok     menu, iPhone: inside: NORDLYS
+ok     menu, iPhone: inside: Settings
+ok     menu, iPhone: inside: Your iPhone is connected.
+ok     menu, iPhone: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     menu, iPhone: inside: Open CarPlay
+ok     menu, iPhone: inside: Driver map: off
+ok     menu, iPhone: inside: Size button: off
+ok     with an iPhone: CarPlay above it
+ok     and nothing covers them by itself
+ok     nothing lies over anything else
+ok     nothing to tap while the car's program is not there: 0
+ok     nothing to tap while the car's program is not there: -1
+ok     nothing to tap while the car's program is not there: -2
+ok     nothing to tap while the car's program is not there: -3
+ok     settings: inside: Back
+ok     settings: inside: Settings
+ok     settings: inside: More
+ok     settings: inside: Start map with the car: off
+ok     settings: inside: Large text: off
+ok     settings: inside: Map speed
+ok     settings: inside: Pictures a second
+ok     settings: inside: 15
+ok     settings: inside: 20
+ok     settings: inside: 25
+ok     settings: inside: 30
+ok     settings: inside: 60
+ok     settings: inside: CarPlay icon bar: Auto
+ok     settings: inside: Driver map shows: Map and turn
+ok     settings: inside: Arrival time: on
+ok     settings: inside: Compass: off
+ok     settings: inside: Light or dark: Auto
+ok     settings: inside: After a change, connect your iPhone again.
+ok     largeMap: Large text: on
+ok     and the key says so
+ok     largeMap: Large text: off
+ok     and the key says so
+ok     dock: CarPlay icon bar: Bottom
+ok     and the key says so
+ok     dock: CarPlay icon bar: Side
+ok     and the key says so
+ok     dock: CarPlay icon bar: Auto
+ok     and the key says so
+ok     the way back changes nothing
+ok     the memory of the car's CarPlay program was damaged: what to do is said first
+ok     that the car's map is not back is said, also if nobody has tapped anything
+ok     nor that 0.1.9 was cut off in its video test, which leaves CarPlay without a decoder
+ok     other things of that kind are not
+ok     mapping 0: it ends before CarPlay's picture came: it is not closed halfway
+ok     and CarPlay is not wanted any more
+ok     mapping -5: it ends before CarPlay's picture came: it is not closed halfway
+ok     and CarPlay is not wanted any more
+ok     it ends with the picture there: CarPlay goes, and the page is there
+ok     while the reversing camera has the screen nothing is asked for
+ok     a tap turns the driver display on
+ok     CarPlay opens with the next iPhone
+ok     map, connect: inside: NORDLYS
+ok     map, connect: inside: Settings
+ok     map, connect: inside: Your iPhone is not connected.
+ok     map, connect: inside: Connect your iPhone now. CarPlay opens automatically. Then look at the driver display. To change it, tap the Nordlys icon in CarPlay. If there is no icon, push the home button.
+ok     map, connect: inside: Driver map: on
+ok     map, connect: inside: Size button: off
+ok     the page says what to do
+ok     only its own button is there
+ok     ended before an iPhone came: CarPlay is not wanted any more
+ok     with an iPhone connected
+ok     CarPlay does not open yet: this iPhone was not told
+ok     map, connect again: inside: NORDLYS
+ok     map, connect again: inside: Settings
+ok     map, connect again: inside: Your iPhone is connected.
+ok     map, connect again: inside: Disconnect your iPhone. Then connect it again. CarPlay opens automatically. Then look at the driver display. To change it, tap the Nordlys icon in CarPlay. If there is no icon, push the home button.
+ok     map, connect again: inside: Driver map: on
+ok     map, connect again: inside: Size button: off
+ok     the page says so
+ok     unplugged: CarPlay opens with the next one
+ok     once
+ok     map, waits: inside: NORDLYS
+ok     map, waits: inside: Settings
+ok     map, waits: inside: Nordlys waits for the picture from your iPhone.
+ok     map, waits: inside: The driver display waits for your iPhone.
+ok     map, waits: inside: Stop
+ok     map, waits: inside: Driver map: on
+ok     it waits for the map
+ok     CarPlay is there: a label over it for a moment, and the program knows
+ok     map, over the picture: inside: Display: wait
+ok     it says that none has come yet, and there is no key over CarPlay
+ok     a finger on the label is for the iPhone
+ok     the small picture's note is not there
+ok     it comes, and is not to be seen yet
+ok     the label begins anew, as something new is to be seen
+ok     it is between the gauges
+ok     map, on: inside: Display: on
+ok     the label goes by itself
+ok     and CarPlay is free
+ok     map, options: inside: NORDLYS
+ok     map, options: inside: Settings
+ok     map, options: inside: Your iPhone is connected.
+ok     map, options: inside: Your iPhone is on the driver display.
+ok     map, options: inside: Open CarPlay
+ok     map, options: inside: Driver map: on
+ok     map, options: inside: Zoom in
+ok     map, options: inside: Zoom out
+ok     the page: what one sees, the keys for it, its end, and CarPlay
+ok     nothing lies over anything else
+ok     nor with the longest thing that can be said there
+ok     larger
+ok     smaller
+ok     settings, map on: inside: Back
+ok     settings, map on: inside: Settings
+ok     settings, map on: inside: More
+ok     settings, map on: inside: Start map with the car: off
+ok     settings, map on: inside: Large text: off
+ok     settings, map on: inside: Map speed
+ok     settings, map on: inside: Pictures a second
+ok     settings, map on: inside: 15
+ok     settings, map on: inside: 20
+ok     settings, map on: inside: 25
+ok     settings, map on: inside: 30
+ok     settings, map on: inside: 60
+ok     settings, map on: inside: CarPlay icon bar: Auto
+ok     settings, map on: inside: Driver map shows: Map and turn
+ok     settings, map on: inside: Arrival time: on
+ok     settings, map on: inside: Compass: off
+ok     settings, map on: inside: Light or dark: Auto
+ok     settings, map on: inside: To change the gray ones, turn Driver map off first.
+ok     what the iPhone only hears when it connects cannot be changed now
+ok     and a tap there does nothing
+ok     view: Driver map shows: Map only
+ok     and the key says so
+ok     view: Driver map shows: Turn only
+ok     and the key says so
+ok     view: Driver map shows: Map and turn
+ok     and the key says so
+ok     arrival: Arrival time: off
+ok     and the key says so
+ok     arrival: Arrival time: on
+ok     and the key says so
+ok     compass: Compass: on
+ok     and the key says so
+ok     compass: Compass: off
+ok     and the key says so
+ok     a tap ends it
+ok     over: the label goes, and CarPlay goes by itself
+ok     nothing is over the picture any more
+ok     OVER WHILE CARPLAY IS ON ITS WAY: IT IS NOT CLOSED HALFWAY (a black part of the screen, in the car)
+ok     nor a moment later
+ok     the page says why it is over
+ok     its picture has come: now it is closed
+ok     and nobody waits any more
+ok     once
+ok     nor while the iPhone connects once more
+ok     but when its picture is there
+ok     no picture comes, and the app has given up: closed, too
+ok     neither for long: closed all the same
+ok     the home screen comes meanwhile: closed at once
+ok     and nobody waits
+ok     display, over: inside: NORDLYS
+ok     display, over: inside: Settings
+ok     display, over: inside: Your iPhone is connected.
+ok     display, over: inside: The map of your car is on the driver display again.
+ok     display, over: inside: Open CarPlay
+ok     display, over: inside: Driver map: off
+ok     display, over: inside: Size button: off
+ok     it is over: no question, and it can be turned on again
+ok     or that nothing came
+ok     with the larger view on, that may be the reason
+ok     map, ended -12: inside: NORDLYS
+ok     map, ended -12: inside: Settings
+ok     map, ended -12: inside: Your iPhone is connected.
+ok     map, ended -12: inside: The app cannot show the map of your car again. Restart your head unit.
+ok     map, ended -12: inside: Open CarPlay
+ok     map, ended -12: inside: Driver map: off
+ok     map, ended -12: inside: Size button: off
+ok     it can be tried again
+ok     map, ended -11: inside: NORDLYS
+ok     map, ended -11: inside: Settings
+ok     map, ended -11: inside: Your iPhone is connected.
+ok     map, ended -11: inside: The app cannot use the driver display now. The map of your car is there again. Turn on the function again. If you see this text again, restart your head unit.
+ok     map, ended -11: inside: Open CarPlay
+ok     map, ended -11: inside: Driver map: off
+ok     map, ended -11: inside: Size button: off
+ok     it can be tried again
+ok     map, ended -10: inside: NORDLYS
+ok     map, ended -10: inside: Settings
+ok     map, ended -10: inside: Your iPhone is connected.
+ok     map, ended -10: inside: The app did not find the map of your car on the driver display. Make it visible. Then try again.
+ok     map, ended -10: inside: Open CarPlay
+ok     map, ended -10: inside: Driver map: off
+ok     map, ended -10: inside: Size button: off
+ok     it can be tried again
+ok     map, ended -9: inside: NORDLYS
+ok     map, ended -9: inside: Settings
+ok     map, ended -9: inside: Your iPhone is connected.
+ok     map, ended -9: inside: The app could not show your iPhone on the driver display. The map of your car is there again. Turn on the function again.
+ok     map, ended -9: inside: Open CarPlay
+ok     map, ended -9: inside: Driver map: off
+ok     map, ended -9: inside: Size button: off
+ok     it can be tried again
+ok     map, ended -7: inside: NORDLYS
+ok     map, ended -7: inside: Settings
+ok     map, ended -7: inside: Your iPhone is connected.
+ok     map, ended -7: inside: CarPlay in your car stopped. Restart your head unit.
+ok     map, ended -7: inside: Open CarPlay
+ok     map, ended -7: inside: Driver map: off
+ok     map, ended -7: inside: Size button: off
+ok     it can be tried again
+ok     map, ended -6: inside: NORDLYS
+ok     map, ended -6: inside: Settings
+ok     map, ended -6: inside: Your iPhone is connected.
+ok     map, ended -6: inside: An older version of the app is in the memory. Restart your head unit.
+ok     map, ended -6: inside: Open CarPlay
+ok     map, ended -6: inside: Driver map: off
+ok     map, ended -6: inside: Size button: off
+ok     it can be tried again
+ok     map, ended -5: inside: NORDLYS
+ok     map, ended -5: inside: Settings
+ok     map, ended -5: inside: Your iPhone is connected.
+ok     map, ended -5: inside: The driver display function stopped, because your iPhone did not send a picture. Turn it on again.
+ok     map, ended -5: inside: Open CarPlay
+ok     map, ended -5: inside: Driver map: off
+ok     map, ended -5: inside: Size button: off
+ok     it can be tried again
+ok     map, ended -4: inside: NORDLYS
+ok     map, ended -4: inside: Settings
+ok     map, ended -4: inside: Your iPhone is connected.
+ok     map, ended -4: inside: The app cannot change CarPlay now. Restart your head unit.
+ok     map, ended -4: inside: Open CarPlay
+ok     map, ended -4: inside: Driver map: off
+ok     map, ended -4: inside: Size button: off
+ok     it can be tried again
+ok     map, ended -3: inside: NORDLYS
+ok     map, ended -3: inside: Settings
+ok     map, ended -3: inside: Your iPhone is connected.
+ok     map, ended -3: inside: The driver display function did not start. The app made no changes. To try again, restart your head unit.
+ok     map, ended -3: inside: Open CarPlay
+ok     map, ended -3: inside: Driver map: off
+ok     map, ended -3: inside: Size button: off
+ok     it can be tried again
+ok     map, ended -2: inside: NORDLYS
+ok     map, ended -2: inside: Settings
+ok     map, ended -2: inside: Your iPhone is connected.
+ok     map, ended -2: inside: A different app changed CarPlay in your car. Restart your head unit.
+ok     map, ended -2: inside: Open CarPlay
+ok     map, ended -2: inside: Driver map: off
+ok     map, ended -2: inside: Size button: off
+ok     it can be tried again
+ok     map, ended -1: inside: NORDLYS
+ok     map, ended -1: inside: Settings
+ok     map, ended -1: inside: Your iPhone is connected.
+ok     map, ended -1: inside: The driver display function cannot operate in your car. The app made no changes.
+ok     map, ended -1: inside: Open CarPlay
+ok     map, ended -1: inside: Driver map: off
+ok     map, ended -1: inside: Size button: off
+ok     it can be tried again
+ok     each reason has its own words
+ok     back in full view in the test, with the same iPhone: nothing opens
+ok     map, once more: inside: NORDLYS
+ok     map, once more: inside: Settings
+ok     map, once more: inside: Your iPhone connects again to get full view. This can take 30 seconds.
+ok     map, once more: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     while the iPhone connects once more the page says so, and only the tests that do not disturb it could begin
+ok     view/dim.c looks for the label where it is, beside its words
+ok     our icon in CarPlay was tapped: CarPlay goes
+ok     icon, tapped: inside: NORDLYS
+ok     icon, tapped: inside: Settings
+ok     icon, tapped: inside: Your iPhone is connected.
+ok     icon, tapped: inside: Your iPhone is on the driver display.
+ok     icon, tapped: inside: Open CarPlay
+ok     icon, tapped: inside: Driver map: on
+ok     icon, tapped: inside: Zoom in
+ok     icon, tapped: inside: Zoom out
+ok     and the page has the keys for the display, its end and the way back
+ok     the way back
+ok     the next tap
+ok     a tap that is heard late, when the page is there already: nothing
+ok     nor on the home screen
+ok     the settings are there, and not the main page
+ok     CarPlay came and went: the main page
+ok     the home screen: the main page
+ok     and back
+ok     the car's program is gone: the main page says so
+ok     the settings: nothing is asked for
+ok     keep: off at first
+ok     no word of Odinforce where the unit has none
+ok     keep: a tap asks for it
+ok     keep: and it says so
+ok     keep: another tap ends it
+ok     settings, all: inside: Back
+ok     settings, all: inside: Settings
+ok     settings, all: inside: More
+ok     settings, all: inside: Start map with the car: off
+ok     settings, all: inside: Large text: off
+ok     settings, all: inside: Map speed
+ok     settings, all: inside: Pictures a second
+ok     settings, all: inside: 15
+ok     settings, all: inside: 20
+ok     settings, all: inside: 25
+ok     settings, all: inside: 30
+ok     settings, all: inside: 60
+ok     settings, all: inside: Smoother CarPlay: off
+ok     settings, all: inside: CarPlay icon bar: Auto
+ok     settings, all: inside: Driver map shows: Map and turn
+ok     settings, all: inside: Arrival time: on
+ok     settings, all: inside: Compass: off
+ok     settings, all: inside: Light or dark: Auto
+ok     settings, all: inside: After a change, connect your iPhone again.
+ok     solvind: off
+ok     odinforce: a tap asks for it
+ok     odinforce: on
+ok     odinforce: another tap ends it
+ok     settings, odinforce failed: inside: Back
+ok     settings, odinforce failed: inside: Settings
+ok     settings, odinforce failed: inside: More
+ok     settings, odinforce failed: inside: Start map with the car: off
+ok     settings, odinforce failed: inside: Large text: off
+ok     settings, odinforce failed: inside: Map speed
+ok     settings, odinforce failed: inside: Pictures a second
+ok     settings, odinforce failed: inside: 15
+ok     settings, odinforce failed: inside: 20
+ok     settings, odinforce failed: inside: 25
+ok     settings, odinforce failed: inside: 30
+ok     settings, odinforce failed: inside: 60
+ok     settings, odinforce failed: inside: Smoother CarPlay: Failed
+ok     settings, odinforce failed: inside: CarPlay icon bar: Auto
+ok     settings, odinforce failed: inside: Driver map shows: Map and turn
+ok     settings, odinforce failed: inside: Arrival time: on
+ok     settings, odinforce failed: inside: Compass: off
+ok     settings, odinforce failed: inside: Light or dark: Auto
+ok     settings, odinforce failed: inside: After a change, connect your iPhone again.
+ok     odinforce: it did not go well
+ok     odinforce: a tap tries it again
+ok     speed: 15
+ok     speed: only that one is marked
+ok     speed: 20
+ok     speed: only that one is marked
+ok     speed: 25
+ok     speed: only that one is marked
+ok     speed: 30
+ok     speed: only that one is marked
+ok     speed: 60
+ok     speed: only that one is marked
+ok     speed: 60 is a trial
+ok     settings, 60: inside: Back
+ok     settings, 60: inside: Settings
+ok     settings, 60: inside: More
+ok     settings, 60: inside: Start map with the car: off
+ok     settings, 60: inside: Large text: off
+ok     settings, 60: inside: Map speed
+ok     settings, 60: inside: Extra ones, trial
+ok     settings, 60: inside: 15
+ok     settings, 60: inside: 20
+ok     settings, 60: inside: 25
+ok     settings, 60: inside: 30
+ok     settings, 60: inside: 60
+ok     settings, 60: inside: Smoother CarPlay: Failed
+ok     settings, 60: inside: CarPlay icon bar: Auto
+ok     settings, 60: inside: Driver map shows: Map and turn
+ok     settings, 60: inside: Arrival time: on
+ok     settings, 60: inside: Compass: off
+ok     settings, 60: inside: Light or dark: Auto
+ok     settings, 60: inside: After a change, connect your iPhone again.
+ok     solvind rests with it
+ok     speed: the words end before the keys
+ok     main, adapter refuses: inside: NORDLYS
+ok     main, adapter refuses: inside: Settings
+ok     main, adapter refuses: inside: Connect your iPhone.
+ok     main, adapter refuses: inside: The connection stopped each time that the app asked for the map. Some wireless adapters cannot send it. CarPlay works without it. For the driver map, use a cable.
+ok     main, adapter refuses: inside: Driver map: off
+ok     main, adapter refuses: inside: Size button: off
+ok     adapter: said
+ok     nothing lies over anything else, and the note is below
+ok     the words end before the state, 0 0
+ok     the words end before the state, 0 1
+ok     the words end before the state, 0 2
+ok     the words end before the state, 1 0
+ok     the words end before the state, 1 1
+ok     the words end before the state, 1 2
+ok     the words end before the state, 2 0
+ok     the words end before the state, 2 1
+ok     the words end before the state, 2 2
+ok     fingers: each is at least 56 high
+ok     light or dark: Light
+ok     light or dark: it says Light
+ok     light or dark: Dark
+ok     light or dark: it says Dark
+ok     light or dark: Auto
+ok     light or dark: it says Auto
+ok     settings, light or dark: inside: Back
+ok     settings, light or dark: inside: Settings
+ok     settings, light or dark: inside: More
+ok     settings, light or dark: inside: Start map with the car: off
+ok     settings, light or dark: inside: Large text: off
+ok     settings, light or dark: inside: Map speed
+ok     settings, light or dark: inside: Pictures a second
+ok     settings, light or dark: inside: 15
+ok     settings, light or dark: inside: 20
+ok     settings, light or dark: inside: 25
+ok     settings, light or dark: inside: 30
+ok     settings, light or dark: inside: 60
+ok     settings, light or dark: inside: Smoother CarPlay: off
+ok     settings, light or dark: inside: CarPlay icon bar: Auto
+ok     settings, light or dark: inside: Driver map shows: Map and turn
+ok     settings, light or dark: inside: Arrival time: on
+ok     settings, light or dark: inside: Compass: off
+ok     settings, light or dark: inside: Light or dark: Auto
+ok     settings, light or dark: inside: After a change, connect your iPhone again.
+ok     more: inside: Back
+ok     more: inside: More
+ok     more: inside: Pinch to zoom: off
+ok     more: inside: CarPlay on home screen: off
+ok     more: inside: Nordlys menu: Dark
+ok     more: inside: Accent color: Aurora
+ok     more: inside: Save logs to USB
+ok     more: inside: The logs contain times and technical data, no pictures and no places.
+ok     more: inside: After the first two, connect your iPhone again.
+ok     more: its own page
+ok     more: nothing lies over anything else
+ok     more: the words end before the state
+ok     pinch: a tap
+ok     pinch: on
+ok     pinch: off
+ok     tile: a tap
+ok     tile: on, and that is not the size button
+ok     more, tile: inside: Back
+ok     more, tile: inside: More
+ok     more, tile: inside: Pinch to zoom: off
+ok     more, tile: inside: CarPlay on home screen: on
+ok     more, tile: inside: Nordlys menu: Dark
+ok     more, tile: inside: Accent color: Aurora
+ok     more, tile: inside: Save logs to USB
+ok     more, tile: inside: The logs contain times and technical data, no pictures and no places.
+ok     more, tile: inside: After the first two, connect your iPhone again.
+ok     tile: off
+ok     tile: not together with the map
+ok     accent: Green
+ok     accent: it says Green
+ok     more, accent Green: inside: Back
+ok     more, accent Green: inside: More
+ok     more, accent Green: inside: Pinch to zoom: off
+ok     more, accent Green: inside: CarPlay on home screen: off
+ok     more, accent Green: inside: Nordlys menu: Dark
+ok     more, accent Green: inside: Accent color: Green
+ok     more, accent Green: inside: Save logs to USB
+ok     more, accent Green: inside: The logs contain times and technical data, no pictures and no places.
+ok     more, accent Green: inside: After the first two, connect your iPhone again.
+ok     accent: Violet
+ok     accent: it says Violet
+ok     more, accent Violet: inside: Back
+ok     more, accent Violet: inside: More
+ok     more, accent Violet: inside: Pinch to zoom: off
+ok     more, accent Violet: inside: CarPlay on home screen: off
+ok     more, accent Violet: inside: Nordlys menu: Dark
+ok     more, accent Violet: inside: Accent color: Violet
+ok     more, accent Violet: inside: Save logs to USB
+ok     more, accent Violet: inside: The logs contain times and technical data, no pictures and no places.
+ok     more, accent Violet: inside: After the first two, connect your iPhone again.
+ok     accent: Ice
+ok     accent: it says Ice
+ok     more, accent Ice: inside: Back
+ok     more, accent Ice: inside: More
+ok     more, accent Ice: inside: Pinch to zoom: off
+ok     more, accent Ice: inside: CarPlay on home screen: off
+ok     more, accent Ice: inside: Nordlys menu: Dark
+ok     more, accent Ice: inside: Accent color: Ice
+ok     more, accent Ice: inside: Save logs to USB
+ok     more, accent Ice: inside: The logs contain times and technical data, no pictures and no places.
+ok     more, accent Ice: inside: After the first two, connect your iPhone again.
+ok     accent: Aurora
+ok     accent: it says Aurora
+ok     more, accent Aurora: inside: Back
+ok     more, accent Aurora: inside: More
+ok     more, accent Aurora: inside: Pinch to zoom: off
+ok     more, accent Aurora: inside: CarPlay on home screen: off
+ok     more, accent Aurora: inside: Nordlys menu: Dark
+ok     more, accent Aurora: inside: Accent color: Aurora
+ok     more, accent Aurora: inside: Save logs to USB
+ok     more, accent Aurora: inside: The logs contain times and technical data, no pictures and no places.
+ok     more, accent Aurora: inside: After the first two, connect your iPhone again.
+ok     menu: light
+ok     menu: light, all of it
+ok     more, light: inside: Back
+ok     more, light: inside: More
+ok     more, light: inside: Pinch to zoom: off
+ok     more, light: inside: CarPlay on home screen: off
+ok     more, light: inside: Nordlys menu: Light
+ok     more, light: inside: Accent color: Aurora
+ok     more, light: inside: Save logs to USB
+ok     more, light: inside: The logs contain times and technical data, no pictures and no places.
+ok     more, light: inside: After the first two, connect your iPhone again.
+ok     more, stick 1: inside: Back
+ok     more, stick 1: inside: More
+ok     more, stick 1: inside: Pinch to zoom: off
+ok     more, stick 1: inside: CarPlay on home screen: off
+ok     more, stick 1: inside: Nordlys menu: Light
+ok     more, stick 1: inside: Accent color: Aurora
+ok     more, stick 1: inside: Saving
+ok     more, stick 1: inside: The logs contain times and technical data, no pictures and no places.
+ok     more, stick 1: inside: After the first two, connect your iPhone again.
+ok     logs: 1 is said
+ok     more, stick 2: inside: Back
+ok     more, stick 2: inside: More
+ok     more, stick 2: inside: Pinch to zoom: off
+ok     more, stick 2: inside: CarPlay on home screen: off
+ok     more, stick 2: inside: Nordlys menu: Light
+ok     more, stick 2: inside: Accent color: Aurora
+ok     more, stick 2: inside: Save logs to USB
+ok     more, stick 2: inside: Your logs are in the folder Nordlys-logs. You can remove the USB stick now.
+ok     more, stick 2: inside: After the first two, connect your iPhone again.
+ok     logs: 2 is said
+ok     more, stick -1: inside: Back
+ok     more, stick -1: inside: More
+ok     more, stick -1: inside: Pinch to zoom: off
+ok     more, stick -1: inside: CarPlay on home screen: off
+ok     more, stick -1: inside: Nordlys menu: Light
+ok     more, stick -1: inside: Accent color: Aurora
+ok     more, stick -1: inside: Save logs to USB
+ok     more, stick -1: inside: There is no USB stick. Connect one, wait 5 seconds, and try again.
+ok     more, stick -1: inside: After the first two, connect your iPhone again.
+ok     logs: -1 is said
+ok     more, stick -2: inside: Back
+ok     more, stick -2: inside: More
+ok     more, stick -2: inside: Pinch to zoom: off
+ok     more, stick -2: inside: CarPlay on home screen: off
+ok     more, stick -2: inside: Nordlys menu: Light
+ok     more, stick -2: inside: Accent color: Aurora
+ok     more, stick -2: inside: Save logs to USB
+ok     more, stick -2: inside: The logs could not be saved. Make sure that the stick is not full or write-protected.
+ok     more, stick -2: inside: After the first two, connect your iPhone again.
+ok     logs: -2 is said
+ok     logs: a tap
+ok     more: back in the settings
+ok     settings, light: inside: Back
+ok     settings, light: inside: Settings
+ok     settings, light: inside: More
+ok     settings, light: inside: Start map with the car: off
+ok     settings, light: inside: Large text: off
+ok     settings, light: inside: Map speed
+ok     settings, light: inside: Pictures a second
+ok     settings, light: inside: 15
+ok     settings, light: inside: 20
+ok     settings, light: inside: 25
+ok     settings, light: inside: 30
+ok     settings, light: inside: 60
+ok     settings, light: inside: Smoother CarPlay: off
+ok     settings, light: inside: CarPlay icon bar: Auto
+ok     settings, light: inside: Driver map shows: Map and turn
+ok     settings, light: inside: Arrival time: on
+ok     settings, light: inside: Compass: off
+ok     settings, light: inside: Light or dark: Auto
+ok     settings, light: inside: After a change, connect your iPhone again.
+ok     back on the main page
+ok     main, iPhone: inside: NORDLYS
+ok     main, iPhone: inside: Settings
+ok     main, iPhone: inside: Your iPhone is connected.
+ok     main, iPhone: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     main, iPhone: inside: Open CarPlay
+ok     main, iPhone: inside: Driver map: off
+ok     main, iPhone: inside: Size button: off
+ok     CarPlay is the largest, and the one to tap
+ok     main: the words end before the state
+ok     main, map: inside: NORDLYS
+ok     main, map: inside: Settings
+ok     main, map: inside: Your iPhone is connected.
+ok     main, map: inside: Your iPhone is on the driver display.
+ok     main, map: inside: Open CarPlay
+ok     main, map: inside: Driver map: on
+ok     main, map: inside: Zoom in
+ok     main, map: inside: Zoom out
+ok     main: the same with the map
+ok     main, light: inside: NORDLYS
+ok     main, light: inside: Settings
+ok     main, light: inside: Your iPhone is connected.
+ok     main, light: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     main, light: inside: Open CarPlay
+ok     main, light: inside: Driver map: off
+ok     main, light: inside: Size button: off
+ok     map: it says how many are the iPhone's
+ok     main, light, map: inside: NORDLYS
+ok     main, light, map: inside: Settings
+ok     main, light, map: inside: Your iPhone is connected.
+ok     main, light, map: inside: Your iPhone is on the driver display.
+ok     main, light, map: inside: Open CarPlay
+ok     main, light, map: inside: Driver map: on
+ok     main, light, map: inside: Zoom in
+ok     main, light, map: inside: Zoom out
+ok     tile: the app goes into the tile, and CarPlay goes on
+ok     tile: nothing of ours over it
+ok     tile: until its picture is there our sign is
+ok     tile: our icon leads to full view
+ok     tile: and so does CarPlay's own button
+ok     tile: another app is opened: CarPlay ends
+ok     the words end before the state: Maps from your iPhone, between the gauges, Makes CarPlay smaller or larger
+ok     main, off: inside: NORDLYS
+ok     main, off: inside: Settings
+ok     main, off: inside: Your iPhone is connected.
+ok     main, off: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     main, off: inside: Open CarPlay
+ok     main, off: inside: Driver map: off
+ok     main, off: inside: Size button: off
+ok     the words end before the state: It waits for your iPhone, Turn Driver map off first
+ok     the words end before the state: Your iPhone is between the gauges
+ok     size: its key is on the main page, off
+ok     size: a tap asks for the iPhone's button
+ok     size: CarPlay opens with the next iPhone
+ok     size, connect: inside: NORDLYS
+ok     size, connect: inside: Settings
+ok     size, connect: inside: Connect your iPhone.
+ok     size, connect: inside: Connect your iPhone now. CarPlay opens automatically. Then tap the button with two arrows in CarPlay. It makes CarPlay smaller or larger.
+ok     size, connect: inside: Fill the space below: on
+ok     size, connect: inside: Size button: on
+ok     the words end before the state: Makes CarPlay smaller or larger
+ok     size: what to do is said
+ok     size: not together with the map
+ok     size: in its place is what the space below is for
+ok     size: a tap leaves it black
+ok     size: and says so
+ok     size: another tap
+ok     size: another tap ends it
+ok     size: ended before an iPhone came, so CarPlay is not wanted
+ok     map: not together with the size button
+ok     map: a tap there does nothing
+ok     size, map on: inside: NORDLYS
+ok     size, map on: inside: Settings
+ok     size, map on: inside: Your iPhone is not connected.
+ok     size, map on: inside: The driver display waits for your iPhone.
+ok     size, map on: inside: Driver map: on
+ok     size, map on: inside: Size button: off
+ok     size, connect again: inside: NORDLYS
+ok     size, connect again: inside: Settings
+ok     size, connect again: inside: Your iPhone is connected.
+ok     size, connect again: inside: Disconnect your iPhone. Then connect it again. CarPlay opens automatically. Then tap the button with two arrows in CarPlay. It makes CarPlay smaller or larger.
+ok     size, connect again: inside: Fill the space below: on
+ok     size, connect again: inside: Size button: on
+ok     size: this iPhone was not told, so CarPlay cannot be opened yet
+ok     size, ready: inside: NORDLYS
+ok     size, ready: inside: Settings
+ok     size, ready: inside: Your iPhone is connected.
+ok     size, ready: inside: Your iPhone is ready. Open CarPlay. Then tap the button with two arrows.
+ok     size, ready: inside: Open CarPlay
+ok     size, ready: inside: Fill the space below: on
+ok     size, ready: inside: Size button: on
+ok     size: ready
+ok     size: large: nothing of ours over CarPlay
+ok     size: fingers are the iPhone's
+ok     size, small: inside: Tap here to make CarPlay large again.
+ok     size, small: inside: Large CarPlay
+ok     size, small: inside: Nordlys menu
+ok     size: small: what is below is ours
+ok     size: a tap below makes it large again
+ok     size: the two keys there
+ok     size: the large one
+ok     size: back to the page
+ok     size: where nobody can see them there are no keys
+ok     size: a tap still makes it large
+ok     size: on its way
+ok     size, 5: inside: NORDLYS
+ok     size, 5: inside: Settings
+ok     size, 5: inside: Your iPhone is connected.
+ok     size, 5: inside: Your iPhone did not accept the other size.
+ok     size, 5: inside: Open CarPlay
+ok     size, 5: inside: Fill the space below: on
+ok     size, 5: inside: Size button: on
+ok     size: 5 is said
+ok     size, 6: inside: NORDLYS
+ok     size, 6: inside: Settings
+ok     size, 6: inside: Your iPhone is connected.
+ok     size, 6: inside: Your iPhone did not answer. Disconnect your iPhone. Then connect it again.
+ok     size, 6: inside: Open CarPlay
+ok     size, 6: inside: Fill the space below: on
+ok     size, 6: inside: Size button: on
+ok     size: 6 is said
+ok     size, 7: inside: NORDLYS
+ok     size, 7: inside: Settings
+ok     size, 7: inside: Your iPhone is connected.
+ok     size, 7: inside: The size button is off.
+ok     size, 7: inside: Open CarPlay
+ok     size, 7: inside: Driver map: off
+ok     size, 7: inside: Size button: off
+ok     size: 7 is said
+ok     size, -7: inside: NORDLYS
+ok     size, -7: inside: Settings
+ok     size, -7: inside: Your iPhone is connected.
+ok     size, -7: inside: CarPlay in your car stopped. Restart your head unit.
+ok     size, -7: inside: Open CarPlay
+ok     size, -7: inside: Driver map: off
+ok     size, -7: inside: Size button: off
+ok     size: -7 is said
+ok     size, -6: inside: NORDLYS
+ok     size, -6: inside: Settings
+ok     size, -6: inside: Your iPhone is connected.
+ok     size, -6: inside: An older version of the app is in the memory. Restart your head unit.
+ok     size, -6: inside: Open CarPlay
+ok     size, -6: inside: Driver map: off
+ok     size, -6: inside: Size button: off
+ok     size: -6 is said
+ok     size, -5: inside: NORDLYS
+ok     size, -5: inside: Settings
+ok     size, -5: inside: Your iPhone is connected.
+ok     size, -5: inside: The size button function stopped, because your iPhone did not send a picture. Turn it on again.
+ok     size, -5: inside: Open CarPlay
+ok     size, -5: inside: Driver map: off
+ok     size, -5: inside: Size button: off
+ok     size: -5 is said
+ok     size, -4: inside: NORDLYS
+ok     size, -4: inside: Settings
+ok     size, -4: inside: Your iPhone is connected.
+ok     size, -4: inside: The app cannot change CarPlay now. Restart your head unit.
+ok     size, -4: inside: Open CarPlay
+ok     size, -4: inside: Driver map: off
+ok     size, -4: inside: Size button: off
+ok     size: -4 is said
+ok     size, -3: inside: NORDLYS
+ok     size, -3: inside: Settings
+ok     size, -3: inside: Your iPhone is connected.
+ok     size, -3: inside: The size button function did not start. The app made no changes. To try again, restart your head unit.
+ok     size, -3: inside: Open CarPlay
+ok     size, -3: inside: Driver map: off
+ok     size, -3: inside: Size button: off
+ok     size: -3 is said
+ok     size, -2: inside: NORDLYS
+ok     size, -2: inside: Settings
+ok     size, -2: inside: Your iPhone is connected.
+ok     size, -2: inside: A different app changed CarPlay in your car. Restart your head unit.
+ok     size, -2: inside: Open CarPlay
+ok     size, -2: inside: Driver map: off
+ok     size, -2: inside: Size button: off
+ok     size: -2 is said
+ok     size, -1: inside: NORDLYS
+ok     size, -1: inside: Settings
+ok     size, -1: inside: Your iPhone is connected.
+ok     size, -1: inside: The size button function cannot operate in your car. The app made no changes.
+ok     size, -1: inside: Open CarPlay
+ok     size, -1: inside: Driver map: off
+ok     size, -1: inside: Size button: off
+ok     size: -1 is said
+ok     size, -13: inside: NORDLYS
+ok     size, -13: inside: Settings
+ok     size, -13: inside: Your iPhone is connected.
+ok     size, -13: inside: The picture from your iPhone stopped after a change of the size. The app opened CarPlay again. Turn on the size button again.
+ok     size, -13: inside: Open CarPlay
+ok     size, -13: inside: Driver map: off
+ok     size, -13: inside: Size button: off
+ok     size: -13 is said
+ok     readout: nothing before CarPlay was open
+ok     readout, 0 0: inside: NORDLYS
+ok     readout, 0 0: inside: Settings
+ok     readout, 0 0: inside: Your iPhone is connected.
+ok     readout, 0 0: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     readout, 0 0: inside: CarPlay: up to 52 pictures a second
+ok     readout, 0 0: inside: Smoother CarPlay is off
+ok     readout, 0 0: inside: Open CarPlay
+ok     readout, 0 0: inside: Driver map: off
+ok     readout, 0 0: inside: Size button: off
+ok     readout: is off
+ok     readout, 0 1: inside: NORDLYS
+ok     readout, 0 1: inside: Settings
+ok     readout, 0 1: inside: Your iPhone is connected.
+ok     readout, 0 1: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     readout, 0 1: inside: CarPlay: up to 52 pictures a second
+ok     readout, 0 1: inside: Smoother CarPlay starts when you open it
+ok     readout, 0 1: inside: Open CarPlay
+ok     readout, 0 1: inside: Driver map: off
+ok     readout, 0 1: inside: Size button: off
+ok     readout: starts when you open it
+ok     readout, 1 1: inside: NORDLYS
+ok     readout, 1 1: inside: Settings
+ok     readout, 1 1: inside: Your iPhone is connected.
+ok     readout, 1 1: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     readout, 1 1: inside: CarPlay: up to 52 pictures a second
+ok     readout, 1 1: inside: Smoother CarPlay starts the next time you open it
+ok     readout, 1 1: inside: Open CarPlay
+ok     readout, 1 1: inside: Driver map: off
+ok     readout, 1 1: inside: Size button: off
+ok     readout: the next time
+ok     readout, 2 1: inside: NORDLYS
+ok     readout, 2 1: inside: Settings
+ok     readout, 2 1: inside: Your iPhone is connected.
+ok     readout, 2 1: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     readout, 2 1: inside: CarPlay: up to 52 pictures a second
+ok     readout, 2 1: inside: Smoother CarPlay did not start
+ok     readout, 2 1: inside: Open CarPlay
+ok     readout, 2 1: inside: Driver map: off
+ok     readout, 2 1: inside: Size button: off
+ok     readout: did not start
+ok     readout, 3 1: inside: NORDLYS
+ok     readout, 3 1: inside: Settings
+ok     readout, 3 1: inside: Your iPhone is connected.
+ok     readout, 3 1: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     readout, 3 1: inside: CarPlay: up to 52 pictures a second
+ok     readout, 3 1: inside: Smoother CarPlay was active
+ok     readout, 3 1: inside: Open CarPlay
+ok     readout, 3 1: inside: Driver map: off
+ok     readout, 3 1: inside: Size button: off
+ok     readout: was active
+ok     readout, 4 1: inside: NORDLYS
+ok     readout, 4 1: inside: Settings
+ok     readout, 4 1: inside: Your iPhone is connected.
+ok     readout, 4 1: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     readout, 4 1: inside: CarPlay: up to 52 pictures a second
+ok     readout, 4 1: inside: Smoother CarPlay was active, at half speed
+ok     readout, 4 1: inside: Open CarPlay
+ok     readout, 4 1: inside: Driver map: off
+ok     readout, 4 1: inside: Size button: off
+ok     readout: half speed
+ok     readout, 3 2: inside: NORDLYS
+ok     readout, 3 2: inside: Settings
+ok     readout, 3 2: inside: Your iPhone is connected.
+ok     readout, 3 2: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     readout, 3 2: inside: CarPlay: up to 52 pictures a second
+ok     readout, 3 2: inside: Smoother CarPlay failed. Your car uses the usual way
+ok     readout, 3 2: inside: Open CarPlay
+ok     readout, 3 2: inside: Driver map: off
+ok     readout, 3 2: inside: Size button: off
+ok     readout: failed
+ok     map: before the first seconds are over
+ok     readout, map: inside: NORDLYS
+ok     readout, map: inside: Settings
+ok     readout, map: inside: Your iPhone is connected.
+ok     readout, map: inside: Your iPhone is on the driver display.
+ok     readout, map: inside: CarPlay: up to 52 pictures a second
+ok     readout, map: inside: Smoother CarPlay was active
+ok     readout, map: inside: Open CarPlay
+ok     readout, map: inside: Driver map: on
+ok     readout, map: inside: Zoom in
+ok     readout, map: inside: Zoom out
+ok     the words end before the state: Now 19 a second. Best 24, asked for 25
+ok     map: its speed
+ok     readout, map -13: inside: NORDLYS
+ok     readout, map -13: inside: Settings
+ok     readout, map -13: inside: Your iPhone is connected.
+ok     readout, map -13: inside: The picture from your iPhone stopped after a change of the size. The app opened CarPlay again. Turn on the size button again.
+ok     readout, map -13: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -13: inside: Smoother CarPlay was active
+ok     readout, map -13: inside: Open CarPlay
+ok     readout, map -13: inside: Driver map: off
+ok     readout, map -13: inside: Size button: off
+ok     readout, map -12: inside: NORDLYS
+ok     readout, map -12: inside: Settings
+ok     readout, map -12: inside: Your iPhone is connected.
+ok     readout, map -12: inside: The app cannot show the map of your car again. Restart your head unit.
+ok     readout, map -12: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -12: inside: Smoother CarPlay was active
+ok     readout, map -12: inside: Open CarPlay
+ok     readout, map -12: inside: Driver map: off
+ok     readout, map -12: inside: Size button: off
+ok     readout, map -11: inside: NORDLYS
+ok     readout, map -11: inside: Settings
+ok     readout, map -11: inside: Your iPhone is connected.
+ok     readout, map -11: inside: The app cannot use the driver display now. The map of your car is there again. Turn on the function again. If you see this text again, restart your head unit.
+ok     readout, map -11: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -11: inside: Smoother CarPlay was active
+ok     readout, map -11: inside: Open CarPlay
+ok     readout, map -11: inside: Driver map: off
+ok     readout, map -11: inside: Size button: off
+ok     readout, map -10: inside: NORDLYS
+ok     readout, map -10: inside: Settings
+ok     readout, map -10: inside: Your iPhone is connected.
+ok     readout, map -10: inside: The app did not find the map of your car on the driver display. Make it visible. Then try again.
+ok     readout, map -10: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -10: inside: Smoother CarPlay was active
+ok     readout, map -10: inside: Open CarPlay
+ok     readout, map -10: inside: Driver map: off
+ok     readout, map -10: inside: Size button: off
+ok     readout, map -9: inside: NORDLYS
+ok     readout, map -9: inside: Settings
+ok     readout, map -9: inside: Your iPhone is connected.
+ok     readout, map -9: inside: The app could not show your iPhone on the driver display. The map of your car is there again. Turn on the function again.
+ok     readout, map -9: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -9: inside: Smoother CarPlay was active
+ok     readout, map -9: inside: Open CarPlay
+ok     readout, map -9: inside: Driver map: off
+ok     readout, map -9: inside: Size button: off
+ok     readout, map -8: inside: NORDLYS
+ok     readout, map -8: inside: Settings
+ok     readout, map -8: inside: Your iPhone is connected.
+ok     readout, map -8: inside: Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     readout, map -8: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -8: inside: Smoother CarPlay was active
+ok     readout, map -8: inside: Open CarPlay
+ok     readout, map -8: inside: Driver map: off
+ok     readout, map -8: inside: Size button: off
+ok     readout, map -7: inside: NORDLYS
+ok     readout, map -7: inside: Settings
+ok     readout, map -7: inside: Your iPhone is connected.
+ok     readout, map -7: inside: CarPlay in your car stopped. Restart your head unit.
+ok     readout, map -7: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -7: inside: Smoother CarPlay was active
+ok     readout, map -7: inside: Open CarPlay
+ok     readout, map -7: inside: Driver map: off
+ok     readout, map -7: inside: Size button: off
+ok     readout, map -6: inside: NORDLYS
+ok     readout, map -6: inside: Settings
+ok     readout, map -6: inside: Your iPhone is connected.
+ok     readout, map -6: inside: An older version of the app is in the memory. Restart your head unit.
+ok     readout, map -6: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -6: inside: Smoother CarPlay was active
+ok     readout, map -6: inside: Open CarPlay
+ok     readout, map -6: inside: Driver map: off
+ok     readout, map -6: inside: Size button: off
+ok     readout, map -5: inside: NORDLYS
+ok     readout, map -5: inside: Settings
+ok     readout, map -5: inside: Your iPhone is connected.
+ok     readout, map -5: inside: The size button function stopped, because your iPhone did not send a picture. Turn it on again.
+ok     readout, map -5: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -5: inside: Smoother CarPlay was active
+ok     readout, map -5: inside: Open CarPlay
+ok     readout, map -5: inside: Driver map: off
+ok     readout, map -5: inside: Size button: off
+ok     readout, map -4: inside: NORDLYS
+ok     readout, map -4: inside: Settings
+ok     readout, map -4: inside: Your iPhone is connected.
+ok     readout, map -4: inside: The app cannot change CarPlay now. Restart your head unit.
+ok     readout, map -4: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -4: inside: Smoother CarPlay was active
+ok     readout, map -4: inside: Open CarPlay
+ok     readout, map -4: inside: Driver map: off
+ok     readout, map -4: inside: Size button: off
+ok     readout, map -3: inside: NORDLYS
+ok     readout, map -3: inside: Settings
+ok     readout, map -3: inside: Your iPhone is connected.
+ok     readout, map -3: inside: The size button function did not start. The app made no changes. To try again, restart your head unit.
+ok     readout, map -3: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -3: inside: Smoother CarPlay was active
+ok     readout, map -3: inside: Open CarPlay
+ok     readout, map -3: inside: Driver map: off
+ok     readout, map -3: inside: Size button: off
+ok     readout, map -2: inside: NORDLYS
+ok     readout, map -2: inside: Settings
+ok     readout, map -2: inside: Your iPhone is connected.
+ok     readout, map -2: inside: A different app changed CarPlay in your car. Restart your head unit.
+ok     readout, map -2: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -2: inside: Smoother CarPlay was active
+ok     readout, map -2: inside: Open CarPlay
+ok     readout, map -2: inside: Driver map: off
+ok     readout, map -2: inside: Size button: off
+ok     readout, map -1: inside: NORDLYS
+ok     readout, map -1: inside: Settings
+ok     readout, map -1: inside: Your iPhone is connected.
+ok     readout, map -1: inside: The size button function cannot operate in your car. The app made no changes.
+ok     readout, map -1: inside: CarPlay: up to 52 pictures a second
+ok     readout, map -1: inside: Smoother CarPlay was active
+ok     readout, map -1: inside: Open CarPlay
+ok     readout, map -1: inside: Driver map: off
+ok     readout, map -1: inside: Size button: off
+ok     readout, map 2: inside: NORDLYS
+ok     readout, map 2: inside: Settings
+ok     readout, map 2: inside: Your iPhone is connected.
+ok     readout, map 2: inside: The driver display waits for your iPhone.
+ok     readout, map 2: inside: CarPlay: up to 52 pictures a second
+ok     readout, map 2: inside: Smoother CarPlay was active
+ok     readout, map 2: inside: Open CarPlay
+ok     readout, map 2: inside: Driver map: on
+ok     readout, map 2: inside: Size button: off
+ok     readout, map 3: inside: NORDLYS
+ok     readout, map 3: inside: Settings
+ok     readout, map 3: inside: Your iPhone is connected.
+ok     readout, map 3: inside: Your iPhone sent 12 pictures. The app prepares the driver display.
+ok     readout, map 3: inside: CarPlay: up to 52 pictures a second
+ok     readout, map 3: inside: Smoother CarPlay was active
+ok     readout, map 3: inside: Open CarPlay
+ok     readout, map 3: inside: Driver map: on
+ok     readout, map 3: inside: Size button: off
+ok     readout, map 5: inside: NORDLYS
+ok     readout, map 5: inside: Settings
+ok     readout, map 5: inside: Your iPhone is connected.
+ok     readout, map 5: inside: The map of your car is on the driver display again.
+ok     readout, map 5: inside: CarPlay: up to 52 pictures a second
+ok     readout, map 5: inside: Smoother CarPlay was active
+ok     readout, map 5: inside: Open CarPlay
+ok     readout, map 5: inside: Driver map: off
+ok     readout, map 5: inside: Size button: off
+ok     readout, map 6: inside: NORDLYS
+ok     readout, map 6: inside: Settings
+ok     readout, map 6: inside: Your iPhone is connected.
+ok     readout, map 6: inside: Your iPhone did not send a picture for the driver display. Open Maps in CarPlay. Then turn on Driver map again.
+ok     readout, map 6: inside: CarPlay: up to 52 pictures a second
+ok     readout, map 6: inside: Smoother CarPlay was active
+ok     readout, map 6: inside: Open CarPlay
+ok     readout, map 6: inside: Driver map: off
+ok     readout, map 6: inside: Size button: off
+ok     readout, size 5: inside: NORDLYS
+ok     readout, size 5: inside: Settings
+ok     readout, size 5: inside: Your iPhone is connected.
+ok     readout, size 5: inside: Your iPhone did not accept the other size.
+ok     readout, size 5: inside: CarPlay: up to 52 pictures a second
+ok     readout, size 5: inside: Smoother CarPlay was active
+ok     readout, size 5: inside: Open CarPlay
+ok     readout, size 5: inside: Fill the space below: on
+ok     readout, size 5: inside: Size button: on
+ok     readout, size 6: inside: NORDLYS
+ok     readout, size 6: inside: Settings
+ok     readout, size 6: inside: Your iPhone is connected.
+ok     readout, size 6: inside: Your iPhone did not answer. Disconnect your iPhone. Then connect it again.
+ok     readout, size 6: inside: CarPlay: up to 52 pictures a second
+ok     readout, size 6: inside: Smoother CarPlay was active
+ok     readout, size 6: inside: Open CarPlay
+ok     readout, size 6: inside: Fill the space below: on
+ok     readout, size 6: inside: Size button: on
+ok     readout, size 7: inside: NORDLYS
+ok     readout, size 7: inside: Settings
+ok     readout, size 7: inside: Your iPhone is connected.
+ok     readout, size 7: inside: The size button is off.
+ok     readout, size 7: inside: CarPlay: up to 52 pictures a second
+ok     readout, size 7: inside: Smoother CarPlay was active
+ok     readout, size 7: inside: Open CarPlay
+ok     readout, size 7: inside: Driver map: off
+ok     readout, size 7: inside: Size button: off
+ok     readout, size -5: inside: NORDLYS
+ok     readout, size -5: inside: Settings
+ok     readout, size -5: inside: Your iPhone is connected.
+ok     readout, size -5: inside: The size button function stopped, because your iPhone did not send a picture. Turn it on again.
+ok     readout, size -5: inside: CarPlay: up to 52 pictures a second
+ok     readout, size -5: inside: Smoother CarPlay was active
+ok     readout, size -5: inside: Open CarPlay
+ok     readout, size -5: inside: Driver map: off
+ok     readout, size -5: inside: Size button: off
+ok     readout, size -13: inside: NORDLYS
+ok     readout, size -13: inside: Settings
+ok     readout, size -13: inside: Your iPhone is connected.
+ok     readout, size -13: inside: The picture from your iPhone stopped after a change of the size. The app opened CarPlay again. Turn on the size button again.
+ok     readout, size -13: inside: CarPlay: up to 52 pictures a second
+ok     readout, size -13: inside: Smoother CarPlay was active
+ok     readout, size -13: inside: Open CarPlay
+ok     readout, size -13: inside: Driver map: off
+ok     readout, size -13: inside: Size button: off
+ok     readout: not where the page has to say more
+ok     call, call first, 3: nothing while it goes on
+ok     call, call first, 3: after it full view is asked for
+ok     call, call first, 3: and CarPlay opens again
+ok     call: once
+ok     call, call first, 2: nothing while it goes on
+ok     call, call first, 2: after it full view is asked for
+ok     call, call first, 2: and CarPlay opens again
+ok     call: once
+ok     call, place first, 3: nothing while it goes on
+ok     call, place first, 3: after it full view is asked for
+ok     call, place first, 3: and CarPlay opens again
+ok     call: once
+ok     call, place first, 2: nothing while it goes on
+ok     call, place first, 2: after it full view is asked for
+ok     call, place first, 2: and CarPlay opens again
+ok     call: once
+ok     call: the camera still has the screen: not over it
+ok     call: then it comes
+ok     call: the unit does not want it: three times, and then no more
+ok     call: really
+ok     call: full view was never left: nothing
+ok     no call: after the home button the page stays away
+ok     call: CarPlay was not in use: the page stays away
+ok     the page's own font
+ok     no warnings from the page
