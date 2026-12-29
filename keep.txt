@@ -1,0 +1,126 @@
+ok    the pauses double up to a minute, also where the clock goes round, and each is over once
+ok    after five in a row it ends
+ok    the car hides its map: no failure, however often
+ok    a good minute forgets the row, but one every two minutes is the end after thirty
+ok    one every three and a half minutes, all day: it stays on
+ok    the switch is off: nothing begins by itself
+ok    the map test as it was: the map shows
+ok    the map test as it was: a failure ends it
+ok    the switch is on: it begins with the app
+ok    and has nothing over CarPlay
+ok    the map shows, and the mark is there meanwhile
+ok    after a minute the mark is gone
+ok    ten minutes: still there, and nothing more is written to the disk
+ok    the iPhone's map stands still for five minutes: nothing ends, nothing is written
+ok    the decoder fails: the test goes on, the map waits
+ok    nothing is given to the decoder in the pause
+ok    then the map is there again, by itself
+ok    what had piled up is not caught up with
+ok    the car always takes its display back: it gives up, and the pointers are put back
+ok    and stays off
+ok    the switch is still on for the next start
+ok    the car's map is not back: never tried again
+ok    the same, found out in the pause
+ok    unplugged: it waits for the iPhone, and the mark is gone
+ok    plugged in again: the map is back
+ok    unplugged in the pause, and plugged in after it: the map is back
+ok    another stream has begun in the pause: the map is back
+ok    the driver hides the map for five minutes: still tried
+ok    shown again: the map is back
+ok    Stop: it ends
+ok    and does not begin again
+ok    tapped again with the same iPhone: the map is back
+ok    Stop in a pause: it ends
+ok    CarPlay without a map for two minutes: it goes on waiting
+ok    Maps is opened: the map shows
+ok    the last run died with the map: nothing begins by itself, and the mark is used up
+ok    a tap begins it all the same
+ok    the last start ended badly: nothing begins by itself
+ok    the car's library is not there yet: it waits
+ok    and begins when it is
+ok    it never comes: said after a minute
+ok    DiPO.exe has ended: off, without a mark
+ok    the app is closed in the first minute: no mark is left
+ok    the switch begins it
+ok    switched off: this one goes on
+ok    but does not come back
+ok    the decoder cannot begin again: it ends
+ok    rate: a good minute changes nothing
+ok    rate: one bad line is forgiven
+ok    rate: three bad ones, of each kind, are too many
+ok    rate: a short line does not count
+ok    rate: only the five
+ok    rate: below them
+ok    rate: by the chips all is well
+ok    rate: they have a minute to begin
+ok    rate: and fewer than half are too few
+ok    rate: 15 at first
+ok    rate: a choice while the map is on waits
+ok    rate: and what is seen meanwhile is not about it
+ok    rate: it counts from the next time
+ok    rate: too many, so 20 the next time, and not two steps at once; this one goes on
+ok    rate: 20
+ok    rate: and 15 after that
+ok    rate: never less than 15
+ok    rate: it and large text are kept over a restart
+ok    rate: the last run died with the map, so 15 again
+ok    rate: and it stays
+ok    rate: one mark only
+ok    live: a new test begins at nothing, and knows what was asked for
+ok    live: 95 in 5 s are 19
+ok    live: what was not drawn does not count, and the best stays
+ok    live: a short time says nothing
+ok    live: a map that stands still
+ok    chips: 30 are asked for in a picture as large as CarPlay's, and the map is a part of it
+ok    chips: the map shows
+ok    chips: the page hears that they draw, and how many
+ok    chips: kept over a restart
+ok    chips: this unit's cannot: 15 by the processor, in the small picture, and the choice stays
+ok    chips: the last run died with the map: 15 again
+ok    chips: 60, a trial
+ok    chips: too many: 30 the next time
+ok    chips: no map in the large picture within a minute: once more
+ok    chips: and then in the small one
+ok    chips: which comes
+ok    adapter: two that break off are nothing
+ok    adapter: the third: CarPlay goes on without the map, and the page knows why
+ok    adapter: and stays without it
+ok    adapter: a tap tries it again
+ok    adapter: with a map that comes, short drives do no harm
+ok    adapter: nor connections that last, without a map
+ok    adapter: one connection right after the other
+ok    night: auto: nothing is said, the car does it
+ok    night: dark, at once
+ok    night: and again, as the car may have said something else
+ok    night: light, at once
+ok    night: nobody is there to hear it
+ok    night: the next connection hears it
+ok    night: auto again: the car's word counts from then on
+ok    view: the map is there
+ok    view: map only, at once
+ok    view: turn only, at once
+ok    view: back to both: the map alone first, and then both
+ok    view: and nothing more
+ok    view: from turn only to the map: no way round
+ok    view: tapped on meanwhile: the last one counts
+ok    view: and back again
+ok    view: many quick taps end at the last one
+ok    view: the map is still there
+ok    size: it begins, and waits for an iPhone
+ok    size: the iPhone knows both sizes, and CarPlay is large
+ok    size: forty taps on the iPhone's button: smaller and larger each time
+ok    size: a tap below the small one makes it large
+ok    size: five quick taps: the last one counts
+ok    size: the reversing camera while it is small: the button still works afterwards
+ok    size: and large again
+ok    size: the iPhone says no: CarPlay stays large, and it goes on
+ok    size: unplugged: it waits
+ok    size: the next connection: it works
+ok    size: turned off while small: CarPlay is large first, and then our code is let go
+ok    size: the map was never begun
+ok    fill: on at first
+ok    fill: off is kept over a restart
+ok    fill: and on
+ok    size button: CarPlay is large, and every finger is the iPhone's
+ok    size button: CarPlay is small, and what is below is the page's
+125 checks, 0 failed
