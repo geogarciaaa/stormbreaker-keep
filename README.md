@@ -1,28 +1,90 @@
-# Stormbreaker Keep
+# Storm Keep
 
-A changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensus-apps) 0.1.10 for the Volvo Sensus head unit **IHU 3.0**. It shows Maps from your iPhone on the driver display and tries to keep it there.
+Full-screen CarPlay **and your iPhone's map between the gauges**, on a Volvo with the older Sensus head unit (**IHU 3.0**). Tested on a 2017 XC90.
+
+Storm Keep is a changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensus-apps) 0.1.10. It has its own app number, so **it installs next to the original** and does not replace it.
 
 > [!CAUTION]
-> **No car has run this version yet.** It was tested on a computer only. Try it while parked, at your own risk, and check that your reversing camera still appears before you drive.
+> This is unofficial test software, and you use it at your own risk. Try each new version while parked. Before you drive, check that the reversing camera still comes up. If it does not, close the app, restart the head unit, and do not drive with it.
 
-> The branch `main` changes as little as possible. New things come on branches of their own: `new-look` has a simpler page and the iPhone's size button.
+## What it does
+
+| Feature | What it does | Seen in a car |
+|---|---|---|
+| CarPlay in full view | 748 × 856 pixels, not the car's 748 × 480 | Yes |
+| Driver map | Maps from your iPhone between the gauges | Yes |
+| Start map with the car | The map starts with the app, and comes back by itself if it stops | Not confirmed |
+| Map speed | 15, 20 or 25 pictures a second. It goes down one step if the head unit cannot keep up | Not confirmed |
+| Smoother CarPlay | Mjolnir's "Odinforce" drawing. It is off at first | Not confirmed here. In the Mjolnir author's car: about 55 pictures a second while scrolling, not 30 |
+| Size button | Your iPhone's own two-arrow button for a smaller or larger CarPlay. It cannot be on together with the driver map | Not confirmed here. Worked in the Stormbreaker author's car |
+| Live numbers | The page shows how many pictures a second the map and CarPlay really get | Not yet |
+| Back after a phone call | Full view and CarPlay come back by themselves after a call | Not yet |
 
 ## Install
 
-1. In Homebrew, open **Repositories**, tap **Add repository**, and enter this repository as `user/name`.
-2. Install **Stormbreaker Keep**. It takes the place of the original Stormbreaker, because both use the same number.
-3. Restart the head unit. Close Mjolnir and Nemoplay: only one of these apps can run at a time.
+1. In Homebrew on the car's screen, open **Repositories**, tap **Add repository**, and enter `mortymortmort/stormkeep`.
+2. Install **Storm Keep** (green axe).
+3. Restart the head unit.
 
-To go back, uninstall it and install the original from `mazzarin/sensus-apps`.
+Leave **Stormbreaker Keep** (blue axe) alone. It is an old version that takes the place of the original Stormbreaker.
 
-## What is different
+Only one of these apps can run at a time: Storm Keep, Stormbreaker, Mjolnir or Nemoplay. Close the others first.
 
-- **Keep on: yes** starts the driver display with the app. If the display fails, it comes back after 5 to 60 seconds, and CarPlay stays open. It stops after five failures in a row or 30 in all.
-- **Map: 15/s** (pictures of the map a second): 15, 20 or 25. If the head unit cannot keep up, the next lower number is used the next time. Turn on **Large text** with 20 or 25: there are then about half as many pixels to decode.
-- **Odinforce** (from Mjolnir 0.1.25) draws CarPlay more smoothly. It is off at first. Try it after everything else works.
+## First start
 
-`src/` has the full source. GitHub builds the package and publishes it only if the tests pass. The logs are in the branch `ci-logs-main`.
+1. Show the car's own map between the gauges.
+2. Open Storm Keep and turn on **Driver map**.
+3. Connect your iPhone. If it is connected already, unplug it and plug it in again. CarPlay opens by itself.
+
+**Map speed** and **Large text** count from the next time that you turn the driver map on *and* connect the iPhone again. **Smoother CarPlay** counts from the next time that you open CarPlay.
+
+## What was changed
+
+**0.1.10-look5**
+- After a phone call, full view and CarPlay come back by themselves.
+- **Driver map shows**: "Map and turn" works again after "Turn only".
+
+**0.1.10-look4**
+- The page shows the real pictures a second, and whether Smoother CarPlay was active.
+
+**0.1.10-look3**
+- An app of its own: a new number, name, icon, folder and log.
+- This is the first version that ran in a car.
+
+**0.1.10-look1 and look2**
+- A simpler page with one large CarPlay button and a settings page, in a modern font (DM Sans).
+- The iPhone's size button is back.
+
+**0.1.10-keep2 and keep3**
+- The driver map can stay on: after a failure it comes back in 5 to 60 seconds, and CarPlay stays open.
+- The newer picture code and Odinforce came over from Mjolnir 0.1.25.
+- Map speed: 15, 20 or 25.
+
+## How it is tested
+
+GitHub builds each version and publishes it only if these tests pass:
+
+- the app itself in an ARM emulator: 370 scenarios, with the reversing camera and phone calls;
+- 999 checks of the page and its buttons;
+- 93 checks of the rules for the map, its speed and the size button;
+- the video and drawing code, as x86 and as ARM code.
+
+157 more scenarios need a file of Volvo's that cannot be published, so they do not run. They are about the driver map and the size button. A computer also cannot show how the car itself reacts.
+
+## If something goes wrong
+
+Close the app, unplug the iPhone and restart the head unit. The log is in `\HDD3\homebrew\logs\StormKeep`. In Homebrew, tap the **ⓘ** and then **Save to USB**. The log has technical data of your car, so do not post it in public.
+
+## Branches
+
+- `main`: the list that Homebrew reads. `src/` here is the older 0.1.10-keep3.
+- `new-look`: the source of Storm Keep, in `src/`.
+- `ci-logs-…`: the logs of the tests.
 
 ## Licence and credits
 
-GPL-2.0, see `LICENSE`, `src/NOTICE.txt` and `src/licenses`. By mazzarin, with work by kaamo5, Nemoview, Lystic317, aaayd, Salru13, nis057489, sls13n, OpenIHU and FFmpeg. AI wrote most of the code and these changes. No relation to Volvo or Apple.
+GPL-2.0, see `LICENSE`, and `NOTICE.txt` and `licenses` in `src/`.
+
+Stormbreaker and Mjolnir are by **mazzarin**, with work by kaamo5, Nemoview, Lystic317, aaayd, Salru13, nis057489, sls13n, OpenIHU and FFmpeg. The way back to the map with the turn uses what [mib2q-carplay-rgi](https://github.com/luka-dev/mib2q-carplay-rgi) and [DiPlay](https://github.com/shihabal3amri/DiPlay) found out. The font is DM Sans (SIL Open Font License).
+
+An AI (Claude) wrote the changes in this version, and most of the original code was written by AI as well. No relation to Volvo or Apple.
