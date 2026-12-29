@@ -1,0 +1,156 @@
+/* tests/keep_test.c - "Keep the map on" on the PC: view/keep.c by itself, and view/resize.c as it is in the app, against a stand-in for DiPO.exe's memory, the iPhone's map and gauge.c.
+ *   python tests/keep.py
+ * Not shown: gauge.c, the display and the iPhone themselves. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <stddef.h>
+#include <string.h>
+#define u64 u64_inside
+#include "inside30.h"
+#undef u64
+#include <ihu/ihu.h>
+static unsigned now_ms = 1000;
+static unsigned test_clock(void) { return now_ms; }
+#undef GetTickCount
+#define GetTickCount test_clock
+#undef Sleep
+#define Sleep(ms) ((void)(now_ms += (ms)))
+#undef ihu_read_file
+#define ihu_read_file(path, n) ((void)(path), *(n) = 0, (void *)0)
+#undef wsprintfW
+#define wsprintfW(to, ...) (*(to) = 0)
+#include "../view/keep.c"
+#include "../view/resize.c"
+
+static int checks, fails;
+static void check(const char *what, int ok) { checks++; if (!ok) fails++; printf("%s %s\n", ok ? "ok   " : "FAIL ", what); }
+
+/* ---- the stand-ins ---- */
+enum { OURS = 0x10000, RING = 0x400000 };
+static inside there_is;
+static u8 ring_is[INSIDE_RING], room_is[1 << 20];
+volatile int gauge_state, gauge_shown, gauge_needs_whole, gauge_hidden, carplay_size, carplay_live, carplay_w, carplay_h;
+static int gauge_on, begins, ends, puts_, marks[2], mark_writes, removed, decoder_bad;
+int gauge_begin(void) { begins++; if (decoder_bad) return 0; gauge_on = 1; gauge_state = GAUGE_OFF; gauge_shown = 0; gauge_needs_whole = 0; return 1; }
+void gauge_end(void) { if (gauge_on) ends++; gauge_on = 0; }
+void gauge_stream(void) {}
+void gauge_rest(void) { if (gauge_state == GAUGE_SHOWS) gauge_state = GAUGE_OFF; }
+u8 *gauge_room(u32 n) { return gauge_on && n < sizeof room_is ? room_is : 0; }
+static int fail_with;                                  /* what gauge.c ends with at the next picture; 0: it is shown */
+void gauge_put(u32 n, int settings) { (void)n; if (settings) return; puts_++; if (fail_with) { gauge_state = fail_with; gauge_on = 0; } else { gauge_state = GAUGE_SHOWS; gauge_shown = gauge_shown + 1; } }
+void gauge_lost(void) {}
+void gauge_expect(void) {}
+static int peek(u32 at, void *to, u32 n)
+{
+  if (at >= OURS && at + n <= OURS + sizeof there_is) { memcpy(to, (u8 *)&there_is + (at - OURS), n); return 1; }
+  if (at >= RING && at + n <= RING + INSIDE_RING) { memcpy(to, ring_is + (at - RING), n); return 1; }
+  return 0;
+}
+static int poke(u32 at, const void *from, u32 n) { if (at < OURS || at + n > OURS + sizeof there_is) return 0; memcpy((u8 *)&there_is + (at - OURS), from, n); return 1; }
+static int which(const wchar_t *n) { int k = 0; while (n[k]) k++; return k > 8; }      /* map-keep, map-keep-try */
+int carplay_mark(const wchar_t *n, int on) { marks[which(n)] = on; mark_writes++; return 1; }
+int carplay_marked(const wchar_t *n) { return marks[which(n)]; }
+void carplay_resize(void) { carplay_size = 2; }
+int same30(const outside *o, u32 lib, u32 at) { (void)o; (void)lib; (void)at; return 1; }
+int look_is(int what) { (void)what; return 0; }
+u32 look_changes(void) { return 0; }
+void look_text(char *to, int room) { (void)room; to[0] = 'm'; to[1] = 0; }
+u32 find30(const outside *o, u32 lib) { (void)o; (void)lib; return 0; }
+int still30(const outside *o, u32 lib, u32 at) { (void)o; (void)lib; return at != 0; }
+int install30(const outside *o, u32 lib, const wishes *w, u32 *at, u8 *work) { (void)o; (void)lib; (void)w; (void)work; *at = OURS; return IN_PLACE; }
+int remove30(const outside *o, u32 lib, u32 at) { (void)o; (void)lib; (void)at; removed++; return 1; }
+
+void log_line(int level, const char *f, ...) { (void)level; (void)f; }
+void box_step(const char *f, ...) { (void)f; }
+const char *hex_text(char *out, int cap, const u8 *p, u32 n, u32 most) { (void)cap; (void)p; (void)n; (void)most; *out = 0; return out; }
+void *dll_function(HANDLE dll, const char *name) { (void)dll; (void)name; return (void *)peek; }
+HANDLE dll_load(const char *name) { (void)name; return (HANDLE)1; }
+
+static resize_car the_car;
+static int sending, sent;
+static void put32(u32 v) { memcpy(ring_is + (there_is.put & (INSIDE_RING - 1)), &v, 4); there_is.put += 4; }
+static void picture(void)
+{
+  u8 body[16] = { 0, 0, 0, 12, 0x41 };
+  put32(sizeof body); put32(0);
+  for (u32 i = 0; i < sizeof body; i += 4) { u32 v; memcpy(&v, body + i, 4); put32(v); }
+  there_is.writing = there_is.put; sent++;
+}
+static void run(u32 ms) { for (u32 t = 0; t < ms; t += 40) { now_ms += 40; if (sending && t % 80 == 0) picture(); resize_look(&the_car); } }
+static void plug(void)
+{
+  there_is.session = 0x5000; there_is.sessions++; there_is.infos++; there_is.maps_offered++; there_is.told_width = 640; there_is.told_fps = 15; there_is.told_dock = 0; there_is.icons_offered++; there_is.came++; there_is.start = there_is.put; there_is.settings_bytes = 20;
+  carplay_live = LIVE_YES; sending = 1;
+}
+static void unplug(void) { there_is.session = 0; there_is.ended = there_is.came; sending = 0; carplay_live = 0; }
+static void app(int keep_mark, int try_mark, int careful)      /* started anew */
+{
+  memset(&there_is, 0, sizeof there_is); there_is.ring = (u8 *)(uintptr_t)RING;
+  phase = OFF; wanted = NO_TEST; mode = 0; there = 0; checked = 0; risky = proven = 0; alone_since = 0; map_state = 0; gauge_state = 0; gauge_shown = 0; gauge_on = 0; sending = 0; fail_with = 0; decoder_bad = 0; begins = ends = puts_ = mark_writes = removed = 0;
+  carplay_live = 0; carplay_size = 0; memset(&map, 0, sizeof map); memset(&was, 0, sizeof was);
+  marks[0] = keep_mark; marks[1] = try_mark; the_car = (resize_car){ .library = 0x100000, .peek = peek, .poke = poke, .expected = 1 };
+  map_first(careful);
+}
+
+int main(void)
+{
+  keeping k; keep_begin(&k);
+  unsigned t = 0xFFFFF000u, want_[] = { 5000, 10000, 20000, 40000, 60000 };
+  int right = 1;
+  for (int i = 0; i < KEEP_IN_A_ROW; i++) { right &= keep_failed(&k, 0, t) == KEEP_WAITS && k.pause == want_[i] && !keep_due(&k, t + k.pause - 1) && keep_due(&k, t + k.pause) && !keep_due(&k, t + k.pause); t += k.pause; }
+  check("the pauses double up to a minute, also where the clock goes round, and each is over once", right);
+  check("after five in a row it ends", keep_failed(&k, 0, t) == KEEP_ENDS && !k.waits);
+  keep_begin(&k); right = 1;
+  for (int i = 0; i < 100; i++) { right &= keep_failed(&k, 1, t) == KEEP_WAITS; t += 15000; right &= keep_due(&k, t); }
+  check("the car hides its map: no failure, however often", right && !k.row && !k.all);
+  keep_begin(&k); int n = 0;
+  for (; n < 100; n++) { if (keep_failed(&k, 0, t) == KEEP_ENDS) break; t += 60000; keep_due(&k, t); keep_seen(&k, 1, t); t += 61000; keep_seen(&k, 1, t); if (k.row) break; }
+  check("a good minute forgets the row, but one every two minutes is the end after thirty", n == KEEP_IN_ALL);
+  keep_begin(&k);
+  for (n = 0; n < 500; n++) { if (keep_failed(&k, 0, t) == KEEP_ENDS) break; t += 5000; keep_due(&k, t); for (int i = 0; i < 100; i++) { keep_seen(&k, 1, t); t += 2000; } }
+  check("one every three and a half minutes, all day: it stays on", n == 500);
+
+  app(0, 0, 0); run(2000); check("the switch is off: nothing begins by itself", !wanted && phase == OFF && !begins);
+  map_turn(1); run(400); plug(); run(2000); check("the map test as it was: the map shows", map_state == MAP_SHOWS && !mark_writes);
+  fail_with = GAUGE_NO_DECODER; run(400); check("the map test as it was: a failure ends it", phase == OFF && map_state == GAUGE_NO_DECODER && removed);
+
+  app(1, 0, 0); run(400); check("the switch is on: it begins with the app", phase == ON && mode == MAP_TEST && map_state == RESIZE_WAITS);
+  check("and has nothing over CarPlay", !resize_covers(400, 40));
+  plug(); run(400); check("the map shows, and the mark is there meanwhile", map_state == MAP_SHOWS && marks[1]);
+  run(61000); check("after a minute the mark is gone", map_state == MAP_SHOWS && !marks[1]);
+  int writes = mark_writes; run(600000); check("ten minutes: still there, and nothing more is written to the disk", map_state == MAP_SHOWS && mark_writes == writes && begins == 1);
+  sending = 0; run(300000); sending = 1; run(400); check("the iPhone's map stands still for five minutes: nothing ends, nothing is written", map_state == MAP_SHOWS && mark_writes == writes);
+
+  fail_with = GAUGE_NO_DECODER; run(200); int before = puts_; check("the decoder fails: the test goes on, the map waits", phase == ON && keeps.waits && map_state == MAP_COMES && !gauge_on && !removed);
+  fail_with = 0; run(4000); check("nothing is given to the decoder in the pause", puts_ == before && keeps.waits);
+  run(2000); check("then the map is there again, by itself", map_state == MAP_SHOWS && gauge_on && begins == 2);
+  check("what had piled up is not caught up with", puts_ - before < 40);
+  fail_with = GAUGE_NO_DISPLAY; run(400000); check("the car always takes its display back: it gives up, and the pointers are put back", phase == OFF && map_state == GAUGE_NO_DISPLAY && removed && begins <= 8);
+  int b = begins; run(600000); check("and stays off", begins == b && !wanted && !marks[1]);
+  check("the switch is still on for the next start", marks[0]);
+
+  app(1, 0, 0); run(400); plug(); run(400); gauge_state = GAUGE_LEFT; gauge_on = 0; run(400); check("the car's map is not back: never tried again", phase == OFF && map_says() == GAUGE_LEFT && begins == 1);
+  app(1, 0, 0); run(400); plug(); run(400); fail_with = GAUGE_NO_DECODER; run(200); gauge_state = GAUGE_LEFT; run(20000); check("the same, found out in the pause", phase == OFF && begins == 1);
+
+  app(1, 0, 0); run(400); plug(); run(20000); unplug(); run(400); check("unplugged: it waits for the iPhone, and the mark is gone", phase == ON && map_state == RESIZE_WAITS && !marks[1]);
+  plug(); run(2000); check("plugged in again: the map is back", map_state == MAP_SHOWS && phase == ON);
+  fail_with = GAUGE_NO_DECODER; run(200); fail_with = 0; unplug(); run(20000); plug(); run(2000); check("unplugged in the pause, and plugged in after it: the map is back", map_state == MAP_SHOWS);
+  fail_with = GAUGE_NO_DECODER; run(200); fail_with = 0; unplug(); run(400); plug(); run(11000); check("another stream has begun in the pause: the map is back", map_state == MAP_SHOWS);
+  fail_with = GAUGE_NO_PLACE; run(300000); check("the driver hides the map for five minutes: still tried", phase == ON); fail_with = 0; run(16000); check("shown again: the map is back", map_state == MAP_SHOWS);
+  map_turn(0); run(3000); check("Stop: it ends", phase == OFF && !wanted && removed); run(60000); check("and does not begin again", phase == OFF);
+  map_turn(1); run(400); there_is.map_on = 1; run(1000); check("tapped again with the same iPhone: the map is back", map_state == MAP_SHOWS);
+  fail_with = GAUGE_NO_DECODER; run(200); map_turn(0); run(3000); check("Stop in a pause: it ends", phase == OFF); 
+
+  app(1, 0, 0); run(400); the_car.library = 0x100000; plug(); sending = 0; run(120000); check("CarPlay without a map for two minutes: it goes on waiting", phase == ON && map_state == MAP_ASKED); sending = 1; run(400); check("Maps is opened: the map shows", map_state == MAP_SHOWS);
+  app(1, 1, 0); run(5000); check("the last run died with the map: nothing begins by itself, and the mark is used up", phase == OFF && !wanted && !marks[1] && marks[0]);
+  map_turn(1); run(400); check("a tap begins it all the same", phase == ON);
+  app(1, 0, 1); run(5000); check("the last start ended badly: nothing begins by itself", phase == OFF && !wanted);
+  app(1, 0, 0); the_car.library = 0; run(20000); check("the car's library is not there yet: it waits", phase == OFF && wanted == MAP_TEST && !map_state); the_car.library = 0x100000; run(400); check("and begins when it is", phase == ON);
+  app(1, 0, 0); the_car.library = 0; run(61000); check("it never comes: said after a minute", phase == OFF && !wanted && map_state == RESIZE_OTHER_CAR);
+  app(1, 0, 0); run(400); plug(); run(400); resize_gone(); check("DiPO.exe has ended: off, without a mark", phase == OFF && !wanted && !marks[1]);
+  app(1, 0, 0); run(400); plug(); run(400); resize_end(); check("the app is closed in the first minute: no mark is left", !marks[1] && marks[0]);
+  app(0, 0, 0); map_keep(1); run(400); check("the switch begins it", phase == ON && marks[0]); map_keep(0); plug(); run(400); check("switched off: this one goes on", map_state == MAP_SHOWS && !marks[0]); fail_with = GAUGE_NO_DECODER; run(400); check("but does not come back", phase == OFF);
+  app(1, 0, 0); run(400); plug(); run(2000); gauge_shown = 0; fail_with = GAUGE_NO_DECODER; run(200); decoder_bad = 1; run(10000); check("the decoder cannot begin again: it ends", phase == OFF && map_state == GAUGE_NO_DECODER);
+  printf("%d checks, %d failed\n", checks, fails);
+  return fails != 0;
+}

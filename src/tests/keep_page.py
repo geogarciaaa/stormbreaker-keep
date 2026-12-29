@@ -1,0 +1,8 @@
+"""keep_page.py - the two keys that this version adds to the page. test_page.py runs this at its end."""
+place(4); tell(car=1, live=0, size=2, mapping=0, pictureHeight=0, dim=0, planeMode=0, chip=0, damaged=False, keepMap=0, direct=-1, hold=0); commands.clear()
+check("keep: its key is there, and says no", seen("mapKeep") and part("mapKeep").property("label") == "Keep on: no"); check("keep: no word of Odinforce where the unit has none", not seen("direct"))
+tap("mapKeep"); did("keep: a tap asks for it", (21, 1)); tell(keepMap=1); check("keep: and the key says so", part("mapKeep").property("label") == "Keep on: yes"); commands.clear(); tap("mapKeep"); did("keep: another tap ends it", (21, 0)); tell(keepMap=0); commands.clear()
+tell(direct=0); look("keep, odinforce"); check("odinforce: off", seen("direct") and part("direct").property("label") == "Odinforce: off"); check("odinforce: beside the other key", edge("mapKeep").right() < edge("direct").left())
+rows = [edge(n) for n in ("mapTest", "mapKeep", "largeMap")]; check("keep: nothing lies over anything else", edge("says").bottom() < rows[0].top() and all(a.bottom() < b.top() for a, b in zip(rows, rows[1:])))
+commands.clear(); tap("direct"); did("odinforce: a tap asks for it", (22, 1)); tell(direct=1); check("odinforce: on", part("direct").property("label") == "Odinforce: on"); commands.clear(); tap("direct"); did("odinforce: another tap ends it", (22, 0))
+tell(direct=2); check("odinforce: it did not go well", part("direct").property("label") == "Odinforce: failed"); commands.clear(); tap("direct"); did("odinforce: a tap tries it again", (22, 1)); tell(direct=0, keepMap=0); commands.clear()

@@ -1,0 +1,25 @@
+# Stormbreaker Keep
+
+A changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensus-apps) 0.1.10 for the Volvo Sensus head unit **IHU 3.0**. It shows Maps from your iPhone on the driver display and tries to keep it there.
+
+> [!CAUTION]
+> **No car has run this version yet.** It was tested on a computer only. Try it while parked, at your own risk, and check that your reversing camera still appears before you drive.
+
+## Install
+
+1. In Homebrew, open **Repositories**, tap **Add repository**, and enter this repository as `user/name`.
+2. Install **Stormbreaker Keep**. It takes the place of the original Stormbreaker, because both use the same number.
+3. Restart the head unit. Close Mjolnir and Nemoplay: only one of these apps can run at a time.
+
+To go back, uninstall it and install the original from `mazzarin/sensus-apps`.
+
+## What is different
+
+- **Keep on: yes** starts the driver display with the app. If the display fails, it comes back after 5 to 60 seconds, and CarPlay stays open. It stops after five failures in a row or 30 in all.
+- **Odinforce** (from Mjolnir 0.1.25) draws CarPlay more smoothly. It is off at first. Try it after everything else works.
+
+`src/` has the full source. GitHub builds the package and publishes it only if the tests pass. The logs are in the branch `ci-logs`.
+
+## Licence and credits
+
+GPL-2.0, see `LICENSE`, `src/NOTICE.txt` and `src/licenses`. By mazzarin, with work by kaamo5, Nemoview, Lystic317, aaayd, Salru13, nis057489, sls13n, OpenIHU and FFmpeg. AI wrote most of the code and these changes. No relation to Volvo or Apple.

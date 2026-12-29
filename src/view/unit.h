@@ -1,0 +1,232 @@
+/* unit.h - what the files of Nemoview share. Everything here is C; the window is C++ (shell.cpp). */
+#pragma once
+#include <ihu/ihu.h>
+#include "util.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* ---- log.c ---- */
+enum { LOG_ERROR, LOG_INFO, LOG_DETAIL };
+void log_start(void);                                  /* data\out\view-NNNN.log */
+void log_run(void);                                    /* the thread that writes it */
+void log_sync(void);                                   /* waits until everything is on the disk: before a step that may end badly */
+void log_line(int level, const char *f, ...);          /* from any thread, never waits for the disk */
+#define LOGE(...) log_line(LOG_ERROR, __VA_ARGS__)
+#define LOG(...) log_line(LOG_INFO, __VA_ARGS__)
+#define LOGD(...) log_line(LOG_DETAIL, __VA_ARGS__)
+/* ---- trace.c: the way of each picture, for the log ---- */
+enum { PATH_CAME, PATH_IN, PATH_OUT, PATH_SKIPPED, PATH_DRAW, PATH_SEEN, PATH_FINGER, PATH_WINDOW, PATH_DISK, PATH_DISK_DONE, PATH_BACK, PATH_WAY, PATH_DRAW_OLDER, PATH_UNEVEN };      /* it has come from the iPhone; gone into the
+                                                        * decoder; come out of it; made way for a newer one; is drawn; is on the screen. A finger; our own window is drawn; the log is written to the disk. BACK: the call into the
+                                                        * decoder has come back; WAY: another way of drawing, see ways.c; DRAW_OLDER: like DRAW, but not the newest one; UNEVEN: right
+                                                        * after SEEN, the movement up to that one was too short or too long for the time it took, see ways.c */
+void trace(int what);                                  /* from any thread, never waits */
+void trace_stamp(const void *eight);                   /* the time that comes with a picture, before PATH_CAME */
+void trace_size(unsigned bytes);                       /* of the same picture */
+void trace_watch(unsigned now, int last);              /* judges and writes; the car's thread */
+static inline unsigned screen_steps(unsigned ms) { enum { REFRESHES = 60 }; return (ms * REFRESHES + 500) / 1000; }      /* how many refreshes of the screen that is */
+/* ---- ways.c: which picture is drawn next, and when; and how evenly the movement goes on with that ----
+ * NEWEST: the newest one, at once. SECOND: the second one after the last, so that each step of the movement is as long as the others. ORDER: each one, in their order; for direct.c, which is quick
+ * enough for that. */
+enum { WAY_NEWEST, WAY_SECOND, WAY_ORDER, WAYS };
+int ways_now(void);
+void ways_change(int to);
+void ways_end(void);
+void ways_anew(void);
+void ways_in(unsigned came, unsigned due);             /* a picture goes into the decoder: when it came, when it is to be seen (the same: not known) */
+void ways_refused(void);
+unsigned ways_out(unsigned now);                       /* one comes out: its number */
+void ways_seen(unsigned no, unsigned now);
+int ways_many(unsigned now);                           /* 1: more come out of the decoder than with a map */
+/* ---- direct.c: a picture straight into the display ---- */
+enum { DIRECT_NOT, DIRECT_REFUSED, DIRECT_SOON, DIRECT_ON, DIRECT_SLOW };      /* REFUSED: tried, and it is not to be; SOON: it is compared first; SLOW: it works, but not for each refresh of the screen */
+extern volatile int direct_state;
+void direct_want(int on);                              /* any thread, at any time */
+/* All others by the thread that draws. `ours`: is the plane still up, and nothing on its way to take it down? With 1 the display itself is asked as well: the camera takes it without a word */
+typedef int (*plane_ours)(int closely);
+void direct_begin(void);                               /* before the first picture of a renderer */
+void direct_end(void);                                 /* after the last one: how it went goes into the log */
+/* a picture lies at `at`. readable: may so many bytes be read there? */
+void direct_check(void *renderer, unsigned at, int (*readable)(const u8 *, u32), plane_ours ours);      /* the renderer has just taken that one: is it the same directly? */
+int direct_draw(void *renderer, unsigned at, plane_ours ours);      /* 1: it is seen at the next refresh; 0: the renderer is to draw it; -1: the plane has gone meanwhile, and so the picture is of no use */
+unsigned direct_rest(void);                            /* so many ms after the last one a draw is to begin that is to be seen at the refresh after the next; 0: the renderer draws */
+unsigned direct_seen(plane_ours ours);                 /* waits for that. When it was; 0: it is not known */
+/* ---- box.c: what was done last, for after a restart of the unit ---- */
+void box_start(void);                                  /* tells how the last run ended; data\box.log */
+void box_run(void);                                    /* a thread with a sign of life */
+void box_step(const char *f, ...);                     /* a line for the log that is on the disk when this returns: before a step that may end badly */
+void box_end(void);                                    /* this run ends properly */
+enum { SEEN_VIEW, SEEN_CAR, SEEN_DECODER, SEEN_GRAPH, SEEN_ALL };
+extern volatile u32 box_seen[SEEN_ALL];                /* when these threads last went round */
+#define SEEN(who) (box_seen[who] = GetTickCount())
+
+extern const wchar_t *g_data;                          /* "...\0x000000CA\data\" */
+extern wchar_t g_out[300];                             /* "...\0x000000CA\data\out" */
+extern wchar_t g_base[260];                            /* "...\0x000000CA\" */
+
+typedef struct { int cs[8]; } lock;                    /* CRITICAL_SECTION */
+#define lock_init(l) InitializeCriticalSection(l)
+#define lock_in(l) EnterCriticalSection(l)
+#define lock_out(l) LeaveCriticalSection(l)
+void thread_urgency(int priority);                     /* of the thread that calls it */
+int processors(void);                                  /* how many cores Windows uses; 0: it does not say */
+void processors_busy(char *to, int size);
+typedef struct { DWORD size, usage, id, heap, module, threads, parent; LONG priority; DWORD flags; wchar_t exe[260]; DWORD base, key; } process_entry;      /* PROCESSENTRY32 of toolhelp.dll */
+void log_programs(void);                               /* load.c: which programs, and which of their threads, had the processor since this was asked last. Nothing is changed. On one thread only */
+HANDLE thread_start(const char *name, DWORD (*fn)(void *), void *arg, DWORD stack, int priority);     /* 251: normal; smaller is more urgent */
+void *dll_function(HANDLE dll, const char *name);      /* with a line in the log if it is not there */
+HANDLE dll_load(const char *name);
+extern void *(*copy_fast)(void *, const void *, size_t);    /* the unit's own memcpy */
+void touch_stack(int pages);                           /* before a function with large frames runs on a thread */
+
+/* ---- carplay.c ---- */
+enum { FULL_X = 10, FULL_Y = 56, FULL_W = 748, FULL_H = 856 };       /* the place an app gets in full view */
+enum { HIGH_W = 940, HIGH_H = 1080 };                  /* more points for the same place, see high_size in carplay.c */
+enum { LINK_RIVAL = -3, LINK_OTHER, LINK_CLOSED, LINK_NONE, LINK_READY, LINK_PHONE };
+enum { LIVE_NOT_BACK = -5, LIVE_NO_DECODER, LIVE_NO_PICTURE, LIVE_NO_ANSWER, LIVE_NO_RING, LIVE_NO, LIVE_ASKED, LIVE_YES, LIVE_REJOIN };      /* REJOIN: the iPhone connects once more, for the full size; NOT_BACK: it did not */
+enum { SHOW_NOT, SHOW, SHOW_UNASKED };                 /* UNASKED: the page wants it by itself, without a tap */
+extern volatile int carplay_link;                      /* the unit's CarPlay program: not the one we know, cannot be reached, not found yet, there, there with an iPhone */
+extern volatile int carplay_size;                      /* 0: the unit's own; 1: ours from the next connection on; 2: ours; 3: the unit's own from the next connection on */
+extern volatile int carplay_live;                      /* below 0: why it ended */
+extern volatile int carplay_high;                      /* HIGH_: whether the iPhone is to send the finer picture. NOT: not on this unit; FAILED: off, as it did not go well */
+enum { HIGH_NOT = -1, HIGH_OFF, HIGH_ON, HIGH_FAILED };
+extern volatile int carplay_direct;                    /* CHOICE_: the pictures go into the display directly, see direct.c. NOT: not on this unit; FAILED: off again, as it did not go well */
+enum { CHOICE_NOT = -1, CHOICE_OFF, CHOICE_ON, CHOICE_FAILED };
+void carplay_choose_direct(int on);                    /* from the next opening on. Kept for the next start */
+void carplay_choose_high(int on);                      /* from the iPhone's next connection on. Kept for the next start */
+extern volatile int carplay_again;                     /* 1: a connected iPhone can be made to connect once more, for another picture size, without the cable */
+extern volatile int carplay_hold;                      /* why the page does not go into full view by itself now: 1 the camera or a call has the screen, 2 the last start ended badly; 0: nothing */
+extern volatile int carplay_covered;                   /* 1: the camera or a call has the screen, also after a start that ended badly */
+extern volatile int carplay_x, carplay_y, carplay_w, carplay_h;      /* where the picture is. carplay_w 0: there is none */
+void carplay_start(int opened);                        /* 1: somebody has opened the app, so that full view comes in some seconds */
+void carplay_resize(void);                             /* the full size, for the next iPhone that connects; carplay_start does it too */
+void carplay_show(int on);                             /* SHOW_: it is shown whenever the app is in full view, until SHOW_NOT or until it fails */
+void carplay_full(int on);                             /* whether the app is in full view */
+void carplay_press(void);                              /* a finger has come down on the picture */
+void carplay_end(void);                                /* before the program ends: the unit's own size again */
+#define WRITE_AT_ONCE 0x80000000u                      /* FILE_FLAG_WRITE_THROUGH: for files that have to be there after a crash */
+void carplay_closed(void);                             /* then, after video_end: the filters are gone, or video_failed says that they are not */
+
+void set_start_codes(u8 *p, u32 n);                    /* in place of each unit's length */
+/* ---- resize.c: the tests with the iPhone. One at a time ---- */
+enum { RESIZE_CAR_ENDED = -7, RESIZE_OLD_ONE, RESIZE_NO_PICTURE, RESIZE_NO_ACCESS, RESIZE_NO_ROOM, RESIZE_SOMEONE_ELSE, RESIZE_OTHER_CAR, RESIZE_OFF, RESIZE_WAITS, RESIZE_READY, RESIZE_SWITCHING, RESIZE_SMALL, RESIZE_NO, RESIZE_MUTE, RESIZE_DONE };      /* below 0: why it ended by itself; the page has the words. NO: the iPhone said no; MUTE: it has not answered */
+enum { MAP_ASKED = RESIZE_WAITS + 1, MAP_COMES, MAP_SHOWS, MAP_DONE, MAP_NONE };      /* the map test, whose first states are RESIZE_CAR_ENDED to RESIZE_WAITS as well, and the GAUGE_ ones below 0. ASKED: the iPhone was told of the driver display; SHOWS: its map is there. The last two: the test is over */
+enum { RESIZE_FROZEN = RESIZE_CAR_ENDED - 6 };         /* no picture came any more after a change of the size, until the stream had begun anew. Below the GAUGE_ ones, as the page has one list for both tests */
+extern volatile int resize_state;
+extern volatile int map_state, map_pictures;
+int map_says(void);                                    /* map_state, or that the car's map is not back */
+extern volatile int resize_both;                       /* this iPhone was told the full size and a part of it. So its picture may have the size of the part, and that says nothing about what it was told. Until its session ends */
+typedef struct {
+  HANDLE dipo;
+  u32 library;                                         /* where DipoClient.dll is in DiPO.exe; 0: not the one we know */
+  int (*peek)(u32 at, void *to, u32 bytes), (*poke)(u32 at, const void *from, u32 bytes);
+  int expected;                                        /* a cable is in, and full view waits for the picture */
+  int covered;                                         /* the camera or a call has the screen */
+  u32 pictures, keys;                                  /* how many of CarPlay's own pictures have come in this stream, and how many of them were whole */
+} resize_car;
+int resize_due(void);                                  /* resize_look has something to do */
+int resize_quick(void);                                /* and wants to do it often */
+void resize_look(const resize_car *c);                 /* on the thread of carplay.c, like the next two */
+void resize_glance(u32 pictures, u32 keys);            /* between two of these, whenever carplay.c goes round: right after a change it looks closer. The two are as in resize_car */
+int resize_stuck(void);                                /* 1, once: CarPlay's picture stands still, and its stream has to begin anew. On the thread of carplay.c, like resize_glance */
+void resize_gone(void);                                /* DiPO.exe has ended */
+void resize_end(void);                                 /* before the app ends; takes up to four seconds */
+extern volatile int resize_damaged;                    /* 1: the library's settings were damaged while they waited, so its memory is, until the unit is restarted */
+enum { RESIZE_BY_BUTTON = 2 };
+void resize_turn(int which);                           /* the buttons on the page. 0: off; 1: the resize test; RESIZE_BY_BUTTON: with the iPhone's own button for the size instead of steps */
+void map_turn(int on);                                 /* that of the map test */
+extern volatile int map_keeps;                         /* "Keep driver display on": it begins with the app, and comes back by itself after a failure, see keep.h */
+void map_keep(int on);                                 /* that switch */
+void map_first(int careful);                           /* what the switch was at the last run. careful: the app has ended soon after its last start, so nothing begins by itself */
+void map_zoom(int in);                                 /* 1: the iPhone's map shows less, and larger; 0: more, and smaller */
+void resize_to(int small);                             /* a size by hand, instead of the test's own steps: the page's own two keys beside the iPhone's button */
+int resize_covers(int x, int y);                       /* whether the page has something of its own at this place, counted from the corner of full view. On any thread */
+void resize_seen(int yes);                             /* what the owner says it looked like */
+void map_seen(int yes);
+extern volatile int resize_home;                       /* counts the taps on our icon in CarPlay: the page is to come */
+int resize_patient(void);                              /* the size was tapped for just now: a stream that ends may be about to begin again in the other size, by itself. On the thread of carplay.c */
+int resize_top(int w, int h);                          /* a picture of this size is only the part: it goes to the top of full view as it is, not into its middle and not over all of it */
+/* ---- dim.c: our pictures on the driver display ---- */
+enum { DIM_LEFT = -7, DIM_NO_MEMORY, DIM_NO_PLACE, DIM_STUCK, DIM_NO_ANSWER, DIM_OTHER_DRIVER, DIM_NO_DRIVER, DIM_OFF, DIM_LOOKS, DIM_SHOWS, DIM_ASKS, DIM_BUSY };      /* LEFT: the car's map is not back; ASKS: it is over, and was it seen? BUSY: only from dim_live_open */
+extern volatile int dim_on, dim_state, dim_way;        /* on: a test picture or the iPhone's map has the display; way: how the picture came there, 1 or 2 */
+void dim_start(void);                                  /* the last start may have been ended in the middle of a test */
+void dim_turn(int way);                                /* the button on the page: 1, or 2 for the other way at once; 0 ends it */
+void dim_seen(int yes);                                /* what the driver says */
+int dim_says(void);                                    /* dim_state, or that the display driver does not answer */
+void dim_end(void);                                    /* before the app ends; takes up to three seconds */
+enum { GAUGE_W = 640, GAUGE_H = 384 };                 /* the iPhone's map */
+int dim_live_open(void);                               /* the iPhone's map, for gauge.c */
+enum { DRAW_OVER, DRAW_DONE, DRAW_SAME };              /* dim_live_draw: the car wants its display; it is shown; nothing in it is new, so nothing was done */
+int dim_live_draw(const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, int all_values);      /* all_values: as in h264/decoder.h */
+enum { TOOK_COMPARE, TOOK_REST, TOOK_DRIVER, TOOK_WRITE, TOOK_ALL };
+void dim_live_took(u32 ms[TOOK_ALL]);                  /* for what the time of dim_live_draw went, since this was asked last */
+int dim_live_look(void);
+void dim_live_car(u32 *changes, u32 *led);
+u32 dim_live_share(void);
+const u8 *dim_live_last(void);
+int dim_live_hidden(void);
+void dim_live_over(void);                              /* what the display has of our page over CarPlay, for the log */
+int dim_live_close(void);
+void dim_crash(void);                                  /* for log.c */
+/* ---- convert.c ---- */
+void row_colours(u32 *to, const u8 *y, const u8 *u, const u8 *v, int n, int all_values);      /* n: a multiple of 16 */
+u64 rows_new(const u8 *const now[4], u8 *const was[4], int groups);
+void copy_groups(u32 *to, const u32 *from, u32 pieces);
+void larger_row(u8 *to, const u8 *a, const u8 *b, int quarters, int n);
+enum { MIX_ALL = 128 };
+void mix(u8 *to, const u8 *from, const u8 *with, int share, u32 n);
+/* ---- look.c: how the owner wants the iPhone's map to be ---- */
+enum { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_LARGE, LOOK_DOCK, LOOK_CHOICES };      /* the first three count at once, LARGE from the next map test on, DOCK from the next test with the size on: where CarPlay has its dock, DOCK_ in resize/inside30.h */
+enum { VIEW_BOTH, VIEW_MAP, VIEW_TURN, VIEWS };        /* the map with the next turn, the map alone, the next turn alone */
+void look_choose(int what, int value);                 /* from the page */
+int look_is(int what);
+u32 look_changes(void);                                /* counts them, so that others see that there was one */
+void look_text(char *to, int room);                    /* the address of it, for the iPhone */
+/* ---- gauge.c: decodes the iPhone's map and has it drawn. All but the first three are for the thread of carplay.c ---- */
+enum { GAUGE_LEFT = RESIZE_CAR_ENDED - 5, GAUGE_NO_DISPLAY, GAUGE_NO_PLACE, GAUGE_NO_DECODER };      /* below 0: why it ended. LEFT: the car's map is not back */
+enum { GAUGE_OFF, GAUGE_SHOWS };
+extern volatile int gauge_state, gauge_shown, gauge_needs_whole;      /* shown: how many pictures were drawn; needs_whole: nothing can be shown before a whole picture comes */
+int gauge_begin(void);                                 /* 0: it cannot be */
+void gauge_stream(void);                               /* a new stream begins */
+void gauge_rest(void);                                 /* the iPhone is gone: the car's map comes back, until pictures come again */
+u8 *gauge_room(u32 n);                                 /* where the next picture, of n bytes, is to be written; 0: there is no room */
+void gauge_put(u32 n, int settings);                   /* it is there */
+void gauge_label(int is);                              /* whether the page has its label over CarPlay now */
+void gauge_expect(void);                               /* the iPhone draws again after a pause: if nothing comes soon, the car's map is back until something does */
+extern volatile int gauge_hidden;                      /* the car does not show its map, so nobody sees ours */
+void gauge_lost(void);                                 /* one is missing, in front of the next one */
+void gauge_end(void);
+void gauge_close(void);                                /* before the app ends; takes up to three seconds */
+/* ---- video.c ---- */
+extern volatile int video_failed;                      /* 1: the decoder cannot be had */
+extern volatile int video_opening;                     /* 1: it is being opened, which can take seconds: no picture is overdue yet */
+extern volatile unsigned window_drawn;                 /* how often Qt has drawn the window */
+extern volatile unsigned video_pictures;               /* how many have been decoded */
+void video_start(int width, int height, int crop_x, int crop_y, int crop_w, int crop_h);     /* a new stream */
+void video_push(const u8 *p, u32 n, u32 ts, u32 due, int config);      /* ts: when it came; due: when the iPhone wants it to be seen, or ts */
+int video_room(void);                                  /* how many more video_push takes now */
+int video_plane(void);                                 /* 1: DirectShow draws on the unit's video plane */
+void video_stop(void);
+void video_end(void);                                  /* stop and join decoder/graph cleanup */
+/* the newest picture: planes of w x h bytes and w/2 x h/2 pairs; 0: none. Drawing thread only; it stays valid until the next call. */
+const u8 *video_take(const u8 **uv, int *w, int *h, int *fresh);
+int video_from_graph(const u8 *base, u32 stride, u32 luma_rows);     /* a capture-mode picture from view/graph30.c into the drawing buffers; 0: no room */
+/* The last picture of the video plane stays while the camera has the screen: one copy, which the window draws. */
+int video_keep_may(void);                                            /* 0: not to be tried. Before anything of that memory is touched, be it by asking whether it can be read */
+int video_keep(const u8 *base, u32 stride, u32 luma_rows);           /* graph30.c, before the filters go. base 0: it cannot be read, and an older one does not count any more. 0: none is kept */
+int video_kept(int *x, int *y, int *w, int *h);                      /* 1: there is one; its place on the screen */
+const u8 *video_kept_take(const u8 **uv, int *w, int *h, int *fresh);      /* like video_take */
+extern volatile int video_keeps_none;                                /* 1: the program ended in it once: it is not tried again */
+int carplay_mark(const wchar_t *name, int on);                       /* a file in data\\ that says what was begun; 0: it cannot be written */
+int carplay_marked(const wchar_t *name);                /* is it there? On any thread */
+
+/* ---- screen.c ---- */
+int screen_start(void);
+enum { DRAW_PHONE, DRAW_KEPT };                        /* the iPhone's picture, its last one */
+void screen_place(int x, int y, int w, int h, int what);
+void screen_draw(void);
+extern volatile unsigned screen_drawn;
+
+#ifdef __cplusplus
+}
+#endif

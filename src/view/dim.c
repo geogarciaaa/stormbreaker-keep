@@ -1,0 +1,680 @@
+/* dim.c - what is ours between the gauges: the test picture, Stormbreaker's axe for ten seconds, and the iPhone's map, which gauge.c brings (at the end of this file).
+ * Then the car's own map is there again.
+ *
+ * The unit's display chip has two outputs. Each shows layers, and the chip's registers say for each layer where its picture is in memory, how large it is and where it lies.
+ * Seen in this car on 28 December 2026: one output has the middle screen, the other one layer of 640 x 480 with two pictures of four bytes a dot, as on an IHU 3.2. That is
+ * the car's map between the gauges: the test picture was seen there, the first way. The two ways of the test picture:
+ *   1  our picture goes into the memory of a layer that no output shows, and the map's layer is led there: its two addresses are changed, nothing else. The car goes on drawing its map
+ *      where nobody sees it. (The way of Sensus-CarPlay-Core on a 3.2, core/display.c)
+ *   2  our picture is painted over both pictures of the map's layer. No register is written. For when the first way is refused, or is not seen
+ * The iPhone's map goes the first way, with two pictures of ours in turn: one is on show while the other one is drawn.
+ * Whatever was in the memory before is put back. If the app breaks in the first way, log.c has the layer led back at once (dim_crash); if it is ended by force, its next start does that
+ * (data\\dim-led); so does a restart of the unit.
+ *
+ * The chip itself is not touched. The unit's display driver, DTD1:, reads and writes a register for whoever gives it the register's number: that is how the unit's own GraphicsLib.dll
+ * does it (read in this car's file, December 2026), and it maps pictures through PhysicalMemory.dll, as is done here. Only two registers are ever written: lead(). */
+#include "unit.h"
+
+#define DRIVER L"DTD1:"
+#define DRIVER_VERSION L"11.37"                        /* of the unit's library. The numbers below hold for this one only: another driver is asked for nothing more */
+#define CALL_VERSION 0x12090003u                       /* is the driver of this version? */
+#define CALL_READ 0x8000000Cu                          /* a register's number in, its value out */
+#define CALL_WRITE 0x80000008u                         /* how many; then for each its number, its value, and which bits of it count */
+#define PICTURE L"app\\driver.bin"                     /* DIM_W x DIM_H dots of blue, green, red, 255; made by build.py */
+#define NOTE L"dim-led"
+
+enum { DIM_W = 640, DIM_H = 480, DOT = 4, BYTES = DIM_W * DIM_H * DOT, PAGE = 4096 };
+enum { HOLD_MS = 10000, LOOK_MS = 200, NAP_MS = 20 };  /* so long the picture is there; how often the layer is looked at meanwhile */
+enum { TAKEN_MS = 100, SETTLE_MS = 60, BACK_MOST = 10, AGAIN_MOST = 5 };      /* for the chip to take new addresses over, which it does between two pictures; tries to lead the layer back; how often it is led to ours again if the car takes it back */
+enum { STUCK_MS = 3000 };                              /* so long one answer of the driver may take before the page says that none comes */
+enum { END_MS = 3000 };                                /* so long the end of the app waits until all is put back */
+enum { MIDDLE_W = 768, MIDDLE_H = 1024 };              /* the middle screen */
+
+/* ---- the registers: the driver's numbers for them ---- */
+enum { RULE, ORDER_A, ORDER_B, HEADS };
+static const u16 HEAD[HEADS] = {
+  0x272,                                               /* bit 0: the two orders count, else an old one */
+  0x273, 0x274,                                        /* which layers are on an output: four bits for each place, the layer's number or 0 */
+};
+enum { STATUS = 0x172 };                               /* DSSR. Bit 15 + n: which of layer n's two pictures is on show */
+enum { ORDERS_COUNT = 1 };
+enum { LAYERS = 8, LAYER_1 = 0x197, NEXT_LAYER = 22 };
+enum { MODE, ROW, ALPHA, WIDE, HIGH, AT_X, AT_Y, PICTURE_1, PICTURE_2, PICTURE_3, FROM_X, FROM_Y, PARTS };      /* PnMR, MWR, ALPHAR, DSXR, DSYR, DPXR, DPYR, DSA0R, DSA1R, DSA2R, SPXR, SPYR, in the driver's order */
+enum { KIND_BITS = 0x33, PLAIN = 1 };                  /* of MODE: 16 or 32 bits a dot, and the app says which picture is on show; a layer for video has others */
+
+typedef struct { u32 head[HEADS], status, layer[LAYERS][PARTS]; } setup;
+typedef struct { int layer; u32 at[2]; } place;        /* layer: 0 to 7 */
+
+volatile int dim_on, dim_state, dim_way;
+static volatile int wanted;
+static volatile u32 waits_since;                       /* 0: no call of the driver is under way */
+static HANDLE driver = INVALID_HANDLE_VALUE;
+static BOOL (*control)(HANDLE, DWORD, const void *, DWORD, void *, DWORD, DWORD *, void *);
+
+static int call_driver(u32 what, const void *in, u32 in_bytes, void *out, u32 out_bytes)
+{
+  DWORD got = 0;
+  waits_since = GetTickCount() | 1;
+  int ok = control(driver, what, in, in_bytes, out, out_bytes, out ? &got : 0, 0);
+  waits_since = 0;
+  return ok;
+}
+static int read_one(u32 number, u32 *value)
+{
+  *value = 0;
+  if (call_driver(CALL_READ, &number, sizeof number, value, sizeof *value)) return 1;
+  LOGE("[dim] the display driver does not read register %x, error %u", number, GetLastError());
+  return 0;
+}
+static u32 number_of(int layer, int part) { return (u32)(LAYER_1 + layer * NEXT_LAYER + part); }
+static int read_all(setup *s)
+{
+  int ok = read_one(STATUS, &s->status);
+  for (int i = 0; i < HEADS && ok; i++) ok = read_one(HEAD[i], &s->head[i]);
+  for (int i = 0; i < LAYERS * PARTS && ok; i++) ok = read_one(number_of(i / PARTS, i % PARTS), &s->layer[i / PARTS][i % PARTS]);
+  return ok;
+}
+static int read_place(int layer, u32 at[2]) { return read_one(number_of(layer, PICTURE_1), &at[0]) && read_one(number_of(layer, PICTURE_2), &at[1]); }
+/* The only place where the chip is told something: where the two pictures of a layer are, both at once */
+static int lead(int layer, u32 first, u32 second)
+{
+  enum { TWO = 2, ALL_BITS = -1, ANSWER_WORDS = 4 };
+  struct { u32 count; struct { u32 number, value, bits; } one[TWO]; } say = { TWO, { { number_of(layer, PICTURE_1), first, (u32)ALL_BITS }, { number_of(layer, PICTURE_2), second, (u32)ALL_BITS } } };
+  u32 answer[ANSWER_WORDS] = { 0 };
+  int ok = call_driver(CALL_WRITE, &say, sizeof say, answer, sizeof answer);
+  if (!ok) LOGE("[dim] the display driver does not lead layer %d to %x and %x, error %u", layer + 1, first, second, GetLastError());
+  return ok;
+}
+static volatile int dying;                             /* the app breaks: from now on no thread leads the layer to our pictures */
+static int lead_ours(int layer, u32 first, u32 second) { return !dying && lead(layer, first, second) && !dying; }      /* 0: it has to be led back, as this may have come after dim_crash() */
+static int is_led(int layer, u32 first, u32 second)    /* 1: it is so now; it may take a moment */
+{
+  u32 at[2] = { 0, 0 };
+  for (u32 t = GetTickCount();; Sleep(NAP_MS)) {
+    if (!read_place(layer, at)) return 0;
+    if (at[0] == first && at[1] == second) return 1;
+    if (GetTickCount() - t >= TAKEN_MS) break;
+  }
+  LOG("[dim] layer %d is at %x and %x, not at %x and %x", layer + 1, at[0], at[1], first, second);
+  return 0;
+}
+
+/* ---- which layer ---- */
+static int layer_in(u32 order, int i)                  /* 0 to 7; -1: none is in this place */
+{
+  int n = (int)(order >> (i * 4) & 15);
+  return n >= 1 && n <= LAYERS ? n - 1 : -1;
+}
+static int has(u32 order, int layer) { for (int i = 0; i < LAYERS; i++) if (layer_in(order, i) == layer) return 1; return 0; }
+static int is_middle(const u32 *l) { return l[WIDE] == MIDDLE_W && l[HIGH] == MIDDLE_H; }
+static int has_middle(const setup *s, u32 order) { for (int n = 0; n < LAYERS; n++) if (has(order, n) && is_middle(s->layer[n])) return 1; return 0; }
+static u32 apart(const u32 *l) { return l[PICTURE_1] < l[PICTURE_2] ? l[PICTURE_2] - l[PICTURE_1] : l[PICTURE_1] - l[PICTURE_2]; }
+static int plain(const u32 *l)                         /* two pictures of its own, large enough for ours, four bytes a dot, which the app that draws them changes by itself */
+{
+  return (l[MODE] & KIND_BITS) == PLAIN && !(l[PICTURE_1] % PAGE) && !(l[PICTURE_2] % PAGE) && l[PICTURE_1] && l[PICTURE_2] && l[ROW] == l[WIDE] && !l[FROM_X] && !l[FROM_Y] && apart(l) == l[WIDE] * l[HIGH] * DOT;
+}
+static void fill(place *p, const setup *s, int n) { p->layer = n; p->at[0] = s->layer[n][PICTURE_1]; p->at[1] = s->layer[n][PICTURE_2]; }
+static int find_map(const setup *s, place *p)          /* the output that does not have the middle screen shows one layer, of the size that was seen in this car. Anything else is left alone */
+{
+  u32 a = s->head[ORDER_A], b = s->head[ORDER_B];
+  int in_a = has_middle(s, a), found = 0;
+  if (!(s->head[RULE] & ORDERS_COUNT) || in_a == has_middle(s, b)) return 0;
+  for (int n = 0; n < LAYERS; n++) {
+    if (!has(in_a ? b : a, n)) continue;
+    const u32 *l = s->layer[n];
+    if (found++ || has(in_a ? a : b, n) || l[WIDE] != DIM_W || l[HIGH] != DIM_H || !plain(l)) return 0;
+    fill(p, s, n);
+  }
+  return found;
+}
+static int find_spare(const setup *s, place *p)        /* a layer as large as the middle screen that is on neither output: its memory is there, and nobody sees it */
+{
+  for (int n = LAYERS - 1; n >= 0; n--)
+    if (is_middle(s->layer[n]) && plain(s->layer[n]) && !has(s->head[ORDER_A], n) && !has(s->head[ORDER_B], n)) { fill(p, s, n); return 1; }
+  return 0;
+}
+static void log_layers(const setup *s)
+{
+  LOG("[dim] orders %x and %x (rule %x), status %x", s->head[ORDER_A], s->head[ORDER_B], s->head[RULE], s->status);
+  for (int n = 0; n < LAYERS; n++) {
+    const u32 *l = s->layer[n];
+    int a = has(s->head[ORDER_A], n), b = has(s->head[ORDER_B], n);
+    LOG("[dim] layer %d, %s: %u x %u at %u,%u, from %u,%u, row %u, mode %x, alpha %x, pictures at %x %x %x", n + 1, a && b ? "in both orders" : a ? "in the first order" : b ? "in the second order" : "not on show",
+        l[WIDE], l[HIGH], l[AT_X], l[AT_Y], l[FROM_X], l[FROM_Y], l[ROW], l[MODE], l[ALPHA], l[PICTURE_1], l[PICTURE_2], l[PICTURE_3]);
+  }
+}
+
+/* ---- the memory of pictures. The unit's GraphicsLib.dll has the same two ways, for different pictures ---- */
+enum { MAP_IT = 1, LET_GO = 2, MAP_THERE = 3 };        /* what PhysicalMemory.dll is asked for */
+enum { RESERVE = 0x2000, NO_ACCESS = 1, PIECE = 2 << 20, BY_NUMBER_LOAD = 1671, BY_NUMBER_CALL = 1489 };      /* the least that GraphicsLib.dll reserves; coredll.dll's numbers for the two functions, by which that library has them */
+#define THIS_PROGRAM ((HANDLE)0x42)                    /* GetCurrentProcess() of Windows CE */
+static HANDLE memory;
+static BOOL (*ask_memory)(HANDLE, DWORD, void *, DWORD, void *, DWORD, DWORD *);
+static BOOL (*read_memory)(HANDLE, const void *, void *, DWORD, DWORD *);
+static void *(*reserve)(void *, DWORD, DWORD, DWORD);
+
+static void *function_or_number(HANDLE dll, const char *name, u32 number)
+{
+  void *f = dll_function(dll, name);
+  return f ? f : GetProcAddressW(dll, (const wchar_t *)number);
+}
+static int memory_open(void)
+{
+  if (memory) return 1;
+  HANDLE core = dll_load("coredll.dll");
+  HANDLE (*load)(const wchar_t *) = core ? function_or_number(core, "LoadKernelLibrary", BY_NUMBER_LOAD) : 0;
+  ask_memory = core ? function_or_number(core, "KernelLibIoControl", BY_NUMBER_CALL) : 0;
+  read_memory = dll_function(core, "ReadProcessMemory"); reserve = dll_function(core, "VirtualAlloc");
+  if (!load || !ask_memory || !read_memory || !reserve) return 0;
+  HANDLE m = load(L"PhysicalMemory.dll");
+  if (!m || m == INVALID_HANDLE_VALUE) { LOGE("[dim] the unit's library for its memory cannot be had, error %u", GetLastError()); return 0; }
+  memory = m;
+  return 1;
+}
+static int can_be_read(const u32 *va)                  /* asked through Windows, so that memory which is not there is an answer and not the end of the app */
+{
+  u32 one;
+  DWORD got = 0;
+  return read_memory(THIS_PROGRAM, va, &one, sizeof one, &got) && read_memory(THIS_PROGRAM, va + BYTES / DOT - 1, &one, sizeof one, &got);
+}
+static volatile u32 *map(u32 at, int *how)
+{
+  u32 where[2] = { at, BYTES }, va = 0;
+  *how = MAP_IT;
+  if (ask_memory(memory, MAP_IT, where, sizeof where, &va, sizeof va, 0) && va && can_be_read((const u32 *)va)) return (volatile u32 *)va;
+  LOG("[dim] %x cannot be had the first way: %x, error %u", at, va, GetLastError());
+  if (va) { u32 gone[2] = { va, 0 }; ask_memory(memory, LET_GO, gone, sizeof gone, 0, 0, 0); }
+  u32 there[3] = { (u32)reserve(0, PIECE, RESERVE, NO_ACCESS), at, PIECE };
+  *how = MAP_THERE; va = 0;
+  if (there[0] && ask_memory(memory, MAP_THERE, there, sizeof there, &va, sizeof va, 0) && va && can_be_read((const u32 *)va)) return (volatile u32 *)va;
+  LOGE("[dim] %x cannot be had the second way: %x, error %u", at, va, GetLastError());
+  return 0;
+}
+static void unmap(volatile u32 *va, int how)           /* the second way's memory stays until the app ends, as in GraphicsLib.dll */
+{
+  u32 where[2] = { (u32)va, 0 };
+  if (va && how == MAP_IT) ask_memory(memory, LET_GO, where, sizeof where, 0, 0, 0);
+}
+static u32 *ours, *kept[2];                            /* the test picture; what was there before */
+/* word by word: this memory is not cached, and may not be like other memory for the processor */
+static void to_screen(volatile u32 *to, const u32 *from) { for (u32 i = 0; i < BYTES / DOT; i++) to[i] = from[i]; }
+static void from_screen(u32 *to, const volatile u32 *from) { for (u32 i = 0; i < BYTES / DOT; i++) to[i] = from[i]; }
+static void put_back(volatile u32 *to, const u32 *was, const u32 *mine) { for (u32 i = 0; i < BYTES / DOT; i++) if (to[i] == mine[i]) to[i] = was[i]; }      /* where the car has drawn meanwhile, that stays */
+static u32 differ(const volatile u32 *a, const u32 *b, u32 step) { u32 n = 0; for (u32 i = 0; i < BYTES / DOT; i += step) n += a[i] != b[i]; return n; }
+
+static int load_picture(void)
+{
+  if (ours) return 1;
+  wchar_t path[300];
+  DWORD got = 0;
+  wsprintfW(path, L"%s" PICTURE, g_base);
+  HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+  u32 *p = f == INVALID_HANDLE_VALUE ? 0 : ihu_alloc(BYTES);
+  int ok = p && ReadFile(f, p, BYTES, &got, 0) && got == BYTES;
+  if (!ok) { LOGE("[dim] the test picture cannot be read: %u bytes, error %u", got, GetLastError()); if (p) ihu_free(p); }
+  if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+  if (ok) ours = p;
+  return ok;
+}
+static int have_room(int n) { return kept[n] || (kept[n] = ihu_alloc(BYTES)) != 0; }
+
+/* ---- a note on the disk while the layer is led away: for the next start, if this one is ended by force ---- */
+enum { NOTE_MARK = 0x44494D32 };
+typedef struct { u32 mark, layer, was[2], ours[2], sum; } note;      /* ours: the test picture, twice, or the two pictures of the iPhone's map */
+static note led;                                       /* the newest one; it counts while led_away is 1 */
+static volatile int led_away;
+static u32 sum_of(const note *n) { return n->mark ^ n->layer ^ n->was[0] ^ n->was[1] * 3 ^ n->ours[0] * 5 ^ n->ours[1] * 7; }
+static const wchar_t *path_of(const wchar_t *name) { static wchar_t path[300]; wsprintfW(path, L"%s%s", g_data, name); return path; }      /* for the one thread that has claimed the display */
+static int write_note(const place *p, const u32 our[2])
+{
+  note n = { NOTE_MARK, (u32)p->layer, { p->at[0], p->at[1] }, { our[0], our[1] }, 0 };
+  DWORD done = 0;
+  n.sum = sum_of(&n);
+  HANDLE f = CreateFileW(path_of(NOTE), GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL | WRITE_AT_ONCE, 0);
+  if (f == INVALID_HANDLE_VALUE) { LOGE("[dim] no note can be written, error %u", GetLastError()); return 0; }
+  int ok = WriteFile(f, &n, sizeof n, &done, 0) && done == sizeof n;
+  if (!ok) LOGE("[dim] the note cannot be written: %u bytes, error %u", done, GetLastError());
+  CloseHandle(f);
+  if (ok) { led = n; led_away = 1; }
+  return ok;
+}
+static void forget_note(void) { led_away = 0; DeleteFileW(path_of(NOTE)); }
+static int read_note(note *n)
+{
+  DWORD got = 0;
+  HANDLE f = CreateFileW(path_of(NOTE), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+  if (f == INVALID_HANDLE_VALUE) return 0;
+  int ok = ReadFile(f, n, sizeof *n, &got, 0) && got == sizeof *n && n->mark == NOTE_MARK && n->layer < LAYERS && n->sum == sum_of(n);
+  CloseHandle(f);
+  return ok;
+}
+
+/* ---- the two ways ---- */
+enum { NOT_POSSIBLE, DONE, LEFT };                     /* NOT_POSSIBLE: and all is as it was; LEFT: the layer cannot be led back */
+static int nap(u32 ms)                                 /* 0: it is to end */
+{
+  for (u32 t = GetTickCount(); wanted && GetTickCount() - t < ms;) Sleep(NAP_MS);
+  return wanted;
+}
+static int is_our(u32 at, const u32 our[2]) { return at == our[0] || at == our[1]; }
+static int lead_back(int layer, u32 was[2], const u32 our[2])      /* only where the layer is led to one of `our` now. What the car has set itself meanwhile stays, and is in `was` after this */
+{
+  for (int i = 0; i < BACK_MOST; i++) {
+    u32 at[2] = { our[0], our[0] };
+    if (read_place(layer, at)) for (int k = 0; k < 2; k++) if (!is_our(at[k], our)) was[k] = at[k];
+    if (!is_our(at[0], our) && !is_our(at[1], our)) return 1;
+    lead(layer, was[0], was[1]);
+    if (is_led(layer, was[0], was[1])) return 1;
+  }
+  LOGE("[dim] layer %d cannot be led back to %x and %x", layer + 1, was[0], was[1]);
+  return 0;
+}
+static int read_now(int layer, u32 order[2], u32 at[2]) { return read_one(HEAD[ORDER_A], &order[0]) && read_one(HEAD[ORDER_B], &order[1]) && read_place(layer, at); }
+static int on_show(const u32 order[2], int layer) { return has(order[0], layer) || has(order[1], layer); }
+static void hold_led(place *p, const place *spare)     /* and what the car does meanwhile */
+{
+  const u32 our[2] = { spare->at[0], spare->at[0] };
+  u32 began = GetTickCount(), again = 0, order[2] = { 0, 0 }, at[2] = { 0, 0 };
+  while (nap(LOOK_MS) && GetTickCount() - began < HOLD_MS) {
+    if (!read_now(p->layer, order, at)) return;
+    if (on_show(order, spare->layer)) { LOG("[dim] the car needs layer %d itself: orders %x and %x", spare->layer + 1, order[0], order[1]); return; }
+    if (at[0] == spare->at[0] && at[1] == spare->at[0]) continue;
+    LOG("[dim] the car has led its layer to %x and %x", at[0], at[1]);
+    for (int i = 0; i < 2; i++) if (at[i] != spare->at[0]) p->at[i] = at[i];      /* it wants these from now on */
+    if (again++ >= AGAIN_MOST || !write_note(p, our) || !lead_ours(p->layer, spare->at[0], spare->at[0])) return;
+  }
+}
+static int way_1(place *p, const place *spare)
+{
+  const u32 our[2] = { spare->at[0], spare->at[0] };
+  int how = 0, is = NOT_POSSIBLE;
+  volatile u32 *va = have_room(0) ? map(spare->at[0], &how) : 0;
+  if (!va) return is;
+  from_screen(kept[0], va);
+  box_step("the test picture goes into the memory of layer %d, which nobody sees, at %x", spare->layer + 1, spare->at[0]);
+  to_screen(va, ours);
+  u32 wrong = differ(va, ours, 1);
+  if (wrong) LOGE("[dim] that memory does not keep it: %u dots are wrong", wrong);
+  else if (wanted && write_note(p, our)) {
+    box_step("layer %d is led there, from %x and %x", p->layer + 1, p->at[0], p->at[1]);
+    if (lead_ours(p->layer, spare->at[0], spare->at[0]) && is_led(p->layer, spare->at[0], spare->at[0])) {
+      LOG("[dim] the test picture is on show, way 1");
+      dim_way = 1; dim_state = DIM_SHOWS;
+      hold_led(p, spare);
+      is = DONE;
+    }
+    if (!lead_back(p->layer, p->at, our)) return LEFT;      /* our picture stays where it is, and the note, too */
+    forget_note();
+    LOG("[dim] layer %d is at %x and %x again", p->layer + 1, p->at[0], p->at[1]);
+    Sleep(SETTLE_MS);
+  }
+  put_back(va, kept[0], ours);
+  unmap(va, how);
+  return is;
+}
+static int way_2(const place *p)
+{
+  enum { STEP = 97 };                                  /* every so many dots are enough to see that the car has drawn */
+  volatile u32 *va[2] = { 0, 0 };
+  int how[2] = { 0, 0 }, is = NOT_POSSIBLE;
+  u32 drawn = 0;
+  for (int i = 0; i < 2; i++) if (have_room(i)) va[i] = map(p->at[i], &how[i]);
+  if (va[0] && va[1] && wanted) {
+    for (int i = 0; i < 2; i++) from_screen(kept[i], va[i]);
+    box_step("the test picture is painted over the two pictures of layer %d", p->layer + 1);
+    for (int i = 0; i < 2; i++) to_screen(va[i], ours);
+    LOG("[dim] the test picture is on show, way 2");
+    dim_way = 2; dim_state = DIM_SHOWS;
+    for (u32 began = GetTickCount(), order[2], at[2]; nap(LOOK_MS) && GetTickCount() - began < HOLD_MS;) {
+      if (!read_now(p->layer, order, at)) break;
+      if (!on_show(order, p->layer) || at[0] != p->at[0] || at[1] != p->at[1]) { LOG("[dim] the car shows something else now: orders %x and %x, layer %d at %x and %x", order[0], order[1], p->layer + 1, at[0], at[1]); break; }      /* this memory may be for something else */
+      for (int i = 0; i < 2; i++) if (differ(va[i], ours, STEP)) { drawn++; to_screen(va[i], ours); }
+    }
+    for (int i = 0; i < 2; i++) put_back(va[i], kept[i], ours);
+    LOG("[dim] the two pictures are as they were; the car had drawn %u times meanwhile", drawn);
+    is = DONE;
+  }
+  for (int i = 0; i < 2; i++) unmap(va[i], how[i]);
+  return is;
+}
+
+/* ---- a test ---- */
+static int open_driver(void)                           /* as GraphicsLib.dll opens it; DIM_OFF: it is there */
+{
+  static const wchar_t version[] = DRIVER_VERSION;
+  if (!control) control = dll_function(dll_load("coredll.dll"), "DeviceIoControl");
+  if (!control) return DIM_NO_DRIVER;
+  driver = CreateFileW(DRIVER, GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+  if (driver == INVALID_HANDLE_VALUE) { LOGE("[dim] the display driver cannot be opened, error %u", GetLastError()); return DIM_NO_DRIVER; }
+  if (call_driver(CALL_VERSION, version, sizeof version, 0, 0)) return DIM_OFF;
+  LOG("[dim] the display driver is not of version %S, error %u: it is asked for nothing more", version, GetLastError());
+  return DIM_OTHER_DRIVER;
+}
+static void close_driver(void) { if (driver != INVALID_HANDLE_VALUE) { CloseHandle(driver); driver = INVALID_HANDLE_VALUE; } }
+static int test(int way)                               /* gives what the page says at its end */
+{
+  static setup s;
+  place p, spare;
+  int how = 0, is = NOT_POSSIBLE;
+  if (led_away) return DIM_LEFT;                       /* from before: it could not be led back */
+  if (!read_all(&s)) return DIM_NO_ANSWER;
+  log_layers(&s);
+  if (!find_map(&s, &p)) { LOG("[dim] no second output with one layer of %d x %d", DIM_W, DIM_H); return DIM_NO_PLACE; }
+  LOG("[dim] the map is layer %d, its pictures are at %x and %x", p.layer + 1, p.at[0], p.at[1]);
+  if (!load_picture() || !memory_open()) return DIM_NO_MEMORY;
+  volatile u32 *va = map(p.at[0], &how);
+  if (!va) return DIM_NO_MEMORY;
+  unmap(va, how);
+  if (way == 1 && wanted) {
+    if (find_spare(&s, &spare)) is = way_1(&p, &spare); else LOG("[dim] every layer that would do is in use");
+    if (is == NOT_POSSIBLE && wanted) LOG("[dim] way 1 is not possible: now way 2");
+  }
+  if (is == NOT_POSSIBLE && wanted) is = way_2(&p);
+  if (read_all(&s)) log_layers(&s);
+  return is == LEFT ? DIM_LEFT : !wanted ? DIM_OFF : is == DONE ? DIM_ASKS : DIM_NO_MEMORY;
+}
+static int repair(void)                                /* the last start was ended while the layer was led to our picture */
+{
+  note n;
+  u32 at[2] = { 0, 0 };
+  if (!read_note(&n)) LOG("[dim] the note of an earlier start cannot be read: nothing is done");
+  else {
+    if (!read_place((int)n.layer, at)) return DIM_NO_ANSWER;      /* the note stays for the next start */
+    if (!is_our(at[0], n.ours) && !is_our(at[1], n.ours)) LOG("[dim] an earlier start ended in the test, and the car has its layer again");
+    else if (!lead_back((int)n.layer, n.was, n.ours)) return DIM_LEFT;
+    else LOG("[dim] an earlier start ended in the test: layer %u is led back to %x and %x", n.layer + 1, n.was[0], n.was[1]);
+  }
+  forget_note();
+  return DIM_OFF;
+}
+static DWORD dim_thread(void *way)                     /* 0: only repair */
+{
+  box_step("the display driver is opened");
+  int is = open_driver();
+  if (is == DIM_OFF) is = way ? test((int)way) : repair();
+  close_driver();
+  box_step("the display driver is let go: %d", is);
+  if (!way && is != DIM_OFF) { LOGE("[dim] an earlier start may have left the layer led to our picture, and that cannot be mended now: %d", is); is = DIM_LEFT; }
+  dim_state = is;
+  dim_on = 0;
+  return 0;
+}
+static int claim(void) { int nobody = 0; return __atomic_compare_exchange_n(&dim_on, &nobody, 1, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }      /* the display is for one thing at a time: a test picture, the iPhone's map, or repair() */
+static void begin(int way)
+{
+  HANDLE th = thread_start("driver display", dim_thread, (void *)way, 0, 251);
+  if (th) CloseHandle(th); else { dim_state = DIM_NO_DRIVER; dim_on = 0; }
+}
+
+/* ---- the iPhone's map: gauge.c calls these four, on its own thread ---- */
+#define TRY L"gauge-memory"                            /* a mark on the disk while the unit's library is asked for memory: if the app ends there, it is not asked again */
+#define BLACK 0xFF000000u
+enum { TOP = DIM_H / 12, GROUP = 16, GROUPS = DIM_W / GROUP };      /* what can be seen between the gauges begins this many rows down (Sensus-CarPlay-Core, measured on a 3.2); dots that are written in one go */
+enum { PAIRS = GAUGE_H / 2, ANYWAY = 16, SAME_MS = 100, CHECK_STEP = 97 };      /* rows go in pairs, as two share their colours. One pair of so many is written though nothing of it is new, in case somebody else has been there; so often at least, also if the iPhone sends the same picture again and again; one dot of so many is read back at the beginning */
+#define EVERY_GROUP (((u64)1 << GROUPS) - 1)
+static const u8 SHAPE[] = { MODE, ROW, WIDE, HIGH };   /* what has to stay as it was for our pictures to fit into the car's layer */
+/* Of MODE: which of the layer's two pictures is on show. The car draws into the other one and then changes this, so it does it whenever its own map moves, as in a car that drives. That takes nothing from us: both
+ * addresses are of the same picture of ours. 0.1.4 took it for another shape, and its map ended there (in the car, 28 December 2026) */
+enum { SECOND_ONE = 0x80 };
+static u32 shape_of(u32 value, int part) { return part == MODE ? value & ~(u32)SECOND_ONE : value; }
+enum { REST_MS = 20, TAKEN_SPAN_MS = 60000 };          /* after so long the display has let go of the picture before; if the car takes its layer back more than AGAIN_MOST times, each less than this after the last one, it can have it */
+static struct { void *(*make)(int, int, u32 *), *(*end)(void *); u32 (*where)(void *); } gfx;      /* of the unit's GraphicsLib.dll: a picture that is on no screen, four bytes a dot */
+static u32 *in_it[2];                                  /* what is in our two pictures: that memory is slow to read */
+static u8 *last_one;                                   /* the iPhone's last picture, as it came from the decoder: y, u, v */
+static struct {
+  place map, spare;                                    /* the car's layer, and the one whose memory is used, if it is not our own */
+  u32 at[2], round[2], shape[sizeof SHAPE], taken, taken_at, looked_at, last, written, all;
+  volatile u32 *va[2];
+  void *own[2];
+  u64 due[2][PAIRS];                                   /* what is new since this picture of ours was drawn, a bit for each group */
+  u32 took[TOOK_ALL];
+  int how[2], borrowed, next, hidden, first, counted, told_so, all_values;      /* counted: that the car has taken its layer back, until it is led to ours again */
+  u32 mode, changes, led;                              /* the layer's MODE at the last look; how often the car has shown its other picture, and how often it has set its addresses, since that was asked last. Seen by chance: at least */
+} live;
+
+static int own_memory(void)                            /* from the unit's library: nobody else draws there. Only if no layer is free: when the app is ended by force this memory goes, and the display would still show it */
+{
+  enum { ABOUT_WORDS = 6 };
+  if (GetFileAttributesW(path_of(TRY)) != INVALID_FILE_ATTRIBUTES) { LOG("[dim] an earlier start ended while it asked the unit for memory: not asked again"); return 0; }
+  HANDLE g = dll_load("GraphicsLib.dll");
+  if (!g) return 0;
+  gfx.make = dll_function(g, "NGFX_CreatePixmapSurface"); gfx.end = dll_function(g, "NGFX_DeletePixmapSurface"); gfx.where = dll_function(g, "?GetCurrent3DRenderAddress@NSurface@@QAAKXZ");
+  if (!gfx.make || !gfx.end || !gfx.where || !carplay_mark(TRY, 1)) return 0;
+  for (int i = 0; i < 2; i++) {
+    u32 about[ABOUT_WORDS] = { 0 };
+    live.own[i] = gfx.make(DIM_W, DIM_H, about);
+    live.at[i] = live.own[i] ? gfx.where(live.own[i]) : 0;
+  }
+  carplay_mark(TRY, 0);
+  LOG("[dim] memory of our own at %x and %x", live.at[0], live.at[1]);
+  return live.at[0] && live.at[1] && !(live.at[0] % PAGE) && !(live.at[1] % PAGE) && (live.at[0] < live.at[1] ? live.at[1] - live.at[0] : live.at[0] - live.at[1]) >= BYTES;
+}
+static int map_both(void) { for (int i = 0; i < 2; i++) if (!(live.va[i] = map(live.at[i], &live.how[i]))) return 0; return 1; }
+static int make_black(void)                            /* and does that memory keep what is written to it? */
+{
+  u32 wrong = 0;
+  for (int i = 0; i < 2; i++) {
+    for (u32 d = 0; d < BYTES / DOT; d++) in_it[i][d] = BLACK;
+    to_screen(live.va[i], in_it[i]);
+    wrong += differ(live.va[i], in_it[i], CHECK_STEP);
+  }
+  if (wrong) LOGE("[dim] that memory does not keep what is written to it: %u dots are wrong", wrong);
+  return !wrong;
+}
+static void let_go(void)                               /* and a borrowed layer has its pictures again */
+{
+  for (int i = 0; i < 2; i++) {
+    if (live.borrowed) put_back(live.va[i], kept[i], in_it[i]);
+    unmap(live.va[i], live.how[i]); live.va[i] = 0;
+    if (live.own[i]) { gfx.end(live.own[i]); live.own[i] = 0; }
+  }
+  live.borrowed = 0;
+}
+static int borrow(const setup *s)                      /* the two pictures of a layer that nobody sees: the test picture was there, in this car */
+{
+  if (!find_spare(s, &live.spare)) { LOG("[dim] every layer that would do is in use"); return 0; }
+  LOG("[dim] the memory of layer %d is used, at %x and %x", live.spare.layer + 1, live.spare.at[0], live.spare.at[1]);
+  for (int i = 0; i < 2; i++) live.at[i] = live.spare.at[i];
+  if (!have_room(0) || !have_room(1) || !map_both()) return 0;
+  for (int i = 0; i < 2; i++) from_screen(kept[i], live.va[i]);
+  live.borrowed = 1;
+  return 1;
+}
+static int find_room(void)
+{
+  static setup s;
+  if (!read_all(&s)) return DIM_NO_ANSWER;
+  log_layers(&s);
+  if (!find_map(&s, &live.map)) { LOG("[dim] no second output with one layer of %d x %d", DIM_W, DIM_H); return DIM_NO_PLACE; }
+  for (int i = 0; i < 2; i++) if (!in_it[i] && !(in_it[i] = ihu_alloc(BYTES))) return DIM_NO_MEMORY;
+  if (!last_one && !(last_one = ihu_alloc(GAUGE_W * GAUGE_H * 3 / 2))) return DIM_NO_MEMORY;
+  if (!memory_open()) return DIM_NO_MEMORY;
+  for (u32 i = 0; i < sizeof SHAPE; i++) live.shape[i] = shape_of(s.layer[live.map.layer][SHAPE[i]], SHAPE[i]);
+  live.mode = s.layer[live.map.layer][MODE];
+  if (borrow(&s) && make_black()) return DIM_OFF;
+  let_go();
+  return own_memory() && map_both() && make_black() ? DIM_OFF : DIM_NO_MEMORY;
+}
+int dim_live_open(void)                                /* DIM_OFF: it can begin, and dim_live_close has to come at the end; anything else: why not */
+{
+  if (!claim()) return DIM_BUSY;
+  if (led_away) { dim_on = 0; return DIM_LEFT; }       /* from before: it could not be led back */
+  memset(&live, 0, sizeof live);
+  live.first = 1;
+  for (int i = 0; i < 2; i++) for (int r = 0; r < PAIRS; r++) live.due[i][r] = EVERY_GROUP;
+  box_step("the display driver is opened for the iPhone's map");
+  int is = open_driver();
+  if (is == DIM_OFF) is = find_room();
+  if (is != DIM_OFF) dim_live_close();
+  return is;
+}
+static int same_shape(void)
+{
+  for (u32 i = 0, is; i < sizeof SHAPE; i++) {
+    if (!read_one(number_of(live.map.layer, SHAPE[i]), &is)) return 0;
+    if (shape_of(is, SHAPE[i]) != live.shape[i]) { LOG("[dim] the car has made something else of layer %d: %x instead of %x at %d", live.map.layer + 1, is, live.shape[i], SHAPE[i]); return 0; }
+    if (SHAPE[i] != MODE || is == live.mode) continue;
+    if (!live.told_so++) LOG("[dim] the car shows its other picture of layer %d, mode %x: its own map moves. Both lead to ours", live.map.layer + 1, is);
+    live.mode = is; live.changes++;
+  }
+  return 1;
+}
+static int still_ours(int again)                       /* 0: the car wants its layer, or the memory of ours, more than we do. again: what the car has set does not count once more, only what is new since the last look */
+{
+  u32 order[2] = { 0, 0 }, at[2] = { 0, 0 }, t = GetTickCount(), changed = 0;
+  live.looked_at = t;
+  if (!read_now(live.map.layer, order, at) || !same_shape()) return 0;
+  if (live.borrowed && on_show(order, live.spare.layer)) { LOG("[dim] the car needs layer %d itself: orders %x and %x", live.spare.layer + 1, order[0], order[1]); return 0; }
+  int hidden = !on_show(order, live.map.layer);
+  if (hidden != live.hidden) LOG("[dim] the car %s its map: orders %x and %x", hidden ? "hides" : "shows", order[0], order[1]);
+  live.hidden = hidden;
+  for (int i = 0; i < 2; i++) if (!is_our(at[i], live.at) && !((again || live.first || live.counted) && at[i] == live.map.at[i])) { live.map.at[i] = at[i]; changed = 1; }      /* it wants these from now on */
+  if (!changed || live.first) return 1;                /* the note comes with the first picture */
+  if (live.counted) return write_note(&live.map, live.at);
+  live.counted = 1; live.led++;
+  if (t - live.taken_at > TAKEN_SPAN_MS) live.taken = 0;
+  live.taken_at = t;
+  LOG("[dim] the car has led its layer to %x and %x", at[0], at[1]);
+  return live.taken++ < AGAIN_MOST && write_note(&live.map, live.at);
+}
+static u32 took(int what, u32 since) { u32 t = GetTickCount(); live.took[what] += t - since; return t; }
+static int something_new(const u8 *y, const u8 *u, const u8 *v, int row, int uv_row)
+{
+  u8 *const y_was = last_one, *const u_was = y_was + GAUGE_W * GAUGE_H, *const v_was = u_was + GAUGE_W * GAUGE_H / 4;
+  u64 any = 0;
+  for (int r = 0; r < PAIRS; r++) {
+    const u8 *const now[] = { y + 2 * r * row, y + (2 * r + 1) * row, u + r * uv_row, v + r * uv_row };
+    u8 *const was[] = { y_was + 2 * r * GAUGE_W, y_was + (2 * r + 1) * GAUGE_W, u_was + r * GAUGE_W / 2, v_was + r * GAUGE_W / 2 };
+    u64 is = rows_new(now, was, GROUPS);
+    live.due[0][r] |= is; live.due[1][r] |= is; any |= is;
+  }
+  return any != 0;
+}
+static void draw_row(int n, u32 r, u64 which, const u8 *y, const u8 *u, const u8 *v)      /* its groups with a bit in `which` */
+{
+  u32 at = (TOP + r) * DIM_W;
+  for (u32 g = 0, e; g < GROUPS; g = e + 1) {
+    for (e = g; e < GROUPS && which >> e & 1; e++) ;
+    if (e == g) continue;
+    row_colours(in_it[n] + at + g * GROUP, y + g * GROUP, u + g * GROUP / 2, v + g * GROUP / 2, (int)((e - g) * GROUP), live.all_values);
+    copy_groups((u32 *)live.va[n] + at + g * GROUP, in_it[n] + at + g * GROUP, e - g);
+    live.written += e - g;
+  }
+}
+int dim_live_draw(const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, int all_values)      /* GAUGE_W x GAUGE_H dots. Gives DRAW_ */
+{
+  int n = live.next, layer = live.map.layer;
+  u32 t = GetTickCount();
+  int is_new = something_new(y, u, v, row, uv_row);
+  live.all += GAUGE_H * GROUPS; live.all_values = all_values;
+  t = took(TOOK_COMPARE, t);
+  if (!is_new && !live.first && t - live.last < SAME_MS) return DRAW_SAME;      /* what is on show has all of it */
+  u32 turn = live.round[n]++ % ANYWAY;
+  if (!live.first && t - live.last < REST_MS) Sleep(REST_MS - (t - live.last));
+  t = took(TOOK_REST, t);
+  if (!still_ours(0)) return DRAW_OVER;
+  t = took(TOOK_DRIVER, t);
+  for (u32 r = 0; r < PAIRS; r++) {
+    u64 which = r % ANYWAY == turn ? EVERY_GROUP : live.due[n][r];
+    if (!which) continue;
+    live.due[n][r] = 0;
+    for (u32 k = 0; k < 2; k++) draw_row(n, 2 * r + k, which, y + (2 * r + k) * (u32)row, u + r * (u32)uv_row, v + r * (u32)uv_row);
+  }
+  __sync_synchronize();                                /* all of it is in the memory before the display is led there */
+  t = took(TOOK_WRITE, t);
+  if (!still_ours(1)) return DRAW_OVER;                /* once more: the car may have set its addresses while this was drawn, and they would be lost */
+  if (live.first && !write_note(&live.map, live.at)) return DRAW_OVER;
+  if (live.first) box_step("layer %d is led to the iPhone's map, from %x and %x", layer + 1, live.map.at[0], live.map.at[1]);
+  if (!lead_ours(layer, live.at[n], live.at[n]) || (live.first && !is_led(layer, live.at[n], live.at[n]))) return DRAW_OVER;
+  live.first = live.counted = 0; live.next = !n;
+  live.last = took(TOOK_DRIVER, t);
+  return DRAW_DONE;
+}
+void dim_live_took(u32 ms[TOOK_ALL]) { memcpy(ms, live.took, sizeof live.took); memset(live.took, 0, sizeof live.took); }
+int dim_live_look(void) { return GetTickCount() - live.looked_at < LOOK_MS || still_ours(1); }      /* between two pictures. 0: it is over */
+void dim_live_car(u32 *changes, u32 *led)              /* what the car has done with its layer since this was asked last, at least: shown its other picture, set its addresses */
+{
+  *changes = live.changes; *led = live.led;
+  live.changes = live.led = 0;
+}
+const u8 *dim_live_last(void) { return live.first ? 0 : last_one; }      /* what is between the gauges now: y, u, v, without gaps; 0: nothing of ours yet */
+int dim_live_hidden(void) { return live.hidden; }      /* at the last look the car did not show its map, and so not ours either */
+u32 dim_live_share(void)                               /* of 100 dots so many were written since this was asked last */
+{
+  enum { HUNDRED = 100 };
+  u32 share = live.all / HUNDRED ? live.written / (live.all / HUNDRED) : 0;
+  live.written = live.all = 0;
+  return share;
+}
+/* The page's label is drawn over CarPlay's picture, and the owner saw nothing of it. The page's layer lies above the one with the picture (the orders, 28 December 2026). So is the label in that layer's memory, or not?
+ * Not there: the unit does not put our window into it. There: the chip does not show it. Nothing is written */
+void dim_live_over(void)
+{
+  enum { PAGE = 0, SIDE = 16, LOOKS_MOST = 6 };        /* the layer; so many dots each way are looked at; and so often, until the app ends */
+  static int looks;
+  static const struct { const char *what; u32 x, y; } SPOT[] = { { "our label", 524, 76 }, { "CarPlay", 300, 200 }, { "the unit's own bar", 376, 20 } };      /* on the whole screen */
+  enum { SPOTS = sizeof SPOT / sizeof *SPOT };
+  static const u8 WANTED[] = { MODE, ROW, ALPHA, WIDE, HIGH, AT_X, AT_Y };
+  u32 order[2] = { 0, 0 }, at[2] = { 0, 0 }, is[PARTS] = { 0 };
+  if (looks >= LOOKS_MOST || !read_now(PAGE, order, at)) return;
+  looks++;
+  for (u32 i = 0; i < sizeof WANTED; i++) if (!read_one(number_of(PAGE, WANTED[i]), &is[WANTED[i]])) return;
+  LOG("[over] orders %x and %x; layer %d: %u x %u at %u,%u, row %u, mode %x, alpha %x, pictures at %x and %x", order[0], order[1], PAGE + 1, is[WIDE], is[HIGH], is[AT_X], is[AT_Y], is[ROW], is[MODE], is[ALPHA], at[0], at[1]);
+  if (is[WIDE] != MIDDLE_W || is[HIGH] != MIDDLE_H || is[ROW] != MIDDLE_W || is[AT_X] || is[AT_Y] || (is[MODE] & KIND_BITS) != PLAIN) { LOG("[over] this is not the layer that the page was in"); return; }
+  for (int n = 0; n < 2; n++) {
+    int how;
+    volatile u32 *va = map(at[n], &how);
+    if (!va) return;
+    for (u32 s = 0; s < SPOTS; s++) {
+      u32 solid = 0, first = va[SPOT[s].y * MIDDLE_W + SPOT[s].x];
+      for (u32 k = 0; k < SIDE * SIDE; k++) solid += va[(SPOT[s].y + k / SIDE) * MIDDLE_W + SPOT[s].x + k % SIDE] >> 24 != 0;
+      LOG("[over] picture %d, %s: %u of %u dots are not see-through, the first is %08x", n + 1, SPOT[s].what, solid, SIDE * SIDE, first);
+    }
+    unmap(va, how);
+    if (how == MAP_THERE) looks = LOOKS_MOST;          /* had this way it stays until the app ends: once is enough */
+  }
+}
+int dim_live_close(void)                               /* 0: the car's map is not back. Then our two pictures stay where they are, and the note, too */
+{
+  int is_back = 1;
+  if (led_away) {
+    is_back = lead_back(live.map.layer, live.map.at, live.at);
+    if (is_back) { forget_note(); box_step("layer %d is the car's again, at %x and %x", live.map.layer + 1, live.map.at[0], live.map.at[1]); Sleep(SETTLE_MS); }
+  }
+  if (is_back) let_go();
+  close_driver();
+  dim_on = 0;
+  return is_back;
+}
+void dim_crash(void)                                   /* the app is about to end, on any thread: the layer goes back as fast as possible */
+{
+  static volatile int busy;
+  dying = 1;
+  if (!led_away || busy || driver == INVALID_HANDLE_VALUE) return;
+  busy = 1;
+  lead((int)led.layer, led.was[0], led.was[1]);
+  busy = 0;
+}
+
+/* ---- for the page, on its thread ---- */
+void dim_start(void) { if (GetFileAttributesW(path_of(NOTE)) != INVALID_FILE_ATTRIBUTES && claim()) begin(0); }
+void dim_turn(int way)
+{
+  if (!way) wanted = 0;
+  if (!way || carplay_live > LIVE_NO || !claim()) return;      /* one at a time: the one before may still be on its way out. And not under CarPlay's picture */
+  wanted = 1; dim_state = DIM_LOOKS; dim_way = 0;
+  begin(way == 2 ? 2 : 1);
+}
+void dim_seen(int yes) { LOG("[dim] the owner %s the test picture, way %d", yes ? "HAS SEEN" : "has NOT seen", dim_way); }
+int dim_says(void)
+{
+  u32 since = waits_since;
+  return since && (int)(GetTickCount() - since) > STUCK_MS ? DIM_STUCK : dim_state;
+}
+void dim_end(void)
+{
+  wanted = 0;
+  if (led_away && claim()) begin(0);                   /* it could not be led back: once more, before our memory goes with the app */
+  for (u32 t = GetTickCount(); dim_on && GetTickCount() - t < END_MS;) Sleep(NAP_MS);
+  if (dim_on) LOGE("[dim] the display driver has not answered yet");
+}

@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""break_dim.py [number ...] - breaks view/dim.c, or a place where it is called, on purpose, one at a time in a copy of the app, and sees whether a story in dim_stories.py notices."""
+import break_resize
+
+D, H, M = "view/dim.c", "view/shell.cpp", "view/main.cpp"
+break_resize.STORIES = ("dim_stories.py", r"(?m)^def (dim\w*)\(\):")
+break_resize.BREAKS = [
+    # what it may touch
+    (D, "if (call_driver(CALL_VERSION, version, sizeof version, 0, 0)) return DIM_OFF;", "return DIM_OFF;", "any version of the driver is taken"),
+    (D, '#define DRIVER_VERSION L"11.37"', '#define DRIVER_VERSION L"11.38"', "another version is expected"),
+    (D, "#define CALL_WRITE 0x80000008u", "#define CALL_WRITE 0x80000004u", "the call for one register with what is meant for two"),
+    (D, "NEXT_LAYER = 22", "NEXT_LAYER = 23", "the next layer's registers are looked for in the wrong place"),
+    (D, "{ number_of(layer, PICTURE_2), second,", "{ number_of(layer, PICTURE_3), second,", "it writes another register"),
+    (D, "(u32)ALL_BITS } } };", "0 } } };", "the second address does not count"),
+    (D, "!(s->head[RULE] & ORDERS_COUNT) || ", "", "it does not see that the orders do not count"),
+    (D, "in_a == has_middle(s, b)", "0", "it guesses although the middle screen is on both outputs or on none"),
+    (D, "if (!has(in_a ? b : a, n)) continue;", "if (!has(a, n)) continue;", "it takes the first order for the driver display's, whatever is there"),
+    (D, "found++ || ", "found++ > 9 || ", "one of two layers is taken"),
+    (D, " || has(in_a ? a : b, n)", "", "a layer that the middle screen has too is taken"),
+    (D, "|| l[WIDE] != DIM_W ", "", "a layer of another width is taken"),
+    (D, " || !plain(l)) return 0;", ") return 0;", "any kind of picture is taken"),
+    (D, "(l[MODE] & KIND_BITS) == PLAIN && ", "", "a layer for video is taken"),
+    (D, " && l[ROW] == l[WIDE]", "", "rows of another length are taken"),
+    (D, " && !l[FROM_X] && !l[FROM_Y]", "", "a layer that begins inside its picture is taken"),
+    (D, " && apart(l) == l[WIDE] * l[HIGH] * DOT", "", "pictures that are too close are taken"),
+    (D, "&& l[PICTURE_1] && l[PICTURE_2] ", "", "(second line of defence: a picture at 0 is not the right distance from the other one either)"),
+    (D, " && !has(s->head[ORDER_A], n) && !has(s->head[ORDER_B], n)", "", "a layer that is on show gives its memory"),
+    (D, " && can_be_read((const u32 *)va)) return (volatile u32 *)va;\n  LOG(", ") return (volatile u32 *)va;\n  LOG(", "memory that is not there is touched, first way"),
+    # the picture, and all back again
+    (D, "  to_screen(va, ours);\n  u32 wrong", "  u32 wrong", "our picture is not there"),
+    (D, "if (lead_ours(p->layer, spare->at[0], spare->at[0]) && is_led(p->layer, spare->at[0], spare->at[0])) {", "if (lead_ours(p->layer, spare->at[0], spare->at[0])) {", "a driver that says yes and does nothing is believed"),
+    (D, "    if (!lead_back(p->layer, p->at, our)) return LEFT;", "", "the layer is not led back"),
+    (D, "if (!lead_back(p->layer, p->at, our)) return LEFT;", "lead_back(p->layer, p->at, our);", "that it is not back is not said"),
+    (D, "  put_back(va, kept[0], ours);\n", "", "what was in the spare memory is lost"),
+    (D, "if (to[i] == mine[i]) to[i] = was[i];", "to[i] = was[i];", "what the car has drawn meanwhile is lost"),
+    (D, "    for (int i = 0; i < 2; i++) put_back(va[i], kept[i], ours);\n", "", "the car's two pictures are lost"),
+    (D, "for (int i = 0; i < 2; i++) from_screen(kept[i], va[i]);", "from_screen(kept[0], va[0]);", "only one of them is kept"),
+    (D, "if (at[i] != spare->at[0]) p->at[i] = at[i];", "", "what the car wants meanwhile is forgotten"),
+    (D, "if (on_show(order, spare->layer))", "if (0)", "the car cannot have its spare layer"),
+    (D, "again++ >= AGAIN_MOST || ", "", "it fights with the car for the layer"),
+    (D, "    if (at[0] == spare->at[0] && at[1] == spare->at[0]) continue;\n", "    continue;\n", "the car's map comes over ours, and it is not noticed"),
+    (D, " if (differ(va[i], ours, STEP)) { drawn++; to_screen(va[i], ours); }", " ;", "the same for the second way"),
+    (D, "nap(LOOK_MS) && GetTickCount() - began < HOLD_MS) {", "nap(LOOK_MS)) {", "the first way never ends"),
+    (D, "nap(LOOK_MS) && GetTickCount() - began < HOLD_MS;)", "nap(LOOK_MS);)", "nor the second"),
+    (D, "if (is == NOT_POSSIBLE && wanted) is = way_2(&p);", "", "the second way does not follow"),
+    (D, "for (int k = 0; k < 2; k++) if (!is_our(at[k], our)) was[k] = at[k];", ";", "one address that the car has set meanwhile is lost"),
+    (D, "    if (!is_our(at[0], our) && !is_our(at[1], our)) return 1;\n", "", "what the car has set itself is written once more"),
+    (D, "if (!on_show(order, p->layer) || at[0] != p->at[0] || at[1] != p->at[1])", "if (at[0] != p->at[0] || at[1] != p->at[1])", "the second way goes on when the layer is off the display"),
+    (D, "if (!on_show(order, p->layer) || at[0] != p->at[0] || at[1] != p->at[1])", "if (!on_show(order, p->layer))", "it paints memory that is not the map's any more"),
+    (D, "if (!read_place((int)n.layer, at)) return DIM_NO_ANSWER;", "if (!read_place((int)n.layer, at)) return DIM_OFF;", "a repair that is not possible is not said"),
+    # the note, for a start after a forced end
+    (D, "else if (wanted && write_note(p, our)) {", "else if (wanted) {", "there is no note"),
+    (D, "    forget_note();\n    LOG(\"[dim] layer", "    LOG(\"[dim] layer", "the note stays"),
+    (D, "if (!is_our(at[0], n.ours) && !is_our(at[1], n.ours))", "if (0)", "(second line of defence: lead_back does not touch what the car has set itself either)"),
+    (D, "&& n->mark == NOTE_MARK && n->layer < LAYERS && n->sum == sum_of(n)", "", "any note is believed"),
+    (D, "else if (!lead_back((int)n.layer, n.was, n.ours)) return DIM_LEFT;", "else if (!lead_back((int)n.layer, n.was, n.ours)) ;", "the note goes, although the layer is not back"),
+    (D, "is = DIM_LEFT; }", "is = DIM_OFF; }", "the page does not hear of that"),
+    (M, "  dim_start();\n", "", "the next start does not look for the note"),
+    # beginning and ending
+    (D, "static int claim(void) { int nobody = 0; return ", "static int claim(void) { int nobody = 0; dim_on = 0; return ", "two tests at once"),
+    (D, "if (!way || carplay_live > LIVE_NO || !claim()) return;", "if (!way || !claim()) return;", "it begins under the iPhone's picture"),
+    (D, "begin(way == 2 ? 2 : 1);", "begin(1);", "the second way cannot be had by itself"),
+    (D, "  if (!way) wanted = 0;\n", "", "a tap does not end it"),
+    (D, "{ CloseHandle(driver); driver = INVALID_HANDLE_VALUE; }", "driver = INVALID_HANDLE_VALUE;", "the driver is not let go"),
+    (D, "if (!read_all(&s)) return DIM_NO_ANSWER;\n  log_layers(&s);\n  if (!find_map(&s, &p))", "read_all(&s);\n  log_layers(&s);\n  if (!find_map(&s, &p))", "a refused register is not said"),
+    (D, "return since && (int)(GetTickCount() - since) > STUCK_MS ? DIM_STUCK : dim_state;", "return since ? dim_state : dim_state;", "a driver that does not answer is not said"),
+    (D, "  waits_since = 0;\n", "", "a driver that is only slow is said not to answer"),
+    (D, "dim_on && GetTickCount() - t < END_MS;", "dim_on;", "the app waits for the driver for ever when it ends"),
+    (M, "  dim_end();\n", "", "the app ends in the middle of it"),
+    (H, "    else if (what == 9) dim_turn(v);\n", "", "the button does nothing"),
+    (H, "    else if (what == 10) dim_seen(v);\n", "", "the answer is not in the log"),
+    (H, ' set("dim", dim_says());', "", "the page hears nothing"),
+    (H, ' set("dimWay", dim_way);', "", "nor which way it was"),
+]
+
+if __name__ == "__main__": break_resize.main()

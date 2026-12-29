@@ -1,0 +1,63 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: docker/setup-qemu-action@v3
+      - name: Tools
+        run: |
+          pip install ziglang pillow "unicorn>=2" PySide6
+          sudo apt-get update -q
+          sudo apt-get install -yq libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+          git clone -q https://github.com/aaayd/SPAppstore /tmp/store
+          git -C /tmp/store checkout -q 54403ef9085d997f436f93b4ebe7d5db8c5a9a97
+          mkdir -p /tmp/logs
+      - name: Build
+        working-directory: src
+        run: set -o pipefail; python build.py 2>&1 | tee /tmp/logs/build.txt
+      - name: Keep the driver display on
+        working-directory: src
+        run: set -o pipefail; python tests/keep.py 2>&1 | tee /tmp/logs/keep.txt
+      - name: Picture, smooth drawing and log (x86 and ARM code)
+        working-directory: src
+        run: set -o pipefail; python tests/graph30.py 2>&1 | tee /tmp/logs/graph30.txt
+      - name: The page and its buttons
+        working-directory: src
+        run: set -o pipefail; python tests/test_page.py /tmp/logs/page 2>&1 | tee /tmp/logs/page.txt
+      - name: Make the package and check it as Homebrew does
+        run: |
+          set -o pipefail
+          V=$(sed -n 's/^VersionName *= *\([^ ;]*\).*/\1/p' src/app.conf)
+          if [ -f "packages/0x000000CC-$V.zip" ]; then echo "$V is there already: nothing new to publish"; else
+          python /tmp/store/tools/repo-tool.py add . src/build/pkg --name "Stormbreaker Keep" --version "$V" --author "mazzarin, changed" --ihu 3.0 --icon src/build/pkg/icon.png --summary "Test app: iPhone Maps on the driver display, kept on. Changed Stormbreaker 0.1.10. No car has run it yet. Test it while parked."
+          fi
+          python /tmp/store/tools/repo-tool.py check . 2>&1 | tee /tmp/logs/check.txt
+      - name: The app itself in an emulator (for information, parts of it need a file of the car)
+        if: always()
+        continue-on-error: true
+        working-directory: src
+        run: |
+          cp -r build /tmp/build-real
+          NEMFAKEGRAPH=1 python build.py > /dev/null 2>&1
+          timeout 2400 python tests/test_unit.py > /tmp/logs/unit.txt 2>&1; tail -40 /tmp/logs/unit.txt
+      - name: Publish
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add spappstore.json packages images 2>/dev/null || git add spappstore.json packages
+          git diff --cached --quiet || { git commit -qm "Publish the package that this build made and tested"; git push; }
+      - name: Keep the test logs
+        if: always()
+        run: |
+          cd /tmp/logs && git init -q -b ci-logs && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "logs of $GITHUB_SHA" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ci-logs
