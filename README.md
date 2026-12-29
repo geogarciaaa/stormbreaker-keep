@@ -41,8 +41,8 @@ Only one of these apps can run at a time: Storm Keep, Stormbreaker, Mjolnir or N
 ## What was changed
 
 **0.1.10-look5**
-- After a phone call, full view and CarPlay come back by themselves.
-- **Driver map shows**: "Map and turn" works again after "Turn only".
+- After a phone call, full view and CarPlay should come back by themselves. No car has confirmed it yet.
+- **Driver map shows**: "Map and turn" should work again after "Turn only". No car has confirmed it yet.
 
 **0.1.10-look4**
 - The page shows the real pictures a second, and whether Smoother CarPlay was active.
