@@ -1,0 +1,143 @@
+/* tests/made_test.c - pictures of our own between those of the iPhone (view/between.c), as view/second.c makes them, on the PC: a map that is drawn here, an iPhone that sends 26 of it a second at uneven times, a stand-in for the
+ * unit's scaler and for the driver display with its three pictures.
+ *   python tests/keep.py
+ * Not shown: that the car's scaler takes parts of a picture, how long it needs for them, and how often the display shows a new one. The app looks at the first itself. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <ihu/ihu.h>
+static unsigned now_ms = 1000;
+static unsigned test_clock(void) { return now_ms; }
+#undef GetTickCount
+#define GetTickCount test_clock
+#undef Sleep
+#define Sleep(ms) ((void)(now_ms += (ms)))
+#undef wsprintfW
+#define wsprintfW(to, ...) (*(to) = 0)
+static int marks_there;
+#ifndef INVALID_FILE_ATTRIBUTES
+#define INVALID_FILE_ATTRIBUTES 0xFFFFFFFFu
+#endif
+#undef GetFileAttributesW
+#define GetFileAttributesW(p) ((void)(p), marks_there ? 0u : INVALID_FILE_ATTRIBUTES)
+#define APP_VERSION L"test"
+#include "../view/between.c"
+#undef CAP
+#undef ROWS
+#include "../view/second.c"
+
+static int checks, fails;
+static void check(const char *what, int ok) { checks++; if (!ok) fails++; printf("%s %s\n", ok ? "ok   " : "FAIL ", what); }
+
+/* ---- the map: streets each way, a card at the top and an arrow. `at`: how far it has gone, in dots at BET_ROW ---- */
+static int tilted;
+static const bet_box CARD = { 96, 16, 449, 65 }, ARROW = { 302, 226, 37, 42 };
+static u32 colour(int x, int y, float at)
+{
+  if (x >= CARD.x && x < CARD.x + CARD.w && y >= CARD.y && y < CARD.y + CARD.h) return x > 120 && x < 360 && y > 36 && y < 58 && (x / 5 + y / 7) % 2 ? 0xFFFFFFFF : 0xFF28823C;
+  if (x >= ARROW.x && x < ARROW.x + ARROW.w && y >= ARROW.y && y < ARROW.y + ARROW.h && abs(x - 320) * 2 <= y - ARROW.y) return 0xFF1478E6;
+  float gx = (float)x, gy = (float)y - at;
+  if (tilted) { float u = (float)y + 200, z = 450.f * 450.f / u; gx = ((float)x - 320) * 450 / u; gy = -z - at; }
+  int kx = (int)floorf(gx), ky = (int)floorf(gy);
+  int street = ((kx % 130) + 130) % 130 < 9 || ((ky % 97) + 97) % 97 < 8, avenue = ((kx % 390) + 390) % 390 < 17, water = ((kx / 130 * 7 + (ky - 100000) / 97 * 5) % 6 + 6) % 6 == 0;
+  return street || avenue ? 0xFFFFFFFF : water ? 0xFFEFDCBD : 0xFFE0EBEF;
+}
+enum { FILMS = 4 };
+static u32 film[FILMS][FULL_W * 4 / 4 * FULL_H];
+static unsigned film_no[FILMS], newest;
+static float film_at[FILMS];
+static void draw_film(unsigned no, float at)
+{
+  int k = no % FILMS;
+  film_no[k] = no; film_at[k] = at; newest = no;
+  for (int y = 0; y < BET_H; y++) for (int x = 0; x < BET_W; x++) film[k][(240 + y) * FULL_W + 48 + x] = colour(x, y, at);
+}
+/* ---- the unit ---- */
+static u32 screen[3][BET_W * BET_H];
+static int shown = 1, scaler_is, quick_look = 1;       /* scaler_is: 0 right, 1 takes no parts, 2 puts parts somewhere else, 3 is slow */
+static unsigned flips, flip_at[4096]; static float flip_pos[4096];
+volatile int dim_quick, gauge_ask_now, graph30_two; const wchar_t *g_data = L"";
+static int smooth_on = 1;
+int look_is(int what) { return what == LOOK_SMOOTH && smooth_on; }
+int carplay_mark(const wchar_t *n, int on) { (void)n; (void)on; return 1; }
+void log_line(int level, const char *f, ...) { (void)level; (void)f; }
+int gauge_urgency(void) { return 252; }
+void thread_urgency(int p) { (void)p; }
+unsigned graph30_second_run(void) { return 7; }
+int graph30_second_never(void) { return 0; }
+void graph30_second_bad(void) {}
+void graph30_second_tell(void *e) { (void)e; }
+int graph30_second_give(unsigned run, const u8 *s, u32 ns, const u8 *p, u32 n, unsigned number) { (void)run; (void)s; (void)ns; (void)p; (void)n; (void)number; return 1; }
+int graph30_second_done(unsigned number, unsigned *at) { if (!number) number = newest; if (film_no[number % FILMS] != number || !number) return 0; *at = number % FILMS; return (int)number; }
+int graph30_with_renderer(renderer_use *use, void *about) { return use(0, 0, about); }
+static int orders, bad_orders;
+int scaler_draw(void *r, int (*readable)(const u8 *, u32), void *about)
+{
+  scaler_job *j = about; (void)r; (void)readable;
+  int part = j->w != BET_W || j->h != BET_H; u32 to = j->to / 4, n = to / (BET_W * BET_H), off = to % (BET_W * BET_H), ty = off / BET_W, tx = off % BET_W;
+  orders++; bad_orders += (j->x | j->y) & 1 || (j->w | j->h | j->to_w | j->to_h) & 3 || j->x + j->w > FULL_W || j->y + j->h > FULL_H || tx + j->to_w > BET_W || ty + j->to_h > BET_H || !j->w || !j->h || j->to_line != BET_W || (int)n == shown;
+  j->ms = part ? 0 : 3; now_ms += j->ms;
+  if (part && scaler_is == 1) { j->error = 31; return SCALER_REFUSED; }
+  if (part && scaler_is == 2) tx = tx > 8 ? tx - 8 : 0;
+  for (u32 y = 0; y < j->to_h; y++) for (u32 x = 0; x < j->to_w && tx + x < BET_W; x++) screen[n][(ty + y * 1) * BET_W + tx + x] = film[j->from][(j->y + y * j->h / j->to_h) * FULL_W + j->x + x * j->w / j->to_w];
+  return SCALER_DONE;
+}
+const volatile u32 *dim_live_dots(int next) { if (next == 0 && scaler_is == 3) now_ms += 25; return screen[next ? (shown + 1) % 3 : shown]; }
+int dim_live_scaled(dim_writer *write, void *about, int solid)
+{
+  static unsigned last;
+  int n = (shown + 1) % 3; (void)solid;
+  if (!write((u32)(n * BET_W * BET_H * 4), about)) return DRAW_SAME;
+  if (now_ms - last < 17) now_ms = last + 17;
+  shown = n; last = now_ms; now_ms += 1;
+  if (flips < 4096) flip_at[flips++] = now_ms;
+  return DRAW_DONE;
+}
+int dim_live_try(dim_writer *w, void *a, const u8 *y, const u8 *u, const u8 *v, int r, int ur, int al, dim_check *c) { (void)w; (void)a; (void)y; (void)u; (void)v; (void)r; (void)ur; (void)al; (void)c; return 0; }
+
+static int broken(void)                                /* dots of the card and the arrow that are not where they belong */
+{
+  int n = 0;
+  for (int y = CARD.y; y < CARD.y + CARD.h; y += 2) for (int x = CARD.x; x < CARD.x + CARD.w; x += 2) n += screen[shown][y * BET_W + x] != colour(x, y, 0);
+  for (int y = ARROW.y; y < ARROW.y + ARROW.h; y++) for (int x = 320 - (y - ARROW.y) / 2; x <= 320 + (y - ARROW.y) / 2; x++) n += screen[shown][y * BET_W + x] != colour(x, y, 0);
+  return n;
+}
+typedef struct { int shown, made, wrong; } result;
+static result drive(int quick, int scaler, int is_tilted, float speed, int secs)      /* what the last ten seconds were like */
+{
+  static unsigned number;
+  u32 part[4] = { 48, 240, BET_W, BET_H };
+  float at = 0; unsigned next, begin = now_ms, end = now_ms + (unsigned)secs * 1000, from = end - 10000; result r = { 0, 0, 0 }; unsigned made = 0;
+  srand(5); scaler_is = scaler; tilted = is_tilted; dim_quick = quick;
+  memset(&sum, 0, sizeof sum); memset(&own, 0, sizeof own); memset(&is, 0, sizeof is); memset(film_no, 0, sizeof film_no); newest = 0; number = 0; flips = 0; orders = bad_orders = 0;
+  second_begin(part); is.state = SECOND_RUNS; is.proven = 1; trial = 0; (void)begin;
+  for (next = now_ms; now_ms < end;) {
+    if (now_ms >= next) {
+      at = speed * (float)(next - begin) / 1000; draw_film(++number, at);
+      unsigned given = second_give((const u8 *)"", 0, (const u8 *)"", 1, number == 1, next); if (given != number) abort();
+      next += 29 + (unsigned)(rand() % 20);
+    }
+    if (now_ms >= from && !made) made = second_made() + 1;
+    if (second_new() || second_moved()) { u32 came; if (second_draw(&came) == DRAW_DONE && now_ms >= from) { r.shown++; r.wrong += broken() > 40; } } else now_ms += 1;
+  }
+  r.shown /= 10; r.made = (int)(second_made() + 1 - made) / 10;
+  return r;
+}
+int main(void)
+{
+  result r;
+#define SAY(t) printf("      %s: %d a second, %d of them ours, %d with something wrong\n", t, r.shown, r.made, r.wrong)
+  r = drive(0, 0, 0, 170, 20); SAY("30, a fast road"); check("made: not with the usual speeds", !r.made && r.shown >= 24 && r.shown <= 28 && !r.wrong);
+  r = drive(1, 0, 0, 170, 20); SAY("60, a fast road"); check("made: a fast road: 45 at least, and the card and the arrow stay", r.shown >= 45 && !r.wrong && own.proofs == PROOFS && own.state == 1); check("made: each order is one that the scaler may get, and never into the picture that is on show", orders > 1000 && !bad_orders);
+  r = drive(1, 0, 0, 60, 25); SAY("60, in town"); check("made: in town", r.shown >= 40 && !r.wrong);
+  r = drive(1, 0, 1, 170, 25); SAY("60, tilted, a fast road"); check("made: a tilted map", r.shown >= 40 && !r.wrong && !bad_orders);
+  r = drive(1, 0, 0, 0, 20); SAY("60, at a light"); check("made: standing still: nothing is made", !r.made && !r.wrong);
+  r = drive(1, 1, 0, 170, 20); SAY("the scaler takes no parts"); check("made: a scaler that takes no parts: the iPhone's pictures go on", !r.made && r.shown >= 24 && !r.wrong && own.state == -1 && !refused);
+  r = drive(1, 2, 0, 170, 20); SAY("the scaler puts parts somewhere else"); check("made: a scaler that does something else with them: seen before anybody else does, and nothing is made", !r.made && r.shown >= 24 && !r.wrong && own.state == -1 && !refused);
+  r = drive(1, 2, 1, 170, 25); SAY("the same, tilted"); check("made: also with a tilted map", !r.made && !r.wrong && own.state == -1);
+  r = drive(1, 3, 0, 170, 20); SAY("the memory is slow to read"); check("made: looking takes too long: given up for this run", !r.made && r.shown >= 15 && own.state == -2);
+  marks_there = 1; memset(&own, 0, sizeof own); check("made: an earlier run has given it up", !may_make());
+  printf("%d checks, %d failed\n", checks, fails);
+  return fails != 0;
+}

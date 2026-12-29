@@ -24,6 +24,7 @@ enum { PROGRAMS_EACH = 2 };                            /* with every so manieth 
 enum { STILL_MS = 3000 };                              /* so long the last picture stays after the stream broke */
 enum { BUSY_TEXT = 40 };
 enum { COLOURS_EACH = 150, ACROSS = 4, DOWN = 3, COLOUR_TEXT = 8 };      /* after so many pictures the log says what colours the iPhone sent at 4 x 3 places; how long the text for one is */
+enum { SOON_MS = 3 };                                  /* while pictures of our own are made: so often it is looked whether the next one is due */
 enum { AGAIN_MS = 2000 };                              /* the display is busy with the test picture: until it is asked for again */
 enum { SAY_MS = 5000, IDLE_MS = 250, CLOSE_MS = 3000, PRIORITY = 252, STACK_BYTES = 256 << 10, STACK_PAGES = 40 };
 enum { SETS = 1024, FIRST_SET = 5, SET_COUNT = 31, HEAD = 4 };      /* the stream's settings: bytes at most; where the number of the first kind is, and its bits; a start code */
@@ -153,8 +154,11 @@ static int open_decoder(void)
 }
 static void log_sums(u32 t)
 {
+  static u32 made_then;
   int chips = second_state() == SECOND_RUNS;
-  rate_look look = { t - sum.since, sum.came, sum.passed, sum.late, sum.yields, chips ? sum.drawn : sum.came > sum.passed ? sum.came - sum.passed : 0, chips };
+  u32 made = second_made() - made_then;
+  made_then += made;
+  rate_look look = { t - sum.since, sum.came, sum.passed, sum.late, sum.yields, chips ? sum.drawn : sum.came > sum.passed ? sum.came - sum.passed : 0, chips, made };
   if (sum.came || sum.thrown || sum.left_out) {
     u32 ms[TOOK_ALL], shown = sum.drawn + sum.same;
     char busy[BUSY_TEXT];
@@ -164,7 +168,7 @@ static void log_sums(u32 t)
     LOG("[gauge] in %u ms: %u pictures came, %u kB, %u drawn, %u had nothing new, %u passed over; decoding took %u ms each, at most %u; drawing %u, at most %u; the latest was %u ms old; between two on the display %u ms at most; %u of 100 dots were new", t - sum.since, sum.came, sum.bytes >> 10,
         sum.drawn, sum.same, sum.passed, sum.came ? sum.decode / sum.came : 0, sum.decode_most, shown ? sum.draw / shown : 0, sum.draw_most, sum.late_most, sum.gap_most, dim_live_share());
     LOG("[gauge] of %u ms: decoding %u, comparing %u, writing %u, the driver %u, waiting for the display %u, for CarPlay %u; hurried %u times; late %u times, %u pictures left out as a whole one was there, %u thrown away; the car has shown its other picture %u times and set its addresses %u times, at least; the cores were busy (?: not known):%s", t - sum.since, sum.decode, ms[TOOK_COMPARE], ms[TOOK_WRITE], ms[TOOK_DRIVER], ms[TOOK_REST], sum.yields, sum.hurries, sum.late, sum.left_out, sum.thrown, changes, led, busy);
-    LOG("[gauge] SPEED: %u a second came and %u were shown, drawn by %s, of %d asked for; between two on the display: %u times up to 25 ms, %u up to 38, %u up to 55, %u more", t - sum.since ? sum.came * 1000 / (t - sum.since) : 0, t - sum.since ? look.shown * 1000 / (t - sum.since) : 0, chips ? "the video chips" : "the processor", map_told, sum.gaps[0], sum.gaps[1], sum.gaps[2], sum.gaps[3]);
+    LOG("[gauge] SPEED: %u a second came and %u were shown, %u of them our own, drawn by %s, of %d asked for; between two on the display: %u times up to 25 ms, %u up to 38, %u up to 55, %u more", t - sum.since ? sum.came * 1000 / (t - sum.since) : 0, t - sum.since ? look.shown * 1000 / (t - sum.since) : 0, t - sum.since ? made * 1000 / (t - sum.since) : 0, chips ? "the video chips" : "the processor", map_told, sum.gaps[0], sum.gaps[1], sum.gaps[2], sum.gaps[3]);
     second_log();
     if (!(++lines % PROGRAMS_EACH)) log_programs();
     map_load(&look);
@@ -292,7 +296,7 @@ static void unit_has_let_go(void)                      /* of the video: what is 
 static int draw_by_chip(void)                          /* 0: there is a picture, but it cannot be drawn just now */
 {
   u32 came = 0, t = GetTickCount();
-  if (!second_new()) return 1;
+  if (!second_new() && !second_moved()) return 1;
   if (!has_display()) return 0;
   int is = second_draw(&came);
   if (second_state() != SECOND_RUNS) { unit_has_let_go(); if (is != DRAW_OVER) return 1; }
@@ -387,7 +391,7 @@ static DWORD gauge_thread(void *unused)
   touch_stack(STACK_PAGES);
   second_here(work);
   for (;;) {
-    WaitForSingleObject(work, smooth_fades() || dim_live_fades() ? FADE_STEP_MS : IDLE_MS);
+    WaitForSingleObject(work, smooth_fades() || dim_live_fades() ? FADE_STEP_MS : display && second_soon() ? SOON_MS : IDLE_MS);
     for (;;) {
       lock_in(&lk);
       u32 i = out % ITEMS, waiting = in - out, which = stream;
@@ -425,7 +429,7 @@ static DWORD gauge_thread(void *unused)
       if (expects) { expects = 0; drawn_at = 0; if (display && !still_since) still_since = t | 1; }
       if (still_since && (int)(t - still_since) > STILL_MS) { still_since = 0; give_display_back(); }
       if (t - sum.since >= SAY_MS) log_sums(t);
-      if (!waiting && !(drawn_all && second_new())) break;      /* else with the next one, or after IDLE_MS */
+      if (!waiting && !(drawn_all && (second_new() || second_moved()))) break;      /* else with the next one, or after IDLE_MS */
     }
   }
   return 0;

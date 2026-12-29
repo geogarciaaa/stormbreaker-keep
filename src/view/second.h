@@ -22,6 +22,9 @@ int second_closed_for_all(void);                       /* the unit's decoder is 
 int second_alive(void);                                /* RUNS: and the decoder still has the video */
 void second_check(const soft_picture *p, unsigned number);      /* our own drawing of that picture, GAUGE_W x GAUGE_H */
 int second_new(void);                                  /* RUNS: there is a picture that has not been drawn */
+int second_moved(void);                                /* RUNS: the map has moved on since the last picture, so that one is to be drawn again, moved */
+int second_soon(void);                                 /* and that may be so again in a moment */
+unsigned second_made(void);                            /* pictures of our own so far */
 int second_draw(u32 *came);                            /* gives DRAW_ */
 int second_stalls(void);                               /* RUNS: many pictures went in, and none was drawn */
 void second_log(void);

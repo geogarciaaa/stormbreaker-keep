@@ -4,7 +4,7 @@
 typedef struct {
   u32 from;                                            /* where the decoder's picture lies */
   u32 x, y, w, h;                                      /* the part of it that is drawn: x and y even, w and h multiples of 4 */
-  u32 to, to_w, to_h, order;                           /* where the new one lies, four bytes a dot, without gaps between the rows; the order of the bytes */
+  u32 to, to_w, to_h, to_line, order;                           /* where the new one lies, four bytes a dot, to_line dots from one row to the next (0: to_w); the order of the bytes */
   u32 ms; int error;                                   /* what it took, and why not */
 } scaler_job;
 enum { SCALER_DONE, SCALER_OTHER, SCALER_REFUSED, SCALER_BUSY };      /* OTHER: the renderer is not the known one, or its picture is not; REFUSED: the driver has said no; BUSY: not now */

@@ -256,7 +256,10 @@ static int nap(u32 ms)                                 /* 0: it is to end */
   for (u32 t = GetTickCount(); wanted && GetTickCount() - t < ms;) Sleep(NAP_MS);
   return wanted;
 }
-static int is_our(u32 at, const u32 our[2]) { return at == our[0] || at == our[1]; }
+/* The borrowed layer's pictures are as large as the middle screen, so each has room for two of ours: a third one lies behind the first. Also in what an earlier run has noted: nobody else has a picture there */
+enum { THIRD_AT = (BYTES + PAGE - 1) & ~(PAGE - 1) };
+_Static_assert(THIRD_AT + BYTES <= MIDDLE_W * MIDDLE_H * DOT, "a third picture fits into the borrowed one");
+static int is_our(u32 at, const u32 our[2]) { return at == our[0] || at == our[1] || at == our[0] + THIRD_AT; }
 static int lead_back(int layer, u32 was[2], const u32 our[2])      /* only where the layer is led to one of `our` now. What the car has set itself meanwhile stays, and is in `was` after this */
 {
   for (int i = 0; i < BACK_MOST; i++) {
@@ -431,6 +434,7 @@ static struct {
   u64 due[2][PAIRS];                                   /* what is new since this picture of ours was drawn, a bit for each group */
   u32 took[TOOK_ALL];
   int how[2], borrowed, next, hidden, first, counted, told_so, all_values, by_chip[2], chip_shows, light;      /* by_chip: somebody else than draw_row() has drawn into this picture of ours, so in_it does not say what is in it; chip_shows: and the one on show is such a one */      /* counted: that the car has taken its layer back, until it is led to ours again */
+  volatile u32 *third; int third_how, third_kept, last_place;      /* the third picture, for more of them in a second, see fast(); last_place: 0 to 2, which one was shown last */
   u32 mode, changes, led;                              /* the layer's MODE at the last look; how often the car has shown its other picture, and how often it has set its addresses, since that was asked last. Seen by chance: at least */
 } live;
 
@@ -464,6 +468,7 @@ static int make_black(void)                            /* and does that memory k
   if (wrong) LOGE("[dim] that memory does not keep what is written to it: %u dots are wrong", wrong);
   return !wrong;
 }
+static u32 *third_was;                                 /* what was there before */
 static void let_go(void)                               /* and a borrowed layer has its pictures again */
 {
   for (int i = 0; i < 2; i++) {
@@ -472,6 +477,9 @@ static void let_go(void)                               /* and a borrowed layer h
     unmap(live.va[i], live.how[i]); live.va[i] = 0;
     if (live.own[i]) { gfx.end(live.own[i]); live.own[i] = 0; }
   }
+  if (live.third && live.third_kept) to_screen(live.third, third_was);
+  if (live.third) unmap(live.third, live.third_how);
+  live.third = 0; live.third_kept = 0;
   live.borrowed = 0;
 }
 static int borrow(const setup *s)                      /* the two pictures of a layer that nobody sees: the test picture was there, in this car */
@@ -584,7 +592,7 @@ static int show_next(u32 t)                            /* the picture that nobod
   if (live.first && !write_note(&live.map, live.at)) return DRAW_OVER;
   if (live.first) box_step("layer %d is led to the iPhone's map, from %x and %x", layer + 1, live.map.at[0], live.map.at[1]);
   if (!lead_ours(layer, live.at[n], live.at[n]) || (live.first && !is_led(layer, live.at[n], live.at[n]))) return DRAW_OVER;
-  live.first = live.counted = 0; live.next = !n; live.chip_shows = live.by_chip[n];
+  live.first = live.counted = 0; live.next = !n; live.last_place = n; live.chip_shows = live.by_chip[n];
   live.last = took(TOOK_DRIVER, t);
   return DRAW_DONE;
 }
@@ -677,8 +685,57 @@ int dim_live_fade(void)
   if (t - fade.step_at < FADE_STEP_MS) return DRAW_SAME;
   return rest(&t) ? fade_step(t) : DRAW_OVER;
 }
+/* ---- as many as the display takes ----
+ * With two pictures each new one has to wait until the display has let go of the one before: 17 ms, and only then it is drawn. With a third one it is drawn at once, into the one that was shown before the last two. Only the
+ * display's own 60 a second are left to be kept: two in one of its refreshes would be one too many. Nothing else is different: the same layer, led in the same way, the same looks at it. */
+enum { REFRESH_MS = 17 };
+static int have_third(void)                            /* 0: there is none, and it goes on with two */
+{
+  static int never;
+  if (live.third) return 1;
+  if (never || !live.borrowed) return 0;
+  never = 1;                                           /* until it has gone well */
+  if (!third_was && !(third_was = ihu_alloc(BYTES))) return 0;
+  live.third = map(live.at[0] + THIRD_AT, &live.third_how);
+  if (!live.third) return 0;
+  from_screen(third_was, live.third);
+  live.third_kept = 1;
+  for (u32 d = 0; d < BYTES / DOT; d++) live.third[d] = BLACK;
+  u32 wrong = 0;
+  for (u32 d = 0; d < BYTES / DOT; d += CHECK_STEP) wrong += live.third[d] != BLACK;
+  LOG("[dim] a third picture at %x%s", live.at[0] + THIRD_AT, wrong ? ": that memory does not keep what is written to it" : "");
+  if (wrong) { to_screen(live.third, third_was); unmap(live.third, live.third_how); live.third = 0; live.third_kept = 0; return 0; }
+  never = 0;
+  live.last_place = !live.next;
+  return 1;
+}
+static u32 place_at(int n) { return n == 2 ? live.at[0] + THIRD_AT : live.at[n]; }
+static volatile u32 *place_va(int n) { return n == 2 ? live.third : live.va[n]; }
+const volatile u32 *dim_live_dots(int next)            /* what is between the gauges now, or, with next, what is being drawn: GAUGE_W to a row. Slow to read */
+{
+  int n = live.third ? next ? (live.last_place + 1) % 3 : live.last_place : next ? live.next : !live.next;
+  volatile u32 *va = place_va(n);
+  return va ? va + TOP * DIM_W : 0;
+}
+static int fast(dim_writer *write, void *about, u32 t)
+{
+  int n = (live.last_place + 1) % 3;
+  if (n < 2) chip_draws(n);
+  if (!write(place_at(n) + TOP * DIM_W * DOT, about)) return DRAW_SAME;
+  __sync_synchronize();
+  t = took(TOOK_WRITE, t);
+  if (t - live.last < REFRESH_MS) Sleep(REFRESH_MS - (t - live.last));
+  t = took(TOOK_REST, t);
+  if (!still_ours(1)) return DRAW_OVER;
+  if (!lead_ours(live.map.layer, place_at(n), place_at(n))) return DRAW_OVER;
+  live.first = live.counted = 0; live.chip_shows = 1; live.last_place = n; live.next = n == 0;      /* next, for the processor: not the one that is on show */
+  live.all += GAUGE_H * GROUPS; live.written += GAUGE_H * GROUPS;
+  live.last = took(TOOK_DRIVER, t);
+  return DRAW_DONE;
+}
 int dim_live_scaled(dim_writer *write, void *about, int solid)
 {
+  if (dim_quick && !solid && !live.first && !fade.since && have_third()) return fast(write, about, GetTickCount());
   int n = live.next;
   u32 t = GetTickCount();
   if (!rest(&t)) return DRAW_OVER;

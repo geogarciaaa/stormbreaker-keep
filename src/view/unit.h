@@ -149,6 +149,7 @@ void resize_turn(int which);                           /* the buttons on the pag
 void map_turn(int on);                                 /* that of the map test */
 extern volatile int map_keeps;                         /* "Keep driver display on": it begins with the app, and comes back by itself after a failure, see keep.h */
 extern volatile int map_chips;                         /* for the page: 1: the unit's video chips draw the map now */
+extern volatile int map_made;                          /* for the page: how many of map_now were our own, see between.c */
 extern volatile int map_refused;                       /* for the page: 1: the connection broke off each time that the map was offered, as with some wireless adapters: CarPlay goes on without it */
 extern volatile int map_rate;                          /* pictures a second that the iPhone is asked for, see rate.h */
 void map_choose_rate(int rate);                        /* from the page; it is kept, and counts from the next map test on */
@@ -193,6 +194,7 @@ int dim_live_open(void);                               /* the iPhone's map, for 
 enum { DRAW_OVER, DRAW_DONE, DRAW_SAME };              /* dim_live_draw: the car wants its display; it is shown; nothing in it is new, so nothing was done */
 int dim_live_draw(const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, int all_values);      /* all_values: as in h264/decoder.h */
 typedef int dim_writer(u32 to, void *about);           /* draws GAUGE_W x GAUGE_H dots of four bytes, without gaps, from this address of the chips on. 0: it has not */
+const volatile u32 *dim_live_dots(int next);           /* what is between the gauges now, or what is being drawn */
 extern volatile int dim_quick;                         /* 1: the shorter rest between two pictures, see dim.c */
 int dim_live_scaled(dim_writer *write, void *about, int solid);      /* gives DRAW_; SAME: `write` has not drawn. solid: the fourth byte of each dot is set afterwards */
 typedef struct { int squares, wrong, lively, lively_wrong, coloured, coloured_wrong, clear, untouched, off[3]; } dim_check;      /* clear: so many of the dots looked at have another fourth byte than 255; untouched: nobody has drawn there; off: how much brighter it is than ours, on average, in blue, green and red */

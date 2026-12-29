@@ -57,7 +57,7 @@ int scaler_draw(void *renderer, int (*readable)(const u8 *, u32), void *about)
   order[O_LUMA] = j->from + j->y * LINE + j->x; order[O_CHROMA] = j->from + ((high + ROWS_OF - 1) & ~(u32)(ROWS_OF - 1)) * LINE + j->y / 2 * LINE + j->x;
   order[O_CHROMA_ORDER] = WORD(d, CHROMA_ORDER); order[O_LUMA_ORDER] = ALL_BYTES;
   order[O_ROWS] = j->h; order[O_COLUMNS] = j->w; order[O_LINE] = LINE; order[O_KIND] = NV12;
-  order[O_TO] = j->to; order[O_TO_ORDER] = j->order; order[O_TO_ROWS] = j->to_h; order[O_TO_COLUMNS] = order[O_TO_LINE] = j->to_w; order[O_TO_KIND] = FOUR_BYTES;
+  order[O_TO] = j->to; order[O_TO_ORDER] = j->order; order[O_TO_ROWS] = j->to_h; order[O_TO_COLUMNS] = j->to_w; order[O_TO_LINE] = j->to_line ? j->to_line : j->to_w; order[O_TO_KIND] = FOUR_BYTES;
   order[O_IS_CUT] = order[O_CUT] = 1; order[O_CUT_H] = j->h; order[O_CUT_W] = j->w;
   if (WaitForSingleObject(guard, WAIT_MS)) return SCALER_BUSY;
   int ok = device(scaler, SCALE, order, sizeof order, &answer, sizeof answer, &got, 0);

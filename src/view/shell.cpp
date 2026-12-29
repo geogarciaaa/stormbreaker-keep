@@ -325,7 +325,7 @@ private:
 #endif
     set("resizing", resize_state); set("fills", resize_fills);
     set("mapPictures", map_pictures); set("keepMap", map_keeps); set("mapRate", map_rate); set("mapTold", map_told); set("mapNow", map_now); set("mapBest", map_best); set("smooth", carplay_smooth); set("carBest", carplay_best); set("largeMap", look_is(LOOK_LARGE)); set("mapping", map_says()); set("dimWay", dim_way); set("dim", dim_says());
-    set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home); set("fullTaps", resize_full); set("tileOn", tile_on()); set("pinching", pinch_state); set("pinch", pinch_on()); set("chips", map_chips); set("refused", map_refused);
+    set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home); set("fullTaps", resize_full); set("tileOn", tile_on()); set("pinching", pinch_state); set("pinch", pinch_on()); set("chips", map_chips); set("mapMade", map_made); set("refused", map_refused);
   }
 
   void watch()

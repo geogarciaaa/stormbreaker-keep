@@ -10,6 +10,7 @@
 #include "second.h"
 #include "graph30.h"
 #include "scaler.h"
+#include "between.h"
 
 #define REFUSED L"two-no-" APP_VERSION
 #define PROVEN L"two-ok-" APP_VERSION
@@ -26,6 +27,7 @@ static const u32 ORDERS[] = { 0xC, 0xF };              /* of the bytes: the rend
 static volatile int wanted, refused, trial, looked;    /* trial: a mark is on the disk */
 static volatile u32 trial_since;
 static u32 cut[4];
+static struct { int state, proofs; bet_move at; u32 made; } own;      /* state: 0 not looked yet, 1 may, -1 not in this version, -2 not in this run; at: how far the last picture was moved */
 static HANDLE tell;
 static struct {
   int state, feeding, solid, proven;
@@ -33,7 +35,7 @@ static struct {
   u32 order, right, wrong, fails, missing, dull, since, undrawn;
   struct { u32 number, came; } came[TIMES];
 } is;
-static struct { u32 drawn, ms, most, not_now, replaced, given; } sum;
+static struct { u32 drawn, ms, most, not_now, replaced, given, made, look, looks; } sum;
 
 static int is_there(const wchar_t *name) { wchar_t path[300]; wsprintfW(path, L"%s%s", g_data, name); return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES; }
 static void forget_trial(void)
@@ -71,6 +73,7 @@ void second_begin(const u32 part[4])
   look();
   memcpy(cut, part, sizeof cut);
   wanted = !refused; graph30_two = wanted;
+  between_anew(); own.at = (bet_move){ 0, 0, 0 };
 }
 void second_end(void) { wanted = 0; graph30_two = 0; }
 void second_opens(void) { if (graph30_two && !begin_trial()) graph30_two = 0; }
@@ -95,7 +98,7 @@ unsigned second_give(const u8 *sets, u32 nsets, const u8 *p, u32 n, int is_whole
   if (run != is.run) { is.run = run; is.feeding = 0; is.missing = 0; }
   if (!run || (!is.feeding && !is_whole)) return 0;
   if (!is.feeding) {
-    is.undrawn = 0;
+    is.undrawn = 0; between_anew(); own.at = (bet_move){ 0, 0, 0 };
     if (!begin_trial()) { refuse("the disk does not take the mark for it"); return 0; }
     graph30_second_tell(tell);
     is.check_at = is.number + 1;
@@ -108,17 +111,88 @@ unsigned second_give(const u8 *sets, u32 nsets, const u8 *p, u32 n, int is_whole
   return is.feeding ? is.number : 0;
 }
 
-typedef struct { unsigned number; int result, was; scaler_job j; } drawing;      /* number: 0 is the newest one; result: of the scaler, -1 that there is none now; was: and which one was drawn */
+/* ---- pictures of our own between those of the iPhone, see between.c. Only with the highest speed, and only while the scaler draws ---- */
+#define MADE_REFUSED L"made-no-" APP_VERSION
+enum { PROOFS = 6, PROOF_DOTS = 900, PROOF_NEAR = 12, PROOF_LEAST = 24, PROOF_BESIDE = 4, LOOKS_JUDGED = 40, LOOK_MOST_MS = 14 };      /* so many of them are compared with what was on the display before, at so many places */
+static int may_make(void)
+{
+  if (!own.state) own.state = is_there(MADE_REFUSED) ? -1 : 1;
+  return own.state > 0 && dim_quick && !is.solid;
+}
+static u32 came_of(unsigned number) { return is.came[number % TIMES].number == number ? is.came[number % TIMES].came : GetTickCount(); }
+static bet_move moved_now(unsigned number)
+{
+  bet_move none = { 0, 0, 0 };
+  return may_make() && between_moves() ? between_shift(GetTickCount() - came_of(number)) : none;
+}
+static int is_same(bet_move a, bet_move b) { return a.tilt == b.tilt && a.x == b.x && a.y16 == b.y16; }
+static int in_still(const bet_part *p, int map, int n, int x, int y) { for (int i = map; i < n; i++) if (x >= p[i].to_x && x < p[i].to_x + p[i].w && y >= p[i].to_y && y < p[i].to_y + p[i].h) return 1; return 0; }
+static int differs(u32 a, u32 b) { for (int k = 0; k < 24; k += 8) { int d = (int)(a >> k & 255) - (int)(b >> k & 255); if (d > PROOF_NEAR || d < -PROOF_NEAR) return 1; } return 0; }
+/* The same picture of the iPhone is on the display already, moved as `was` says. So each dot of the new one is there as well, at a place that is known: that the scaler does with a part of a picture, and with a place of its own for
+ * it, what we think, is not taken for granted. Only dots count beside which
+ * there is another colour, as anywhere else a wrong place looks the same. 1: it does; 0: too few such dots to tell; -1: it does not */
+static int is_right(const bet_part *p, int map, int n, bet_move is_at, bet_move was)
+{
+  const volatile u32 *now = dim_live_dots(1), *before = dim_live_dots(0);
+  int wrong[2] = { 0, 0 }, all[2] = { 0, 0 };           /* of the map; of what stands still: each has to be right by itself */
+  if (!now || !before) return 0;
+  for (int i = 0; i < PROOF_DOTS; i++) {
+    int still = n > map && (i % 3 == 0 || is_at.tilt || was.tilt), part = still ? map + i / 3 % (n - map) : 0;      /* a tilted map is stretched: there only what stands still can be compared */
+    if (!still && (is_at.tilt || was.tilt)) return 0;
+    int to_x = p[part].to_x + (i * 97 + 13) % p[part].w, to_y = p[part].to_y + (i * 61 + 7) % p[part].h, from_x = to_x, from_y = to_y;
+    if (!still) {
+      if (in_still(p, map, n, to_x, to_y)) continue;
+      from_x += was.x - is_at.x; from_y += (was.y16 - is_at.y16) / 16;
+      if (from_x < 0 || from_y < 0 || from_x >= GAUGE_W || from_y >= GAUGE_H || in_still(p, map, n, from_x, from_y)) continue;
+    }
+    if (from_x < PROOF_BESIDE || from_y < PROOF_BESIDE) continue;
+    u32 b = before[from_y * GAUGE_W + from_x];
+    if (!differs(b, before[from_y * GAUGE_W + from_x - PROOF_BESIDE]) && !differs(b, before[(from_y - PROOF_BESIDE) * GAUGE_W + from_x])) continue;
+    all[still]++; wrong[still] += differs(now[to_y * GAUGE_W + to_x], b);
+  }
+  if (wrong[0] * 4 <= all[0] && wrong[1] * 4 <= all[1]) return all[0] >= PROOF_LEAST && all[1] >= PROOF_LEAST;
+  if (all[0] + all[1] < PROOF_LEAST) return 0;
+  LOGE("[second] a picture of our own is not as it should be: %d of %d dots of the map, %d of %d of what stands still", wrong[0], all[0], wrong[1], all[1]);
+  return -1;
+}
+typedef struct { unsigned number; int result, was; bet_move at; scaler_job j; } drawing;      /* number: 0 is the newest one; result: of the scaler, -1 that there is none now; was: and which one was drawn */
 static int draws(u32 to, void *about)                  /* a dim_writer */
 {
   drawing *d = about;
   unsigned at = 0, again = 0;
   d->was = graph30_second_done(d->number, &at);
   if (!d->was) return 0;
-  d->j = (scaler_job){ .from = at, .x = cut[0], .y = cut[1], .w = cut[2], .h = cut[3], .to = to, .to_w = GAUGE_W, .to_h = GAUGE_H, .order = ORDERS[is.order] };
+  bet_part part[BET_PARTS] = { { 0, 0, GAUGE_W, GAUGE_H, 0, 0, GAUGE_W } };
+  int parts = 1, map = 1;
+  d->at = (bet_move){ 0, 0, 0 };
+  if (!d->number && cut[2] == GAUGE_W && cut[3] == GAUGE_H) {
+    d->at = moved_now((unsigned)d->was);
+    if (!between_none(d->at)) parts = between_parts(d->at, part, &map);
+  }
+  u32 all_ms = 0;
   thread_urgency(SCALER_PRIORITY);
-  d->result = graph30_with_renderer(scaler_draw, &d->j);
+  for (int i = 0; i < parts; i++) {
+    const bet_part *p = &part[i];
+    int whole = parts == 1;
+    d->j = (scaler_job){ .from = at, .x = cut[0] + (whole ? 0 : (u32)p->from_x), .y = cut[1] + (whole ? 0 : (u32)p->from_y), .w = whole ? cut[2] : (u32)p->w, .h = whole ? cut[3] : (u32)p->h,
+      .to = to + (whole ? 0 : ((u32)p->to_y * GAUGE_W + (u32)p->to_x) * sizeof(u32)), .to_w = whole ? GAUGE_W : (u32)p->to_w, .to_h = whole ? GAUGE_H : (u32)p->h, .to_line = GAUGE_W, .order = ORDERS[is.order] };
+    d->result = graph30_with_renderer(scaler_draw, &d->j);
+    all_ms += d->j.ms;
+    if (d->result != SCALER_DONE) break;
+  }
   thread_urgency(gauge_urgency());
+  d->j.ms = all_ms;
+  if (d->result == SCALER_REFUSED && parts > 1) {      /* it takes the whole picture, and not parts of it: then ours are not possible, and all else goes on */
+    LOGE("[second] the scaler does not take a part of a picture, error %d: no pictures of our own in this version", d->j.error);
+    own.state = -1; carplay_mark(MADE_REFUSED, 1);
+    d->result = -1;
+    return 0;
+  }
+  if (d->result == SCALER_DONE && parts > 1 && own.proofs < PROOFS && (unsigned)d->was == is.seen) {
+    int is_so = is_right(part, map, parts, d->at, own.at);
+    if (is_so < 0) { own.state = -1; carplay_mark(MADE_REFUSED, 1); d->result = -1; return 0; }
+    if (is_so && ++own.proofs == PROOFS) LOG("[second] pictures of our own are right: %d of them were compared, dot by dot", PROOFS);
+  }
   if (d->result != SCALER_DONE) { sum.not_now++; return 0; }
   sum.ms += d->j.ms;
   if (d->j.ms > sum.most) sum.most = d->j.ms;
@@ -180,6 +254,13 @@ void second_check(const soft_picture *p, unsigned number)
   int was = dim_live_try(draws, &d, p->y, p->u, p->v, p->row, p->uv_row, p->all_values, &c);
   if (!refuses(&d) && was) judge(&c);
 }
+/* With the newest picture on the display already: is it time to show it moved on? */
+int second_moved(void)
+{
+  if (is.state != SECOND_RUNS || !is.seen || !second_alive() || !may_make() || !between_moves()) return 0;
+  return !is_same(moved_now(is.seen), own.at);
+}
+int second_soon(void) { return is.state == SECOND_RUNS && may_make() && between_moves(); }
 int second_new(void)
 {
   unsigned at, newest = is.state == SECOND_RUNS ? (unsigned)graph30_second_done(0, &at) : 0;
@@ -190,8 +271,17 @@ int second_draw(u32 *came)
   drawing d = { .result = -1 };
   int how = dim_live_scaled(draws, &d, is.solid);
   if (refuses(&d) || how != DRAW_DONE) return how;
-  is.seen = (unsigned)d.was; is.undrawn = 0; sum.drawn++;
-  *came = is.came[is.seen % TIMES].number == is.seen ? is.came[is.seen % TIMES].came : GetTickCount();
+  int again = is.seen == (unsigned)d.was;
+  own.at = d.at;
+  is.seen = (unsigned)d.was; sum.drawn++;
+  if (again) { own.made++; sum.made++; } else {
+    is.undrawn = 0;
+    u32 t = GetTickCount();
+    const volatile u32 *dots = may_make() ? dim_live_dots(0) : 0;
+    if (dots) { between_saw((const volatile unsigned *)dots, d.at, came_of(is.seen)); sum.look += GetTickCount() - t; sum.looks++; }
+    if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_MOST_MS) { LOGE("[second] looking at a picture takes %u ms: too long here, so there are no pictures of our own in this run", sum.look / sum.looks); own.state = -2; }
+  }
+  *came = again ? GetTickCount() : came_of(is.seen);
   return how;
 }
 int second_stalls(void) { return is.state == SECOND_RUNS && is.undrawn >= UNDRAWN_MOST; }
@@ -204,5 +294,8 @@ void second_tick(u32 t)
 void second_log(void)
 {
   if (sum.given || sum.drawn) LOG("[second] %u pictures went into the unit's decoder, %u were drawn by its scaler, %u ms each, at most %u; %u times it could not be had, %u pictures were replaced meanwhile", sum.given, sum.drawn, sum.drawn ? sum.ms / sum.drawn : 0, sum.most, sum.not_now, sum.replaced);
+  bet_sums b = between_sums();
+  if (sum.looks) LOG("[made] %u of those were our own, the last one moved by %d,%d with tilt %d; of %u of the iPhone's %u had a movement that was sure, %u had none that explains them; much of it stood still %u times; looking at one took %u ms", sum.made, own.at.x, own.at.y16 / 16, own.at.tilt, b.seen, b.moved, b.lost, b.wide, sum.look / sum.looks);
   memset(&sum, 0, sizeof sum);
 }
+unsigned second_made(void) { return own.made; }

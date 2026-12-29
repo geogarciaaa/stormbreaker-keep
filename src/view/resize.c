@@ -69,7 +69,7 @@ enum { RISK_MS = 60000, ALONE_MS = 60000 };            /* ALONE: so long the car
 #define RATE_30  L"map-30"                            /* by the video chips; second.c has marks of its own about whether they can */
 #define RATE_60  L"map-60"
 #define LARGE_ON L"map-large"                          /* "Large text", for the map that begins with the app */
-volatile int map_told, map_now, map_best, map_chips, map_refused;
+volatile int map_told, map_now, map_best, map_chips, map_made, map_refused;
 volatile int map_rate = RATE_USUAL;                    /* what the next map test asks for */
 static int rate_now = RATE_USUAL, strikes, ask_known;  /* what this one has asked for; ask_known: none came with the usual one, so MAP_FPS_KNOWN */
 #define NO_FILL  L"size-black"                         /* the space below a small CarPlay is not to be ours */
@@ -609,7 +609,7 @@ static void size_map(void)
   to->map_wide_mm = wide ? (MAP_WIDE_MM * FULL_W + w / 2) / w : MAP_WIDE_MM; to->map_high_mm = wide ? (MAP_HIGH_MM * FULL_H + h / 2) / h : MAP_HIGH_MM;      /* as many dots in a millimetre as before */
   rate_now = wide || map_rate <= RATE_MOST ? map_rate : RATE_USUAL; strikes = 0;      /* not in between: an iPhone hears it when it connects, and one that was told of another number is not taken for ours */
   to->map_fps = !wide && ask_known ? MAP_FPS_KNOWN : (u32)rate_now;
-  map_told = (int)to->map_fps; map_now = map_best = map_chips = 0; dim_quick = wide && rate_now >= RATE_FULL;
+  map_told = (int)to->map_fps; map_now = map_best = map_chips = map_made = 0; dim_quick = wide && rate_now >= RATE_FULL;
   LOG("[map] the iPhone is to send %u x %u, %u a second, and to draw in %u,%u %ux%u of it", to->map_width, to->map_height, to->map_fps, x, y, w, h);
   gauge_part(wide ? area : none);
   if (wide) second_begin(area);
@@ -929,6 +929,7 @@ void map_live(const rate_look *l)
   if (l->ms < RATE_LOOK_MS) return;                    /* too short to say anything */
   map_now = (int)((l->shown * 1000 + l->ms / 2) / l->ms);
   map_chips = l->chips;
+  map_made = (int)((l->made * 1000 + l->ms / 2) / l->ms);
   if (map_now > map_best) map_best = map_now;
 }
 void map_load(const rate_look *l)                      /* on gauge.c's thread */
