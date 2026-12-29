@@ -1013,7 +1013,8 @@ def menu_interrupts(when):
 
 def race():
     connected(); live(); advance(1500); menu_interrupts(lambda: place(3)); advance(5000)
-    check("the camera comes just as the screen is given back: the menu's word stays", (Car.get(Car.STATUS) == 0 and Car.get(Car.SCREEN + 0x1C) in (1, 2)), (Car.get(Car.STATUS), Car.says))
+    check("the camera comes just as the screen is given back: the menu's word stays", Car.camera_on(), (Car.get(Car.STATUS), Car.says))
+    Car.menu(3); advance(3000); check("and after it the car's own page does not come", not Car.asked_menu and not Car.stream, (Car.asked_menu, Car.says))
 
 
 def race2():
@@ -2226,7 +2227,7 @@ def directhighfirst():
 def directtidy():
     """0.1.22 has left the marks of its smoothness test, and 0.1.23 the one with which direct drawing was chosen"""
     for n in ("draw-ok", "direct", "test", "test-try", "test-ok", "swap-try", "swap-ok"): put(HOME + "data\\" + n)
-    drawing(DIRECT_SAYS=DIRECT_ON); check("they say nothing any more, and are gone", until(lambda: props["live"] == 2, 9000) and props["direct"] == 1 and way() == ORDER and not [n for n in ("direct", "test", "test-try", "test-ok", "swap-try", "swap-ok") if os.path.exists(real(HOME + "data\\" + n))], (props, way())); closes()
+    drawing(DIRECT_SAYS=DIRECT_ON); up = until(lambda: props["live"] == 2, 9000); advance(500); check("they say nothing any more, and are gone", up and props["direct"] == 1 and way() == ORDER and not [n for n in ("direct", "test", "test-try", "test-ok", "swap-try", "swap-ok") if os.path.exists(real(HOME + "data\\" + n))], (props, way())); closes()
 
 
 def directdiednote():
