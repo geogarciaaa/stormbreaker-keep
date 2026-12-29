@@ -1,0 +1,8 @@
+zig: warning: argument unused during compilation: '-nostdinc++' [-Wunused-command-line-argument]
+zig: warning: argument unused during compilation: '-nostdinc++' [-Wunused-command-line-argument]
+  imports COREDLL.dll         41
+  imports Qt5Core.dll         25
+  imports Qt5Gui.dll          11
+  imports Qt5Quick.dll         7
+  ok Stormbreaker.exe (860 kB)
+package folder /home/runner/work/stormkeep/stormkeep/src/build/pkg (2522 kB)

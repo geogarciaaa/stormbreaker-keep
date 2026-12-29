@@ -1,0 +1,504 @@
+ok     home: inside: STORMBREAKER
+ok     home: inside: Stormbreaker looks for CarPlay in your car.
+ok     home: inside: Open full view
+ok     opened, and nothing is known yet: it stays on the home screen
+ok     the camera is on: not over it
+ok     not at once
+ok     then full view comes by itself, also without an iPhone: the tests are there
+ok     only once
+ok     and not after the key for the home screen
+ok     opened again: again
+ok     also after a start that ended badly, as CarPlay does not open by itself
+ok     the car's program is found much later: the screen is not taken
+ok     full view was opened by hand meanwhile: nothing more is asked for
+ok     Open full view asks the unit
+ok     in full view CarPlay does not open by itself
+ok     nothing found yet: inside: STORMBREAKER
+ok     nothing found yet: inside: Stormbreaker looks for CarPlay in your car.
+ok     nothing found yet: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     nothing can be done before the car's program is found
+ok     which it says
+ok     no iPhone: inside: STORMBREAKER
+ok     no iPhone: inside: Connect your iPhone.
+ok     no iPhone: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     no iPhone: inside: Driver display: off
+ok     no iPhone: inside: Map: 15/s
+ok     no iPhone: inside: Keep on: no
+ok     no iPhone: inside: Large text: off
+ok     no iPhone: inside: Icon bar: auto
+ok     nothing is wanted without an iPhone either
+ok     the page says to connect it
+ok     there is no button for CarPlay
+ok     ready: inside: STORMBREAKER
+ok     ready: inside: Your iPhone is connected.
+ok     ready: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     ready: inside: Driver display: off
+ok     ready: inside: Map: 15/s
+ok     ready: inside: Keep on: no
+ok     ready: inside: Large text: off
+ok     ready: inside: Icon bar: auto
+ok     ready: inside: Open CarPlay
+ok     an iPhone comes: CarPlay does not cover the tests
+ok     ready
+ok     a tap sets the size where it was left alone, and opens it
+ok     one tap opens it
+ok     the iPhone is unplugged before its picture came: the next one opens by itself
+ok     once
+ok     asking: inside: STORMBREAKER
+ok     asking: inside: Stormbreaker waits for the picture from your iPhone.
+ok     asking: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     asking: inside: Stop
+ok     while it asks, that is said
+ok     and a tap stops it
+ok     once more: inside: STORMBREAKER
+ok     once more: inside: Your iPhone connects again to get full view. This can take 30 seconds.
+ok     once more: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     while the iPhone connects once more, that is said
+ok     not back: inside: STORMBREAKER
+ok     not back: inside: Your iPhone did not send a picture. Disconnect your iPhone. Then connect it again.
+ok     not back: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     not back: inside: Driver display: off
+ok     not back: inside: Map: 15/s
+ok     not back: inside: Keep on: no
+ok     not back: inside: Large text: off
+ok     not back: inside: Icon bar: auto
+ok     nothing was asked for
+ok     what to do if it does not come back
+ok     and it can be asked once more
+ok     the page makes room
+ok     a finger on the picture is told at once
+ok     on the video plane nothing covers the picture
+ok     else there is a ground under it
+ok     the reversing camera comes: no word, and nothing to tap
+ok     the last picture is to stay
+ok     however long it takes
+ok     a tap there does nothing
+ok     the picture is back
+ok     the last one goes
+ok     a minute is not yet long
+ok     after a long wait the last picture goes, and CarPlay stays asked for
+ok     and the page says how things stand
+ok     CarPlay comes back from there, too
+ok     the next time it is as the first time
+ok     and an iPhone that is asked for the first time is said
+ok     no picture after all: the page says why
+ok     the iPhone connects once more: the page says so
+ok     full view is left meanwhile: the home screen is as ever
+ok     and back in full view the page is there
+ok     live, small: inside: To get full view, disconnect your iPhone. Then connect it again.
+ok     a small picture says how it gets large
+ok     leaving full view ends it
+ok     small: inside: STORMBREAKER
+ok     small: inside: Your iPhone is connected.
+ok     small: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     small: inside: Driver display: off
+ok     small: inside: Map: 15/s
+ok     small: inside: Keep on: no
+ok     small: inside: Large text: off
+ok     small: inside: Icon bar: auto
+ok     small: inside: Open CarPlay
+ok     back in full view it waits for a tap
+ok     and the page is there until then
+ok     the iPhone was unplugged after its picture: the next one does not cover the tests
+ok     ended -1: inside: STORMBREAKER
+ok     ended -1: inside: Stormbreaker cannot find CarPlay in your car. Tap Try again.
+ok     ended -1: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     ended -1: inside: Driver display: off
+ok     ended -1: inside: Map: 15/s
+ok     ended -1: inside: Keep on: no
+ok     ended -1: inside: Large text: off
+ok     ended -1: inside: Icon bar: auto
+ok     ended -1: inside: Try again
+ok     why it ended: cannot find CarPlay
+ok     ended -2: inside: STORMBREAKER
+ok     ended -2: inside: CarPlay in your car did not answer. Tap Try again.
+ok     ended -2: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     ended -2: inside: Driver display: off
+ok     ended -2: inside: Map: 15/s
+ok     ended -2: inside: Keep on: no
+ok     ended -2: inside: Large text: off
+ok     ended -2: inside: Icon bar: auto
+ok     ended -2: inside: Try again
+ok     why it ended: did not answer
+ok     ended -3: inside: STORMBREAKER
+ok     ended -3: inside: Your iPhone did not send a picture. Tap Try again.
+ok     ended -3: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     ended -3: inside: Driver display: off
+ok     ended -3: inside: Map: 15/s
+ok     ended -3: inside: Keep on: no
+ok     ended -3: inside: Large text: off
+ok     ended -3: inside: Icon bar: auto
+ok     ended -3: inside: Try again
+ok     why it ended: did not send a picture
+ok     ended -4: inside: STORMBREAKER
+ok     ended -4: inside: Your car cannot show the picture now. Tap Try again. If this does not help, restart your head unit.
+ok     ended -4: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     ended -4: inside: Driver display: off
+ok     ended -4: inside: Map: 15/s
+ok     ended -4: inside: Keep on: no
+ok     ended -4: inside: Large text: off
+ok     ended -4: inside: Icon bar: auto
+ok     ended -4: inside: Try again
+ok     why it ended: restart your head unit
+ok     it can be tried again
+ok     without an iPhone that is no longer of interest
+ok     car -1: inside: STORMBREAKER
+ok     car -1: inside: Stormbreaker cannot connect to CarPlay in your car. It made no changes.
+ok     car -1: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     cannot connect to CarPlay
+ok     home, car -1: inside: STORMBREAKER
+ok     home, car -1: inside: Stormbreaker cannot connect to CarPlay in your car. It made no changes.
+ok     home, car -1: inside: Open full view
+ok     on the home screen, too
+ok     car -2: inside: STORMBREAKER
+ok     car -2: inside: Stormbreaker does not operate with the CarPlay version in your car. It made no changes.
+ok     car -2: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     does not operate with the CarPlay version
+ok     home, car -2: inside: STORMBREAKER
+ok     home, car -2: inside: Stormbreaker does not operate with the CarPlay version in your car. It made no changes.
+ok     home, car -2: inside: Open full view
+ok     on the home screen, too
+ok     car -3: inside: STORMBREAKER
+ok     car -3: inside: Stormbreaker is taking over CarPlay. This can take a few seconds.
+ok     car -3: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     is taking over CarPlay
+ok     home, car -3: inside: STORMBREAKER
+ok     home, car -3: inside: Stormbreaker is taking over CarPlay. This can take a few seconds.
+ok     home, car -3: inside: Open full view
+ok     on the home screen, too
+ok     home, nothing yet: inside: STORMBREAKER
+ok     home, nothing yet: inside: Stormbreaker looks for CarPlay in your car.
+ok     home, nothing yet: inside: Open full view
+ok     home, no iPhone: inside: STORMBREAKER
+ok     home, no iPhone: inside: Connect your iPhone.
+ok     home, no iPhone: inside: Open full view
+ok     the home screen promises nothing
+ok     home, iPhone: inside: STORMBREAKER
+ok     home, iPhone: inside: Your iPhone is connected.
+ok     home, iPhone: inside: Open full view
+ok     an iPhone is there
+ok     no iPhone: the page promises nothing
+ok     nor after a bad start
+ok     size left alone: inside: STORMBREAKER
+ok     size left alone: inside: Your head unit stopped soon after the last start. To try full view again, tap Open CarPlay.
+ok     size left alone: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     size left alone: inside: Driver display: off
+ok     size left alone: inside: Map: 15/s
+ok     size left alone: inside: Keep on: no
+ok     size left alone: inside: Large text: off
+ok     size left alone: inside: Icon bar: auto
+ok     size left alone: inside: Open CarPlay
+ok     the size was left alone after a bad start: that is said, and a tap changes it, also without an iPhone
+ok     that tap
+ok     then it is as ever
+ok     why it ended is only for full view
+ok     home, not back: inside: STORMBREAKER
+ok     home, not back: inside: Your iPhone did not send a picture. Disconnect your iPhone. Then connect it again.
+ok     home, not back: inside: Open full view
+ok     but not what to do
+ok     home, once more: inside: STORMBREAKER
+ok     home, once more: inside: Your iPhone connects again to get full view. This can take 30 seconds.
+ok     home, once more: inside: Open full view
+ok     the picture is only for full view
+ok     home, no banner: inside: STORMBREAKER
+ok     home, no banner: inside: Your iPhone is connected.
+ok     home, no banner: inside: Open full view
+ok     on the home screen there is nothing of it
+ok     menu: inside: STORMBREAKER
+ok     menu: inside: Connect your iPhone.
+ok     menu: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     menu: inside: Driver display: off
+ok     menu: inside: Map: 15/s
+ok     menu: inside: Keep on: no
+ok     menu: inside: Large text: off
+ok     menu: inside: Icon bar: auto
+ok     the menu without an iPhone: the driver display and its two settings
+ok     the page says what it is for, and when
+ok     nothing is left of the old tests
+ok     menu, iPhone: inside: STORMBREAKER
+ok     menu, iPhone: inside: Your iPhone is connected.
+ok     menu, iPhone: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     menu, iPhone: inside: Driver display: off
+ok     menu, iPhone: inside: Map: 15/s
+ok     menu, iPhone: inside: Keep on: no
+ok     menu, iPhone: inside: Large text: off
+ok     menu, iPhone: inside: Icon bar: auto
+ok     menu, iPhone: inside: Open CarPlay
+ok     with an iPhone: CarPlay below them
+ok     and nothing covers them by itself
+ok     nothing lies over anything else
+ok     nothing to tap while the car's program is not there: 0
+ok     nothing to tap while the car's program is not there: -1
+ok     nothing to tap while the car's program is not there: -2
+ok     nothing to tap while the car's program is not there: -3
+ok     largeMap: Large text: on
+ok     and the key says so
+ok     largeMap: Large text: off
+ok     and the key says so
+ok     dock: Icon bar: bottom
+ok     and the key says so
+ok     dock: Icon bar: side
+ok     and the key says so
+ok     dock: Icon bar: auto
+ok     and the key says so
+ok     the memory of the car's CarPlay program was damaged: what to do is said first
+ok     that the car's map is not back is said, also if nobody has tapped anything
+ok     nor that 0.1.9 was cut off in its video test, which leaves CarPlay without a decoder
+ok     other things of that kind are not
+ok     mapping 0: it ends before CarPlay's picture came: it is not closed halfway
+ok     and CarPlay is not wanted any more
+ok     mapping -5: it ends before CarPlay's picture came: it is not closed halfway
+ok     and CarPlay is not wanted any more
+ok     it ends with the picture there: CarPlay goes, and the page is there
+ok     while the reversing camera has the screen nothing is asked for
+ok     a tap turns the driver display on
+ok     CarPlay opens with the next iPhone
+ok     map, connect: inside: STORMBREAKER
+ok     map, connect: inside: Your iPhone is not connected.
+ok     map, connect: inside: Connect your iPhone now. CarPlay opens automatically. Then look at the driver display. To change it, tap the Stormbreaker icon in CarPlay. If there is no icon, push the home button.
+ok     map, connect: inside: Driver display: on
+ok     the page says what to do
+ok     only its own button is there
+ok     ended before an iPhone came: CarPlay is not wanted any more
+ok     with an iPhone connected
+ok     CarPlay does not open yet: this iPhone was not told
+ok     map, connect again: inside: STORMBREAKER
+ok     map, connect again: inside: Your iPhone is connected.
+ok     map, connect again: inside: Disconnect your iPhone. Then connect it again. CarPlay opens automatically. Then look at the driver display. To change it, tap the Stormbreaker icon in CarPlay. If there is no icon, push the home button.
+ok     map, connect again: inside: Driver display: on
+ok     the page says so
+ok     unplugged: CarPlay opens with the next one
+ok     once
+ok     map, waits: inside: STORMBREAKER
+ok     map, waits: inside: Stormbreaker waits for the picture from your iPhone.
+ok     map, waits: inside: The driver display waits for your iPhone.
+ok     map, waits: inside: Driver display: on
+ok     map, waits: inside: Stop
+ok     it waits for the map
+ok     CarPlay is there: a label over it for a moment, and the program knows
+ok     map, over the picture: inside: Display: wait
+ok     it says that none has come yet, and there is no key over CarPlay
+ok     a finger on the label is for the iPhone
+ok     the small picture's note is not there
+ok     it comes, and is not to be seen yet
+ok     the label begins anew, as something new is to be seen
+ok     it is between the gauges
+ok     map, on: inside: Display: on
+ok     the label goes by itself
+ok     and CarPlay is free
+ok     map, options: inside: STORMBREAKER
+ok     map, options: inside: Your iPhone is connected.
+ok     map, options: inside: Your iPhone is on the driver display.
+ok     map, options: inside: Zoom in
+ok     map, options: inside: Zoom out
+ok     map, options: inside: View: map and turn
+ok     map, options: inside: Arrival time: on
+ok     map, options: inside: Compass: off
+ok     map, options: inside: Driver display: on
+ok     map, options: inside: Open CarPlay
+ok     the page: what one sees, the keys for it, its end, and CarPlay
+ok     nothing lies over anything else
+ok     nor with the longest thing that can be said there
+ok     larger
+ok     smaller
+ok     view: View: map only
+ok     and the key says so
+ok     view: View: turn only
+ok     and the key says so
+ok     view: View: map and turn
+ok     and the key says so
+ok     arrival: Arrival time: off
+ok     and the key says so
+ok     arrival: Arrival time: on
+ok     and the key says so
+ok     compass: Compass: on
+ok     and the key says so
+ok     compass: Compass: off
+ok     and the key says so
+ok     a tap ends it
+ok     over: the label goes, and CarPlay goes by itself
+ok     nothing is over the picture any more
+ok     OVER WHILE CARPLAY IS ON ITS WAY: IT IS NOT CLOSED HALFWAY (a black part of the screen, in the car)
+ok     nor a moment later
+ok     the page says why it is over
+ok     its picture has come: now it is closed
+ok     and nobody waits any more
+ok     once
+ok     nor while the iPhone connects once more
+ok     but when its picture is there
+ok     no picture comes, and the app has given up: closed, too
+ok     neither for long: closed all the same
+ok     the home screen comes meanwhile: closed at once
+ok     and nobody waits
+ok     display, over: inside: STORMBREAKER
+ok     display, over: inside: Your iPhone is connected.
+ok     display, over: inside: The map of your car is on the driver display again.
+ok     display, over: inside: Driver display: off
+ok     display, over: inside: Map: 15/s
+ok     display, over: inside: Keep on: no
+ok     display, over: inside: Large text: off
+ok     display, over: inside: Icon bar: auto
+ok     display, over: inside: Open CarPlay
+ok     it is over: no question, and it can be turned on again
+ok     or that nothing came
+ok     with the larger view on, that may be the reason
+ok     map, ended -12: inside: STORMBREAKER
+ok     map, ended -12: inside: Your iPhone is connected.
+ok     map, ended -12: inside: The app cannot show the map of your car again. Restart your head unit.
+ok     map, ended -12: inside: Driver display: off
+ok     map, ended -12: inside: Map: 15/s
+ok     map, ended -12: inside: Keep on: no
+ok     map, ended -12: inside: Large text: off
+ok     map, ended -12: inside: Icon bar: auto
+ok     map, ended -12: inside: Open CarPlay
+ok     it can be tried again
+ok     map, ended -11: inside: STORMBREAKER
+ok     map, ended -11: inside: Your iPhone is connected.
+ok     map, ended -11: inside: The app cannot use the driver display now. The map of your car is there again. Turn on the function again. If you see this text again, restart your head unit.
+ok     map, ended -11: inside: Driver display: off
+ok     map, ended -11: inside: Map: 15/s
+ok     map, ended -11: inside: Keep on: no
+ok     map, ended -11: inside: Large text: off
+ok     map, ended -11: inside: Icon bar: auto
+ok     map, ended -11: inside: Open CarPlay
+ok     it can be tried again
+ok     map, ended -10: inside: STORMBREAKER
+ok     map, ended -10: inside: Your iPhone is connected.
+ok     map, ended -10: inside: The app did not find the map of your car on the driver display. Make it visible. Then try again.
+ok     map, ended -10: inside: Driver display: off
+ok     map, ended -10: inside: Map: 15/s
+ok     map, ended -10: inside: Keep on: no
+ok     map, ended -10: inside: Large text: off
+ok     map, ended -10: inside: Icon bar: auto
+ok     map, ended -10: inside: Open CarPlay
+ok     it can be tried again
+ok     map, ended -9: inside: STORMBREAKER
+ok     map, ended -9: inside: Your iPhone is connected.
+ok     map, ended -9: inside: The app could not show your iPhone on the driver display. The map of your car is there again. Turn on the function again.
+ok     map, ended -9: inside: Driver display: off
+ok     map, ended -9: inside: Map: 15/s
+ok     map, ended -9: inside: Keep on: no
+ok     map, ended -9: inside: Large text: off
+ok     map, ended -9: inside: Icon bar: auto
+ok     map, ended -9: inside: Open CarPlay
+ok     it can be tried again
+ok     map, ended -7: inside: STORMBREAKER
+ok     map, ended -7: inside: Your iPhone is connected.
+ok     map, ended -7: inside: CarPlay in your car stopped. Restart your head unit.
+ok     map, ended -7: inside: Driver display: off
+ok     map, ended -7: inside: Map: 15/s
+ok     map, ended -7: inside: Keep on: no
+ok     map, ended -7: inside: Large text: off
+ok     map, ended -7: inside: Icon bar: auto
+ok     map, ended -7: inside: Open CarPlay
+ok     it can be tried again
+ok     map, ended -6: inside: STORMBREAKER
+ok     map, ended -6: inside: Your iPhone is connected.
+ok     map, ended -6: inside: An older version of the app is in the memory. Restart your head unit.
+ok     map, ended -6: inside: Driver display: off
+ok     map, ended -6: inside: Map: 15/s
+ok     map, ended -6: inside: Keep on: no
+ok     map, ended -6: inside: Large text: off
+ok     map, ended -6: inside: Icon bar: auto
+ok     map, ended -6: inside: Open CarPlay
+ok     it can be tried again
+ok     map, ended -5: inside: STORMBREAKER
+ok     map, ended -5: inside: Your iPhone is connected.
+ok     map, ended -5: inside: The driver display function stopped, because your iPhone did not send a picture. Turn it on again.
+ok     map, ended -5: inside: Driver display: off
+ok     map, ended -5: inside: Map: 15/s
+ok     map, ended -5: inside: Keep on: no
+ok     map, ended -5: inside: Large text: off
+ok     map, ended -5: inside: Icon bar: auto
+ok     map, ended -5: inside: Open CarPlay
+ok     it can be tried again
+ok     map, ended -4: inside: STORMBREAKER
+ok     map, ended -4: inside: Your iPhone is connected.
+ok     map, ended -4: inside: The app cannot change CarPlay now. Restart your head unit.
+ok     map, ended -4: inside: Driver display: off
+ok     map, ended -4: inside: Map: 15/s
+ok     map, ended -4: inside: Keep on: no
+ok     map, ended -4: inside: Large text: off
+ok     map, ended -4: inside: Icon bar: auto
+ok     map, ended -4: inside: Open CarPlay
+ok     it can be tried again
+ok     map, ended -3: inside: STORMBREAKER
+ok     map, ended -3: inside: Your iPhone is connected.
+ok     map, ended -3: inside: The driver display function did not start. The app made no changes. To try again, restart your head unit.
+ok     map, ended -3: inside: Driver display: off
+ok     map, ended -3: inside: Map: 15/s
+ok     map, ended -3: inside: Keep on: no
+ok     map, ended -3: inside: Large text: off
+ok     map, ended -3: inside: Icon bar: auto
+ok     map, ended -3: inside: Open CarPlay
+ok     it can be tried again
+ok     map, ended -2: inside: STORMBREAKER
+ok     map, ended -2: inside: Your iPhone is connected.
+ok     map, ended -2: inside: A different app changed CarPlay in your car. Restart your head unit.
+ok     map, ended -2: inside: Driver display: off
+ok     map, ended -2: inside: Map: 15/s
+ok     map, ended -2: inside: Keep on: no
+ok     map, ended -2: inside: Large text: off
+ok     map, ended -2: inside: Icon bar: auto
+ok     map, ended -2: inside: Open CarPlay
+ok     it can be tried again
+ok     map, ended -1: inside: STORMBREAKER
+ok     map, ended -1: inside: Your iPhone is connected.
+ok     map, ended -1: inside: The driver display function cannot operate in your car. The app made no changes.
+ok     map, ended -1: inside: Driver display: off
+ok     map, ended -1: inside: Map: 15/s
+ok     map, ended -1: inside: Keep on: no
+ok     map, ended -1: inside: Large text: off
+ok     map, ended -1: inside: Icon bar: auto
+ok     map, ended -1: inside: Open CarPlay
+ok     it can be tried again
+ok     each reason has its own words
+ok     back in full view in the test, with the same iPhone: nothing opens
+ok     map, once more: inside: STORMBREAKER
+ok     map, once more: inside: Your iPhone connects again to get full view. This can take 30 seconds.
+ok     map, once more: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     while the iPhone connects once more the page says so, and only the tests that do not disturb it could begin
+ok     view/dim.c looks for the label where it is, beside its words
+ok     our icon in CarPlay was tapped: CarPlay goes
+ok     icon, tapped: inside: STORMBREAKER
+ok     icon, tapped: inside: Your iPhone is connected.
+ok     icon, tapped: inside: Your iPhone is on the driver display.
+ok     icon, tapped: inside: Zoom in
+ok     icon, tapped: inside: Zoom out
+ok     icon, tapped: inside: View: map and turn
+ok     icon, tapped: inside: Arrival time: on
+ok     icon, tapped: inside: Compass: off
+ok     icon, tapped: inside: Driver display: on
+ok     icon, tapped: inside: Open CarPlay
+ok     and the page has the keys for the display, its end and the way back
+ok     the way back
+ok     the next tap
+ok     a tap that is heard late, when the page is there already: nothing
+ok     nor on the home screen
+ok     keep: its key is there, and says no
+ok     keep: no word of Odinforce where the unit has none
+ok     keep: a tap asks for it
+ok     keep: and the key says so
+ok     keep: another tap ends it
+ok     keep, odinforce: inside: STORMBREAKER
+ok     keep, odinforce: inside: Connect your iPhone.
+ok     keep, odinforce: inside: Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.
+ok     keep, odinforce: inside: Driver display: off
+ok     keep, odinforce: inside: Map: 15/s
+ok     keep, odinforce: inside: Keep on: no
+ok     keep, odinforce: inside: Odinforce: off
+ok     keep, odinforce: inside: Large text: off
+ok     keep, odinforce: inside: Icon bar: auto
+ok     odinforce: off
+ok     odinforce: beside the other key
+ok     keep: nothing lies over anything else
+ok     rate: 15 at first
+ok     rate: a tap at 15 asks for 20
+ok     rate: a tap at 20 asks for 25
+ok     rate: a tap at 25 asks for 15
+ok     odinforce: a tap asks for it
+ok     odinforce: on
+ok     odinforce: another tap ends it
+ok     odinforce: it did not go well
+ok     odinforce: a tap tries it again
+ok     no warnings from the page
