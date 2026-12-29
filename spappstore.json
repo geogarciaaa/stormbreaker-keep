@@ -6,17 +6,29 @@
     {
       "id": "0x000000EC",
       "name": "Storm Keep",
-      "version": "0.1.10-look3",
-      "versionCode": 16,
+      "version": "0.1.10-look4",
+      "versionCode": 17,
       "summary": "Test app: iPhone Maps on the driver display, kept on. Changed Stormbreaker 0.1.10. No car has run it yet. Test it while parked.",
       "author": "mazzarin, changed",
-      "url": "packages/0x000000EC-0.1.10-look3.zip",
-      "size": 917528,
-      "sha256": "42b94e331e357f1ac775c10f29bd8f8c41bc858f4395a28650de83590cb14405",
+      "url": "packages/0x000000EC-0.1.10-look4.zip",
+      "size": 918285,
+      "sha256": "fbbd5fa8479a0a8e35c6590e2e03f2c953ee8f42d0f5e8ca8456b8b4354b9947",
       "ihu": [
         "3.0"
       ],
-      "icon": "images/0x000000EC.png"
+      "icon": "images/0x000000EC.png",
+      "versions": [
+        {
+          "version": "0.1.10-look3",
+          "versionCode": 16,
+          "url": "packages/0x000000EC-0.1.10-look3.zip",
+          "size": 917528,
+          "sha256": "42b94e331e357f1ac775c10f29bd8f8c41bc858f4395a28650de83590cb14405",
+          "ihu": [
+            "3.0"
+          ]
+        }
+      ]
     },
     {
       "id": "0x000000CC",
