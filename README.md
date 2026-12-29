@@ -5,7 +5,7 @@ A changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensu
 > [!CAUTION]
 > **No car has run this version yet.** It was tested on a computer only. Try it while parked, at your own risk, and check that your reversing camera still appears before you drive.
 
-> This is the branch **new-look**. In Homebrew, add it as `geogarciaaa/stormbreaker-keep@new-look`, or choose the branch on the **Repositories** tab. The branch `main` has the version without the new page.
+> This is the branch **new-look**. In Homebrew, add it as `geogarciaaa/stormkeep@new-look`, or choose the branch on the **Repositories** tab. The branch `main` has the version without the new page.
 
 ## Install
 
