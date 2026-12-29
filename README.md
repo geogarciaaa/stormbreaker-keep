@@ -40,6 +40,13 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.4.0** (on the branch `smooth-map` only, no car has run it)
+- **Map speed** has two new choices. **30** has the head unit's video chip decode and draw the driver map, by the method of mazzarin's Stormbreaker 0.1.13. If the chip refuses, the processor goes on with 15. **60** asks the iPhone for 60 as a trial, and has room for about 45 on the driver display. Apple Maps is not known to draw more than about 30 for a driver display.
+- The log has a line with `SPEED`: how many pictures came, how many were shown, and how evenly.
+- **Wireless adapters**: if one ends the connection each time that the map is offered, CarPlay goes on without the map, and the page says so.
+- The view, the arrival time, the compass and the icon bar are kept over a restart.
+- The corrections of Stormbreaker 0.1.11 to 0.1.13 for the reversing camera and calls.
+
 **0.3.1**
 - The smoother way of drawing CarPlay is called **Solvind** here, the solar wind that makes the northern lights. It is Mjolnir's Odinforce, by mazzarin.
 
