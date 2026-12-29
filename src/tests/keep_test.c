@@ -55,8 +55,9 @@ void carplay_resize(void) { carplay_size = 2; }
 int same30(const outside *o, u32 lib, u32 at) { (void)o; (void)lib; (void)at; return 1; }
 int look_is(int what) { return what == LOOK_LARGE && large; }
 void look_choose(int what, int value) { if (what == LOOK_LARGE) large = value; }
-u32 look_changes(void) { return 0; }
-void look_text(char *to, int room) { (void)room; to[0] = 'm'; to[1] = 0; }
+static u32 url_changes; u32 look_changes(void) { return url_changes; }
+static const char *url_is = "m"; static u32 url_changes;
+void look_text(char *to, int room) { (void)room; strcpy(to, url_is); }
 u32 find30(const outside *o, u32 lib) { (void)o; (void)lib; return 0; }
 int still30(const outside *o, u32 lib, u32 at) { (void)o; (void)lib; return at != 0; }
 int install30(const outside *o, u32 lib, const wishes *w, u32 *at, u8 *work) { (void)o; (void)lib; (void)w; (void)work; *at = OURS; return IN_PLACE; }
@@ -176,6 +177,18 @@ int main(void)
     app(1, 0, 0); map_choose_rate(20); map_turn(0); run(3000); map_turn(1); run(400); check("live: a new test begins at nothing, and knows what was asked for", map_told == 20 && !map_now && !map_best);
     map_live(&(rate_look){ 5000, 95, 0, 0, 0 }); check("live: 95 in 5 s are 19", map_now == 19 && map_best == 19); map_live(&(rate_look){ 5010, 60, 10, 0, 0 }); check("live: what was not drawn does not count, and the best stays", map_now == 10 && map_best == 19);
     map_live(&(rate_look){ 800, 80, 0, 0, 0 }); check("live: a short time says nothing", map_now == 10); map_live(&(rate_look){ 5000, 0, 0, 0, 0 }); check("live: a map that stands still", !map_now && map_best == 19); map_choose_rate(15); unplug();
+  }
+  { /* what the map shows: the iPhone's side writes down each address that it is told */
+    char told[12][URL_BYTES]; int n = 0; u32 at[12];
+#define LISTEN(ms) for (u32 e = 0; e < (ms); e += 40) { if (there_is.show_wanted) { there_is.show_wanted = 0; if (n < 12) { strcpy(told[n], there_is.map_url[there_is.url_now % URLS]); at[n++] = now_ms; } } there_is.key_wanted = 0; run(40); }
+#define VIEW(u) { url_is = u; url_changes++; }
+    const char *both = "maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topAligned", *map_only = "maps:/car/instrumentcluster/map?showETA=yes&maneuverLayout=topAligned", *card = "maps:/car/instrumentcluster/instructioncard?showETA=yes&maneuverLayout=topAligned";
+    url_is = both; app(1, 0, 0); LISTEN(400); plug(); LISTEN(12000); check("view: the map is there", map_state == MAP_SHOWS); n = 0;
+    VIEW(map_only); LISTEN(3000); check("view: map only, at once", n == 1 && !strcmp(told[0], map_only)); VIEW(card); LISTEN(3000); check("view: turn only, at once", n == 2 && !strcmp(told[1], card));
+    VIEW(both); LISTEN(3000); check("view: back to both: the map alone first, and then both", n == 4 && !strcmp(told[2], map_only) && !strcmp(told[3], both) && at[3] - at[2] >= BRIDGE_MS && at[3] - at[2] < 2000);
+    LISTEN(5000); check("view: and nothing more", n == 4); VIEW(card); LISTEN(2000); VIEW(map_only); LISTEN(3000); check("view: from turn only to the map: no way round", n == 6 && !strcmp(told[5], map_only));
+    VIEW(card); LISTEN(2000); n = 0; VIEW(both); LISTEN(200); VIEW(card); LISTEN(3000); check("view: tapped on meanwhile: the last one counts", n >= 1 && !strcmp(told[n - 1], card)); n = 0; VIEW(both); LISTEN(3000); check("view: and back again", n == 2 && !strcmp(told[1], both));
+    for (int i = 0; i < 9; i++) { VIEW(i % 3 == 0 ? map_only : i % 3 == 1 ? card : both); LISTEN(120); } n = 0; LISTEN(4000); check("view: many quick taps end at the last one", !strcmp(there_is.map_url[there_is.url_now % URLS], both)); check("view: the map is still there", map_state == MAP_SHOWS && phase == ON); url_is = "m"; unplug();
   }
   { /* the size button, with an iPhone that answers after 200 ms and then sends a whole picture */
     u32 due = 0; int no = 0;

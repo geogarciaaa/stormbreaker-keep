@@ -603,6 +603,11 @@ static void log_map(u32 t, const char *what)
   LOG("[map] %s: %u pictures, %u of them whole, %u kB, the largest %u; %u since the last line; not read in time %u times", what, map.pictures, map.keys, map.bytes >> 10, map.largest, map.pictures - map.said, map.lost);
   map.said = map.pictures; map.said_at = t | 1;
 }
+#define CARD "/instructioncard"
+#define ONLY_MAP "/map?"
+enum { BRIDGE_MS = 700 };
+static const char BRIDGE[] = "maps:/car/instrumentcluster" ONLY_MAP "showETA=yes&maneuverLayout=topAligned";
+static int has_text(const char *in, const char *what) { for (; *in; in++) { int k = 0; while (what[k] && in[k] == what[k]) k++; if (!what[k]) return 1; } return 0; }
 static int tell_show(void) { return tell_ours((u32)offsetof(inside, show_wanted), 1, "that the map is to be drawn"); }
 static void tell_look(const inside *n, int streams)    /* what the owner wants to see on the map: the address goes to where nobody reads, and then that one counts. An iPhone that connects later hears it first of all */
 {
@@ -611,11 +616,21 @@ static void tell_look(const inside *n, int streams)    /* what the owner wants t
   if (look_told == changes || n->show_wanted) return;
   look_text(wanted_one, sizeof wanted_one);
   if (!car.peek(at + now * URL_BYTES, is, sizeof is)) return;
+  /* From the next turn alone the iPhone did not go back to the map with the next turn (in a car, 29 December 2026). From the map alone others do that all the time (mib2q-carplay-rgi). So the map alone comes in between */
+  static u32 bridge_at;
+  u32 t = GetTickCount();
+  int bridge = 0;
+  is[sizeof is - 1] = 0;
+  if (has_text(is, CARD) && !has_text(wanted_one, CARD) && !has_text(wanted_one, ONLY_MAP) && streams && !pause.on) { memset(wanted_one, 0, sizeof wanted_one); memcpy(wanted_one, BRIDGE, sizeof BRIDGE); bridge = 1; }
+  else if (bridge_at && since(bridge_at, t) < BRIDGE_MS) return;
   if (memcmp(is, wanted_one, sizeof is)) {
     u32 other = (now + 1) % URLS;
     if (!car.poke(at + other * URL_BYTES, wanted_one, sizeof wanted_one) || !tell_ours((u32)offsetof(inside, url_now), other, "what is to be on the map")) return;
     LOG("[map] the iPhone is to show %s", wanted_one);
     if (streams && !pause.on && !tell_show()) return;
+    if (bridge) { bridge_at = t | 1; return; }         /* the wanted one comes next */
+    bridge_at = 0;
+    if (streams && !pause.on && (!map.whole_at || since(map.whole_at, t) >= WHOLE_AGAIN_MS)) want_whole(t);      /* DiPlay does it with each change of what is shown */
   }
   look_told = changes;
 }

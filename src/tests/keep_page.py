@@ -39,5 +39,20 @@ for why in (*range(-13, 0), 2, 3, 5, 6): tell(mapping=why); look("readout, map %
 tell(mapping=0)
 for what in (5, 6, 7, -5, -13): tell(resizing=what); part("sizeButton"); look("readout, size %d" % what)
 tell(resizing=0, mapping=1, keepMap=1); check("readout: not where the page has to say more", not seen("readout")); tell(mapping=0, keepMap=0, carBest=0, smooth=0, direct=0, car=1); commands.clear()
+# a phone call takes the screen
+returns = root.findChild(QObject, "returns"); returns.setProperty("interval", 100)
+def in_use(): place(4); tell(car=2, size=2, live=0, call=0, hold=0, mapping=0, resizing=0); tap("carplay"); tell(live=1); tell(live=2, pictureHeight=856); commands.clear(); full.clear()
+for order in ("call first", "place first"):
+    for where in (3, 2):
+        in_use()
+        if order == "call first": tell(call=1, hold=1); tell(live=1, pictureHeight=0); place(where)
+        else: place(where); tell(call=1, hold=1)
+        tell(live=0, pictureHeight=0); commands.clear(); QTest.qWait(400); check("call, %s, %d: nothing while it goes on" % (order, where), full == [] and commands == [], (full, commands))
+        tell(call=0, hold=0); QTest.qWait(160); check("call, %s, %d: after it full view is asked for" % (order, where), len(full) >= 1, full); place(4); did("call, %s, %d: and CarPlay opens again" % (order, where), (4, 0), (2, 1)) if (4, 0) in commands else did("call, %s, %d: and CarPlay opens again" % (order, where), (2, 1)); full.clear(); QTest.qWait(500); check("call: once", full == [], full); tell(live=2); tell(live=0)
+in_use(); tell(call=1, hold=1); place(3); tell(live=0); tell(call=0); QTest.qWait(350); check("call: the camera still has the screen: not over it", full == [], full); tell(hold=0); QTest.qWait(200); check("call: then it comes", len(full) >= 1); place(4); commands.clear(); full.clear(); tell(live=2); tell(live=0)
+in_use(); tell(call=1, hold=1); place(3); tell(live=0); full.clear(); tell(call=0, hold=0); QTest.qWait(1200); check("call: the unit does not want it: three times, and then no more", len(full) == 3, full); full.clear(); QTest.qWait(300); check("call: really", full == [])
+in_use(); tell(call=1); tell(call=0); QTest.qWait(300); check("call: full view was never left: nothing", full == [] and commands == [], (full, commands)); tell(live=0)
+in_use(); place(3); tell(live=0); QTest.qWait(300); check("no call: after the home button the page stays away", full == []); tell(call=1); tell(call=0); QTest.qWait(300); full.clear(); place(4); tell(live=0, call=0)
+tell(car=2, live=0); commands.clear(); tell(call=1); place(3); tell(call=0); QTest.qWait(300); check("call: CarPlay was not in use: the page stays away", full == [], full); returns.setProperty("interval", 1500); place(4); tell(car=1, live=0); commands.clear(); full.clear()
 faces = {f.property("name") for f in root.findChildren(QObject) if f.metaObject().className() == "QQuickFontLoader"}
 check("the page's own font" if not os.environ.get("NO_FONT") else "without the font: in the font of the unit", bool(faces) and all(faces) if not os.environ.get("NO_FONT") else not any(faces), faces)

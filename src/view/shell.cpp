@@ -274,7 +274,7 @@ private:
     int x, y, w, h;
     if (!shown && kept_shown != kept(&x, &y, &w, &h)) show();
     if (beats++ % 20) return;
-    set("hold", carplay_hold); set("car", carplay_link); set("size", carplay_size); set("direct", carplay_direct); set("live", carplay_live);
+    set("hold", carplay_hold); set("call", carplay_call); set("car", carplay_link); set("size", carplay_size); set("direct", carplay_direct); set("live", carplay_live);
 #ifdef EMULATED
     set("high", carplay_high); set("again", carplay_again);
 #endif

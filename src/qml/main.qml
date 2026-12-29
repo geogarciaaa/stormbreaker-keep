@@ -106,6 +106,23 @@ Item {
                         : (tapped || keepMap) && mapSays !== "" ? mapSays : dim === -7 ? ended(-12) : "Storm Keep shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked."
     signal fullScreenAsked()
     signal command(int what, int value)           // 1: the full size, from the iPhone's next connection on; 2: show CarPlay, 1 for a tap, 2 without one, 0 ends it; 3: a finger comes down on it; 4: its last picture stays; 11: the iPhone's map between the gauges, 1 on, 0 off; 14: the scale of the map from the iPhone, 1 larger, 0 smaller; 15 to 18: view, arrival, compass, largeMap; 19: the label over CarPlay is there (1) or gone (0); 20: the dock's place, 0 the iPhone's, 1 at the bottom, 2 at the driver's side. The numbers in between are tests that this page no longer has (view/shell.cpp)
+    // The car leaves full view for a phone call, and nothing brought the page back after it (in the car, 29 December 2026). Now it comes back by itself, with CarPlay, if CarPlay was in use when the call took the screen.
+    // The unit may take the place away a moment before the call is known
+    property int call: 0                          // 1: a phone call goes on
+    property bool comeBack: false
+    Timer { id: justLeft; interval: 4000 }
+    Timer { id: returns; objectName: "returns"; interval: 1500; property int tried: 0
+        onTriggered: {
+            if (!plane.comeBack || plane.full || plane.call === 1) return
+            if (plane.hold === 1) { restart(); return }                    // the camera
+            if (tried++ >= 3) { plane.comeBack = false; return }           // the unit does not want it
+            plane.fullScreenAsked(); restart()
+        }
+    }
+    onCallChanged: {
+        if (call === 1) { if (justLeft.running) comeBack = true; returns.stop() }
+        else if (comeBack && !full) { returns.tried = 0; returns.restart() }
+    }
     property bool large: size === 1 || size === 2 // what is wanted
     property bool leftAlone: hold === 2 && !large      // carplay.c has left the size alone, until a tap says that it may be tried again
     property bool full: layoutState === 4
@@ -121,7 +138,7 @@ Item {
     onLayoutStateChanged: {
         if (layoutState === 3) { if (fresh && !opening) { opening = true; patience.restart(); straight() }; return }
         opening = false
-        if (layoutState === 2) fresh = true; else if (layoutState === 4) fresh = false
+        if (layoutState === 2 && !comeBack && !justLeft.running) fresh = true; else if (layoutState === 4) fresh = false
     }
     onHoldChanged: straight()
     function mayGo() { return opening && layoutState === 3 && car !== 0 && hold !== 1 }
@@ -144,7 +161,12 @@ Item {
     Timer { id: halfway; objectName: "halfway"; interval: 10000; onTriggered: if (plane.over && plane.full && !plane.asked && !plane.back) plane.close() }
     onFullChanged: {
         settings = false
-        if (full) { next(); return }
+        if (full) {
+            justLeft.stop(); returns.stop()
+            if (comeBack && car === 2 && live < 1) { comeBack = false; command(2, 1); return }      // as after a tap on Open CarPlay
+            comeBack = false; next(); return
+        }
+        if (live > 0 || back || asked) { if (call === 1) comeBack = true; else justLeft.restart() }
         back = false; asked = false; close()
     }
     onCarChanged: { next(); straight() }

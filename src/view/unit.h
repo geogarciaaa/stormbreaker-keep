@@ -99,6 +99,7 @@ void carplay_choose_direct(int on);                    /* from the next opening 
 void carplay_choose_high(int on);                      /* from the iPhone's next connection on. Kept for the next start */
 extern volatile int carplay_again;                     /* 1: a connected iPhone can be made to connect once more, for another picture size, without the cable */
 extern volatile int carplay_hold;                      /* why the page does not go into full view by itself now: 1 the camera or a call has the screen, 2 the last start ended badly; 0: nothing */
+extern volatile int carplay_call;                      /* 1: a phone call goes on, as far as the menu or the iPhone's session tells */
 extern volatile int carplay_covered;                   /* 1: the camera or a call has the screen, also after a start that ended badly */
 extern volatile int carplay_x, carplay_y, carplay_w, carplay_h;      /* where the picture is. carplay_w 0: there is none */
 void carplay_start(int opened);                        /* 1: somebody has opened the app, so that full view comes in some seconds */

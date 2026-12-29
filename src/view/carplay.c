@@ -459,6 +459,7 @@ static int passed_over(void) { return word(is.input + 0x38) == 1; }      /* the 
 
 static u32 client_dll(void);
 static struct { u32 pictures, bytes, keys, most, freed; } count;      /* of the stream's pictures, since its beginning */
+static void look_for_call(int phone);
 static int look(void)                                  /* 0: DiPO.exe is not there any more */
 {
   static u32 told[4] = { 99, 99, 99, 99 };
@@ -487,6 +488,7 @@ static int look(void)                                  /* 0: DiPO.exe is not the
   carplay_size = size;
   carplay_again = unit->rejoin && rejoins > 0 && !(phone && needs_cable());
   carplay_covered = is.owner == OWNER_FORCED || graph30_covered();
+  look_for_call(phone);
   carplay_hold = careful ? 2 : carplay_covered;
   carplay_link = refused ? LINK_CLOSED : phone ? LINK_PHONE : LINK_READY;
   if (resize_due()) {
@@ -1257,6 +1259,15 @@ static int in_a_call(void)                             /* what cannot be read co
 {
   u32 v[2], info = word(unit->rejoin->info), lists = info ? word(info) : 0;
   return is.status == SAID_CALL || !lists || !peek(lists + 0x120, v, sizeof v) || v[0] != v[1];
+}
+
+volatile int carplay_call;
+static void look_for_call(int phone)                   /* unlike in_a_call(), what cannot be read is no call here: the page comes back after one, and that is not to happen without any */
+{
+  u32 v[2], info = phone && unit->rejoin ? word(unit->rejoin->info) : 0, lists = info ? word(info) : 0;
+  int now = is.status == SAID_CALL || (lent && lent_word == SAID_CALL) || (lists && peek(lists + 0x120, v, sizeof v) && v[0] != v[1]);
+  if (now != carplay_call) LOG("[car] a phone call %s; the menu says %u, owner %u, full view %d", now ? "goes on" : "is over", is.status, is.owner, full);
+  carplay_call = now;
 }
 
 static void mend_key(void)                             /* if the app ended just while DiPO.exe's pointer led elsewhere */
