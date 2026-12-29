@@ -218,7 +218,7 @@ enum { MIX_ALL = 128 };
 enum { FADE_MS = 600, FADE_FROM = 40, FADE_STEP_MS = 50 };      /* from a light map to a dark one, and back, it goes softly: so long; how much lighter or darker, of 255, the whole picture has to be; and a step so often, also if the iPhone sends nothing new */
 void mix(u8 *to, const u8 *from, const u8 *with, int share, u32 n);
 /* ---- look.c: how the owner wants the iPhone's map to be ---- */
-enum { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_LARGE, LOOK_DOCK, LOOK_FINGERS, LOOK_SMOOTH, LOOK_CHOICES };      /* FINGERS: a second finger is passed on, for a pinch: from the iPhone's next connection on, while one of the functions is on. The first three count at once, LARGE from the next map test on, DOCK from the next test with the size on: where CarPlay has its dock, DOCK_ in resize/inside30.h */
+enum { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_LARGE, LOOK_DOCK, LOOK_FINGERS, LOOK_SMOOTH, LOOK_NIGHT, LOOK_CHOICES };      /* FINGERS: a second finger is passed on, for a pinch: from the iPhone's next connection on, while one of the functions is on. The first three count at once, LARGE from the next map test on, DOCK from the next test with the size on: where CarPlay has its dock, DOCK_ in resize/inside30.h */
 enum { VIEW_BOTH, VIEW_MAP, VIEW_TURN, VIEWS };        /* the map with the next turn, the map alone, the next turn alone */
 void look_choose(int what, int value);                 /* from the page */
 int look_is(int what);

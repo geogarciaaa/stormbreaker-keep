@@ -1,10 +1,10 @@
-/* choices.c - how the owner wants the map between the gauges to be is still so at the next start of the app: the view, the arrival time, the compass and the place of CarPlay's icon bar.
+/* choices.c - how the owner wants the map between the gauges to be is still so at the next start of the app: the view, the arrival time, the compass and the place of CarPlay's icon bar, and whether it is light or dark.
  * The rest has marks of its own: "Start map with the car" and the speed in resize.c, "Large text" there as well. The file and its form are those of Stormbreaker 0.1.12 (view/keep.c there), without what turns the display on. */
 #include "unit.h"
 
 #define CHOICES L"choices"
-enum { FORM = '1', ONES = 4, BYTES = 1 + ONES, PATH_ROOM = 300 };      /* FORM, and a digit for each of KEPT. Another version of it gets another first byte */
-static const int KEPT[ONES] = { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_DOCK };
+enum { FORM = '1', ONES = 5, BYTES = 1 + ONES, PATH_ROOM = 300 };      /* FORM, and a digit for each of KEPT. Another version of it gets another first byte */
+static const int KEPT[ONES] = { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_DOCK, LOOK_NIGHT };
 
 static const wchar_t *path(void) { static wchar_t is[PATH_ROOM]; if (!is[0]) wsprintfW(is, L"%s%s", g_data, CHOICES); return is; }
 void choices_save(void)                                /* on the page's thread */

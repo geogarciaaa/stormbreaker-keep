@@ -164,6 +164,7 @@ public:
     else if (what == 21) map_keep(v);
     else if (what == 22) carplay_choose_direct(v);     /* 5 and 6 in Mjolnir */
     else if (what == 25) pinch_turn(v);
+    else if (what == 27) { look_choose(LOOK_NIGHT, v); choices_save(); }
     else if (what == 26) { tile_turn(v); tile_told = -1; show(); }
 #ifdef EMULATED      /* Mjolnir's finer picture is in the code and not on this page; its tests still run */
     else if (what == 5) carplay_choose_high(v);
@@ -175,7 +176,7 @@ public:
   /* what choices.c has read: the page's keys begin with it */
   void kept_choices()
   {
-    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK } };
+    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT } };
     for (unsigned i = 0; i < sizeof ONES / sizeof *ONES; i++) set(ONES[i].name, look_is(ONES[i].what));
   }
 

@@ -95,6 +95,7 @@ static const struct { u32 at, words; } KNOWN[] = {
   { 0x45A38, 6 },
   { 0x45A6C, 4 },
   { 0x45AB8, 3 },
+  { 0x45AC4, 6 },
   { 0x45C18, 5 },
   { 0x461A8, 7 },
   { 0x46518, 6 },
@@ -154,5 +155,5 @@ static const struct { u32 at, words; } KNOWN[] = {
   { 0x58A3C, 3 },
   { 0x58A48, 4 },
 };
-#define KNOWN_SUM 0xEE80186Cu
+#define KNOWN_SUM 0xB885E34Au
 static const u32 USES[DOES] = { 0x59110, 0x590A0, 0x5909C, 0x59030, 0x5928C, 0x592C0, 0x592A0, 0x592B8, 0x59034 };

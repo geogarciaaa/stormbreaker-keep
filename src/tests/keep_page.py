@@ -1,6 +1,6 @@
 """keep_page.py - what this version adds to the page: the map that begins by itself, its speed, Odinforce, and the settings page. test_page.py runs this at its end."""
 place(4); tell(car=1, live=0, size=2, mapping=0, pictureHeight=0, dim=0, planeMode=0, chip=0, damaged=False, keepMap=0, direct=-1, hold=0, mapRate=15); commands.clear(); tap("settings"); did("the settings: nothing is asked for")
-ROWS = "mapKeep", "largeMap", "speed", "direct", "dock", "view", "arrival", "compass"
+ROWS = "mapKeep", "largeMap", "speed", "direct", "dock", "view", "arrival", "compass", "night"
 label_is = lambda n: part(n).property("label")
 check("keep: off at first", label_is("mapKeep") == "Start map with the car: off"); check("no word of Odinforce where the unit has none", not seen("direct"))
 tap("mapKeep"); did("keep: a tap asks for it", (21, 1)); tell(keepMap=1); check("keep: and it says so", label_is("mapKeep") == "Start map with the car: on"); commands.clear(); tap("mapKeep"); did("keep: another tap ends it", (21, 0)); tell(keepMap=0); commands.clear()
@@ -15,7 +15,8 @@ tell(mapRate=15); rows = [edge(n) for n in ROWS]; check("nothing lies over anyth
 for dock in (0, 1, 2):
     for what in (0, 1, 2): tell(dock=dock, view=what); check("the words end before the state, %d %d" % (dock, what), all(part(n).property("free") > 12 for n in ROWS if n != "speed"), [(n, part(n).property("free")) for n in ROWS])
 tell(dock=0, view=0, direct=0); check("fingers: each is at least 56 high", all(edge(n).height() >= 56 for n in ROWS + ("rate15", "back")))
-tap("back"); check("back on the main page", seen("main") and seen("mapTest") and not seen("mapKeep")); tell(car=2); look("main, iPhone"); check("CarPlay is the largest, and the one to tap", edge("carplay").height() > edge("mapTest").height() and part("carplay").property("strong")); check("main: the words end before the state", part("mapTest").property("free") > 12, part("mapTest").property("free"))
+for n, word in ((1, "Light"), (2, "Dark"), (0, "Auto")): commands.clear(); tap("night"); did("light or dark: " + word, (27, n)); check("light or dark: it says " + word, label_is("night") == "Light or dark: " + word and part("night").property("free") > 12, part("night").property("free"))
+look("settings, light or dark"); tap("back"); check("back on the main page", seen("main") and seen("mapTest") and not seen("mapKeep")); tell(car=2); look("main, iPhone"); check("CarPlay is the largest, and the one to tap", edge("carplay").height() > edge("mapTest").height() and part("carplay").property("strong")); check("main: the words end before the state", part("mapTest").property("free") > 12, part("mapTest").property("free"))
 tell(mapping=4); look("main, map"); check("main: the same with the map", part("mapTest").property("free") > 12); tell(mapping=0, live=0, car=1); commands.clear()
 
 # the iPhone's own button for the size

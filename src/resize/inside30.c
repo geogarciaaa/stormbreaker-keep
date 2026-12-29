@@ -26,7 +26,7 @@ typedef u32 (*f0)(void); typedef u32 (*f1)(u32); typedef u32 (*f2)(u32, u32); ty
 typedef u64 (*g3)(u32, u32, u32); typedef u32 (*f5)(u32, u32, u32, u32, u32); typedef u32 (*f6)(u32, u32, u32, u32, u32, u32); typedef u32 (*f7)(u32, u32, u32, u32, u32, u32, u32);
 
 /* the library's words, as it keeps them */
-enum { K_TYPE = 0x440D0, K_UUID = 0x44200, K_DISPLAYS = 0x442C4, K_STREAMS = 0x4470C, K_FEATURES = 0x44984, K_NIGHT = 0x44D6C, K_FORCE_KEY = 0x45A38, K_PARAMS = 0x45A6C, K_URL = 0x45AB8,
+enum { K_TYPE = 0x440D0, K_UUID = 0x44200, K_DISPLAYS = 0x442C4, K_STREAMS = 0x4470C, K_FEATURES = 0x44984, K_NIGHT = 0x44D6C, K_FORCE_KEY = 0x45A38, K_PARAMS = 0x45A6C, K_URL = 0x45AB8, K_SET_NIGHT = 0x45AC4,
   K_PORT = 0x45C18, K_ID = 0x461A8, K_HEIGHT = 0x46518, K_WIDTH = 0x46530, K_HIGH = 0x46544, K_WIDE = 0x4655C, K_FPS = 0x46574, K_ICON_LABEL = 0x44D30, K_ICON_SHOWN = 0x44D18, K_HID = 0x442B0, K_SCREEN = 0x441E8 };
 /* its functions; *_TYPE give the number of a kind of thing */
 enum { DICT_NEW = 0x123D4, DICT_KEYS = 0x471A0, DICT_VALUES = 0x471B8, DICT_GET = 0x12420, DICT_SET = 0x14868, DICT_TYPE = 0x13790, DICT_NUMBER = 0x1A564, DICT_TEXT = 0x1A320,
@@ -37,7 +37,7 @@ enum { DICT_NEW = 0x123D4, DICT_KEYS = 0x471A0, DICT_VALUES = 0x471B8, DICT_GET 
 enum { OLD_INFO = 0x3C8E0, OLD_SESSION = 0x3F704, OLD_SETUP = 0x3D534, OLD_OVER = 0x3CCEC, OLD_CONTROL = 0x3CEC0, OLD_UI = 0x3D440, ASKS_CLIENT = 0x12B8, ASKS_NIGHT = 0x4ED0, BEFORE_ANSWER = 0xBFEC, SETUP_DONE = 0x11510, ANSWER_CAME = 0x5B00, OLD_REPORT = 0x1910 };
 /* its touch screen: the client, the place there where the device is, and in the device who sends its reports, for which session; OWN_SCREEN: how it is described */
 enum { CLIENT = 0x5A0D4, C_TOUCH = 0x28, D_REPORT = 0x14, D_SESSION = 0x18, EVENT_REPORT = 2, OWN_SCREEN = 0x58308, OWN_SCREEN_BYTES = 62 };
-enum { S_OVER = 0x20, S_CONTROL = 0x24, S_UI = 0x34, S_SETUP = 0x40, S_FAMILY = 0x50, S_KEY = 0xD4, S_EVENTS = 0x1D0, REQUESTS_QUEUE = 4, QUEUE_KEPT = 4, M_STATUS = 0x2074, M_LINE = 0x9DD0, ALL_WELL = 200, TRUE_AT = 0x595C0 };
+enum { S_OVER = 0x20, S_CONTROL = 0x24, S_UI = 0x34, S_SETUP = 0x40, S_FAMILY = 0x50, S_KEY = 0xD4, S_EVENTS = 0x1D0, REQUESTS_QUEUE = 4, QUEUE_KEPT = 4, M_STATUS = 0x2074, M_LINE = 0x9DD0, ALL_WELL = 200, TRUE_AT = 0x595C0, FALSE_AT = 0x595C4 };
 enum { MAIN_STREAM = 110, MAP_STREAM = 111, UTF8 = 0x08000100, OP_PICTURE = 0, OP_SETTINGS = 1, HEAD = 128, KEY_BYTES = 16, STREAM_BUFFER = 176 * 1024,
   LOOK_EVERY_MS = 50, LOOK_EVERY_US = 200000, PLIST_BINARY = 200, END_WITHIN_MS = 2000, CHANGE_WITHIN_MS = 4 * END_WITHIN_MS, WOULD_BLOCK = 10035, WHAT_BITS = 8 };
 #define NO_SOCKET 0xFFFFFFFFu
@@ -244,7 +244,7 @@ HERE u32 inside_on_report(inside *p, u32 *r)
 
 /* copyProperty(server, name, qualifier, error, client). FUN_100010d4 calls it with 16 bytes of its own on the stack, and behind them r4 to r8 and lr as they were in the function
  * that builds /info, which has the answer in r5 and the session in r8. */
-HERE u32 inside_on_info(inside *p, u32 *r)
+HERE static u32 adds_to_info(inside *p, u32 *r)
 {
   u32 go_on = LIB(OLD_INFO), *kept = r + 13 + 16 / 4;
   if (p->session && p->icons == ICONS_TOLD && r[12] == LIB(ASKS_CLIENT)) {
@@ -270,6 +270,19 @@ HERE u32 inside_on_info(inside *p, u32 *r)
   if (!ok) p->error = BAD_NO_MEMORY;
   drop(p, list); drop(p, key); drop(p, map);
   return go_on;
+}
+
+HERE static u32 is_night(inside *p) { return FN(f1, LIB(KEEP))(MEM(p->night == NIGHT_DARK ? LIB(TRUE_AT) : LIB(FALSE_AT))); }
+HERE u32 inside_on_info(inside *p, u32 *r)
+{
+  u32 go_on = adds_to_info(p, r), *kept = r + 13 + 16 / 4;
+  if (!go_on || r[1] != LIB(K_NIGHT) || r[12] != LIB(ASKS_CLIENT) || kept[5] != LIB(ASKS_NIGHT) || !p->session || kept[4] != p->session) return go_on;
+  if (p->night != NIGHT_LIGHT && p->night != NIGHT_DARK) return go_on;      /* the car says it */
+  u32 it = is_night(p);
+  if (!it) return go_on;
+  if (r[3]) MEM(r[3]) = 0;
+  r[0] = it;
+  return 0;
 }
 
 /* ---- commands to the iPhone ---- */
@@ -320,11 +333,18 @@ HERE static int tell_zoom(inside *p, u32 session, u32 how)              /* one s
   number_named(p, d, W_DIRECTION, how - ZOOM_IN, &ok);
   return tell(p, session, TOLD_ZOOM, text(p, p->word[W_ZOOM]), d, ok);
 }
+HERE static int tell_night(inside *p, u32 session)                       /* as AirPlayReceiverSessionSetNightMode of the library (0x99CC) does it for the car: for CarPlay and the map at once */
+{
+  u32 d = dictionary(p);
+  int ok = 1;
+  set_new(p, d, LIB(K_NIGHT), is_night(p), &ok);
+  return tell(p, session, TOLD_NIGHT, FN(f1, LIB(KEEP))(LIB(K_SET_NIGHT)), d, ok);
+}
 HERE static int other_area(inside *p) { return p->screen_up && p->areas_offered && p->area_wanted < AREAS && p->area_wanted != p->area_sent; }
 HERE u32 inside_teller(inside *p)                           /* our thread: it only looks if there is something to say. Twice in the queue does no harm */
 {
   while (!p->stop_telling) {
-    if (other_area(p) || p->show_wanted || p->hide_wanted || p->key_wanted || p->main_key_wanted || p->zoom_wanted) FN(f3, LIB(ASYNC))(p->queue, (u32)p, (u32)p->thunk[HOOK_TELL]);
+    if (other_area(p) || p->show_wanted || p->hide_wanted || p->key_wanted || p->main_key_wanted || p->zoom_wanted || p->night_wanted) FN(f3, LIB(ASYNC))(p->queue, (u32)p, (u32)p->thunk[HOOK_TELL]);
     FN(f1, p->does[DO_SLEEP])(LOOK_EVERY_MS);
   }
   return 0;
@@ -341,6 +361,7 @@ HERE u32 inside_on_tell(inside *p, u32 *r)
     if (p->hide_wanted && (p->conn == NO_SOCKET || tell_map(p, session, TOLD_HIDE))) p->hide_wanted = 0;
     if (p->show_wanted && tell_map(p, session, TOLD_SHOW)) p->show_wanted = 0;      /* after it: if both are wanted, a pause has ended before it was told of */
     if (p->key_wanted && (p->conn == NO_SOCKET || tell_map(p, session, TOLD_KEY))) p->key_wanted = 0;      /* without a map there is nothing to ask for */
+    if (p->night_wanted && (p->night == NIGHT_BY_CAR || tell_night(p, session))) p->night_wanted = 0;
     u32 how = p->zoom_wanted;
     if (how && (p->conn == NO_SOCKET || tell_zoom(p, session, how))) p->zoom_wanted = 0;
     if (p->main_key_wanted && (!p->screen_up || !p->areas_offered || tell_main_key(p, session, p->main_key_wanted))) p->main_key_wanted = 0;      /* main_id is only known when areas were offered */

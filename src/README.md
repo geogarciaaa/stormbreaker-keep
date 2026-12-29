@@ -8,6 +8,7 @@
 > - **Map speed** (pictures of the map a second): 15, 20 or 25, from the next time that you turn the driver display on. If the unit cannot keep up, the next lower number is used the next time. With **Large text** on, there are about half as many pixels to decode. **Large text** is now kept over a restart. No car has tried 20 or 25 yet (`view/rate.c`).
 > - **Map speed 30 and 60** use the original's **Smooth display**: the unit's video chips decode and draw the driver map. 60 is a trial, with a shorter rest between two pictures (`dim_quick` in `view/dim.c`). There is no switch with the name Smooth display. **Smoother CarPlay** rests with these two.
 > - **Wireless adapters**: if the connection breaks off three times in a row soon after the map was offered, the map is not offered any more (`dropped()` in `view/resize.c`).
+> - **Light or dark** (`say_night()` in `view/resize.c`, `tell_night()` in `resize/inside30.c`): CarPlay and the driver map are always light, always dark, or as the car says.
 > - `view/choices.c` keeps the view, the arrival time, the compass and the icon bar. The original's `view/keep.c` for this is not there: this app has a file of that name with another function.
 > - **Not here**: the original's home tile and pinch to zoom are in the code but not on this page. Sending logs (`report.c`, `net.c`, `gate.c`, `pack.c`, `permit.cpp`, `open.c`, BearSSL) was taken out.
 > - **Size button** is on the page again (`resize_turn`). While CarPlay is large, every finger is the iPhone's; below a small one, a tap makes it large.

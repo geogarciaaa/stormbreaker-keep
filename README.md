@@ -44,7 +44,8 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 - **Map speed** has two new choices. **30** has the head unit's video chip decode and draw the driver map, by the method of mazzarin's Stormbreaker 0.1.13. If the chip refuses, the processor goes on with 15. **60** asks the iPhone for 60 as a trial, and has room for about 45 on the driver display. Apple Maps is not known to draw more than about 30 for a driver display.
 - The log has a line with `SPEED`: how many pictures came, how many were shown, and how evenly.
 - **Wireless adapters**: if one ends the connection each time that the map is offered, CarPlay goes on without the map, and the page says so.
-- The view, the arrival time, the compass and the icon bar are kept over a restart.
+- **Light or dark**: Auto, Light or Dark for CarPlay and the driver map together, by the command that the car itself uses. Auto follows the car. It works while Driver map or Size button is on.
+- The view, the arrival time, the compass, the icon bar and light or dark are kept over a restart.
 - The corrections of Stormbreaker 0.1.11 to 0.1.13 for the reversing camera and calls.
 
 **0.3.1**

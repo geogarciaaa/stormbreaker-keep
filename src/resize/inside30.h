@@ -8,9 +8,10 @@ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; 
 enum { INSIDE_MAGIC = 0x4E503330, INSIDE_ROOM = 512 << 10, INSIDE_RING = 1 << 20, INSIDE_SETTINGS = 512, TEXT = 28, INSIDE_ALIGN = 16, ASK_BYTES = 192 };
 enum { HOOK_INFO, HOOK_SESSION, HOOK_SETUP, HOOK_END, HOOK_TELL, HOOK_ANSWER, HOOK_CONTROL, HOOK_UI, HOOK_REPORT, HOOK_READER, HOOK_TELLER, HOOKS };      /* the last two: where our threads begin. Windows CE starts a thread as ARM code, whatever the address says */
 enum { DO_THREAD, DO_WAIT, DO_CLOSE, DO_SLEEP, DO_ACCEPT, DO_RECV, DO_CLOSESOCKET, DO_SELECT, DO_LAST_ERROR, DOES };      /* the library uses all of them itself: their addresses are taken from there */
-enum { AREA_FULL, AREA_SMALL, AREAS, TOLD_SHOW = AREAS, TOLD_KEY, TOLD_MAIN_KEY, TOLD_ZOOM, TOLD_HIDE, TOLDS };      /* the areas, and what else the iPhone is told */
+enum { AREA_FULL, AREA_SMALL, AREAS, TOLD_SHOW = AREAS, TOLD_KEY, TOLD_MAIN_KEY, TOLD_ZOOM, TOLD_HIDE, TOLD_NIGHT, TOLDS };      /* the areas, and what else the iPhone is told */
 enum { W_AREAS, W_FIRST, W_X, W_Y, W_SAFE, W_NEXT, W_CONTROL, W_URL, W_EXTENDED, W_ENABLED, W_ALT, W_UPDATE, W_INDEX, W_TIME, W_SHOW, W_OUTSIDE, W_ASKS, W_VIEW, W_ZOOM, W_DIRECTION, W_HIDE, W_EDGE, W_ICONS, W_IMAGE, W_READY, W_ICON_NAME, WORDS };
 enum { ASK_UNKNOWN, ASK_NUMBER, ASK_IN_VIEW, ASK_INDEX };             /* where the iPhone has named the area that it asks for: nowhere that we know; as viewArea; as the index in it; as viewAreaIndex */
+enum { NIGHT_BY_CAR, NIGHT_LIGHT, NIGHT_DARK, NIGHTS };                 /* whether CarPlay and the map are light or dark: as the car says, or always so. It is one command for both, the one that the car itself uses */
 enum { ZOOM_IN = 1, ZOOM_OUT };                                      /* zoom_wanted: one step. The iPhone's own numbers are one less (seen by DiPlay with Apple Maps, in a BYD Tang) */
 enum { BUTTON_NOWHERE, BUTTON_IN_BOTH, BUTTON_IN_SMALL };              /* the areas in which the iPhone shows its own button for the size. In both it worked in the car (28 December 2026) */
 enum { DOCK_BY_IPHONE, DOCK_BELOW, DOCK_BESIDE, DOCKS };                /* where CarPlay has its dock. The numbers are those of Apple's CarPlay Simulator, and were seen to work in a BYD (DiPlay, VIEW_AREAS.md) */
@@ -39,6 +40,7 @@ typedef struct {
   u8 screen[SCREEN_BYTES];
   /* written by the app at any time. The first five count for the iPhone's next connection, the others at once. icon_on: CarPlay has an icon that leads back to the app; without it the car's own function gets the tap. dock: DOCK_, with resize_on only. button_on: BUTTON_, where the iPhone shows its own button for the size, with resize_on only. If the iPhone says no to an area, area_wanted goes back to the one that
    * is there; it can be asked for again. switch_ms: how long the iPhone may take to move from one area to the other. url_now: which text counts. show_wanted: the iPhone is to draw the map's screen, as that text says (also set here, when a stream begins); hide_wanted: it is to stop drawing it, and the stream stays. Both are 0 again when it was told */
+  volatile u32 night, night_wanted;                    /* night: NIGHT_; night_wanted: the iPhone is to hear of it now. BY_CAR: what the car says counts again from the next connection on, or from when the car says something new */
   volatile u32 fingers_on, second;                     /* fingers_on counts for the iPhone's next connection; second: where the second finger is, while the car passes the first one on */
   volatile u32 resize_on, map_on, button_on, icon_on, dock, area_wanted, key_wanted, main_key_wanted, zoom_wanted, switch_ms, url_now, show_wanted, hide_wanted;
   /* written here, read by the app */

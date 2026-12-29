@@ -47,6 +47,7 @@ Item {
     property bool arrival: true
     property bool compass: false
     property bool largeMap: false
+    property int night: 0                         // CarPlay and the driver map are light or dark. 0: as the car says, 1: always light, 2: always dark
     // How it goes, for the page. mapTold: pictures a second that this iPhone was asked for; mapNow, mapBest: how many were shown in the last seconds, and the most so far. carBest: the most pictures of CarPlay within a second,
     // and smooth: how direct drawing went, since CarPlay was opened last. 0: off, 1: it waits for the next time, 2: it has not begun, 3: on, 4: for each second picture
     property int mapTold: 0
@@ -207,7 +208,7 @@ Item {
             objectName: "page"
             anchors.fill: parent
             visible: !plane.showing && !plane.back
-            Image { objectName: "night"; anchors.fill: parent; source: "night.png"; fillMode: Image.PreserveAspectCrop; smooth: true }      // it does not move: the processor is for the map
+            Image { objectName: "nightSky"; anchors.fill: parent; source: "night.png"; fillMode: Image.PreserveAspectCrop; smooth: true }      // it does not move: the processor is for the map
 
             // ---- the main page ----
             Item {
@@ -323,24 +324,24 @@ Item {
                 Key { objectName: "back"; x: 36; y: 20; width: 150; height: 68; label: "Back"; onTapped: plane.settings = false }
                 Words { x: 212; y: 34; text: "Settings"; color: T.text; font.pixelSize: 34; strong: true }
                 Column {
-                    x: 36; y: 104; width: parent.width - 72; spacing: 9
+                    x: 36; y: 104; width: parent.width - 72; spacing: 8
                     Column {                      // these are read when the map is turned on, and the iPhone hears of some of them when it connects: so not while the map is on
                         objectName: "before"
-                        width: parent.width; spacing: 9
+                        width: parent.width; spacing: 8
                         enabled: !plane.mapOn && !plane.sizeOn && plane.live < 1
                         Option {
                             objectName: "mapKeep"
-                            width: parent.width; title: "Start map with the car"; sub: "It also comes back by itself"; on: plane.keepMap === 1
+                            width: parent.width; height: 68; title: "Start map with the car"; sub: "It also comes back by itself"; on: plane.keepMap === 1
                             onTapped: { plane.tapped = true; plane.last = 1; plane.command(21, plane.keepMap ? 0 : 1) }
                         }
                         Option {
                             objectName: "largeMap"
-                            width: parent.width; title: "Large text"; sub: "On the driver map. Less work for the head unit"; on: plane.largeMap
+                            width: parent.width; height: 68; title: "Large text"; sub: "On the driver map. Less work for the head unit"; on: plane.largeMap
                             onTapped: { plane.largeMap = !plane.largeMap; plane.command(18, plane.largeMap ? 1 : 0) }
                         }
                         Rectangle {               // pictures a second, view/rate.h. It goes down by itself if the unit cannot keep up
                             objectName: "speed"
-                            width: parent.width; height: 76; radius: 16; color: T.card; border.width: 1; border.color: T.edge
+                            width: parent.width; height: 68; radius: 16; color: T.card; border.width: 1; border.color: T.edge
                             opacity: enabled ? 1 : 0.4
                             Column {
                                 x: 22; anchors.verticalCenter: parent.verticalCenter
@@ -360,30 +361,36 @@ Item {
                         Option {                  // view/direct.c. Solvind is the solar wind, which makes the northern lights. Mjolnir's name for it is Odinforce
                             objectName: "direct"
                             visible: plane.direct >= 0
-                            width: parent.width; title: "Smoother CarPlay"; sub: plane.direct === 2 ? "Solvind. Your car went back to the usual way" : plane.mapRate >= 30 ? "Solvind. Rests at Map speed 30 and 60" : "Solvind"
+                            width: parent.width; height: 68; title: "Smoother CarPlay"; sub: plane.direct === 2 ? "Solvind. Your car went back to the usual way" : plane.mapRate >= 30 ? "Solvind. Rests at Map speed 30 and 60" : "Solvind"
                             on: plane.direct === 1; value: plane.direct === 2 ? "Failed" : ""
                             onTapped: plane.command(22, plane.direct === 1 ? 0 : 1)
                         }
                         Option {
                             objectName: "dock"
-                            width: parent.width; title: "CarPlay icon bar"; value: plane.dock === 0 ? "Auto" : plane.dock === 1 ? "Bottom" : "Side"
+                            width: parent.width; height: 68; title: "CarPlay icon bar"; value: plane.dock === 0 ? "Auto" : plane.dock === 1 ? "Bottom" : "Side"
                             onTapped: { plane.dock = (plane.dock + 1) % 3; plane.command(20, plane.dock) }
                         }
                     }
                     Option {                      // these three count at once
                         objectName: "view"
-                        width: parent.width; title: "Driver map shows"; value: plane.view === 0 ? "Map and turn" : plane.view === 1 ? "Map only" : "Turn only"
+                        width: parent.width; height: 68; title: "Driver map shows"; value: plane.view === 0 ? "Map and turn" : plane.view === 1 ? "Map only" : "Turn only"
                         onTapped: { plane.view = (plane.view + 1) % 3; plane.command(15, plane.view) }
                     }
                     Option {
                         objectName: "arrival"
-                        width: parent.width; title: "Arrival time"; on: plane.arrival
+                        width: parent.width; height: 68; title: "Arrival time"; on: plane.arrival
                         onTapped: { plane.arrival = !plane.arrival; plane.command(16, plane.arrival ? 1 : 0) }
                     }
                     Option {
                         objectName: "compass"
-                        width: parent.width; title: "Compass"; on: plane.compass
+                        width: parent.width; height: 68; title: "Compass"; on: plane.compass
                         onTapped: { plane.compass = !plane.compass; plane.command(17, plane.compass ? 1 : 0) }
+                    }
+                    Option {
+                        objectName: "night"
+                        width: parent.width; height: 68; title: "Light or dark"; sub: plane.night === 0 ? "Driver map and CarPlay follow your car" : "With Driver map or Size button on"
+                        value: plane.night === 0 ? "Auto" : plane.night === 1 ? "Light" : "Dark"
+                        onTapped: { plane.night = (plane.night + 1) % 3; plane.command(27, plane.night) }
                     }
                 }
                 Words {

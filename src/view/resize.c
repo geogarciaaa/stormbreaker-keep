@@ -363,6 +363,7 @@ static void see_icon(const inside *now)
 /* ---- the test ---- */
 static void size_map(void);
 static void map_begin(void);
+static u32 night_there;                                /* what our code in DiPO.exe has been told about light and dark; NIGHTS: nothing since this began */
 static void begin(u32 t)
 {
   int which = wanted;
@@ -376,7 +377,7 @@ static void begin(u32 t)
   memset(&steps, 0, sizeof steps); steps.by_hand = mode == BUTTON_TEST || mode == TILE_MODE; tile_area = NO_AREA; pinch = 0; memset(&flow, 0, sizeof flow); memset(&change, 0, sizeof change);
   flow.pictures = car.pictures; flow.keys = car.keys; flow.moved_at = t; taken_out = 0; still = GOES; begin_anew = 0;
   if (mode == MAP_TEST && !gauge_begin()) { say(GAUGE_NO_DECODER); ends_by_itself(); return; }
-  phase = ON; say(RESIZE_WAITS);
+  phase = ON; say(RESIZE_WAITS); night_there = NIGHTS;
   if (mode == MAP_TEST) size_map();
   own_icon(&want[mode]);
   want[mode].dock = mode == PINCH_MODE ? DOCK_BY_IPHONE : (u32)look_is(LOOK_DOCK); want[mode].fingers_on = mode == PINCH_MODE || look_is(LOOK_FINGERS);
@@ -845,6 +846,20 @@ static void follow_map(u32 t)
   map_state = !offered ? RESIZE_WAITS : !map.pictures ? MAP_ASKED : gauge_state == GAUGE_SHOWS ? MAP_SHOWS : MAP_COMES;
 }
 
+/* Light or dark. The car's own word still comes, at dusk for one, and the iPhone goes by the last one that it hears: so ours is said again and again */
+enum { NIGHT_AGAIN_MS = 15000 };
+static void say_night(u32 t)
+{
+  static u32 said_at, to_session;
+  u32 wants = (u32)look_is(LOOK_NIGHT);
+  int is_new = night_there != wants;
+  if (!there || foreign || (is_new && !tell_ours((u32)offsetof(inside, night), wants, "whether it is to be light or dark"))) return;
+  night_there = wants;
+  if (wants == NIGHT_BY_CAR || !was.session || !was.screen_up) return;
+  if (!is_new && to_session == was.sessions && since(said_at, t) < NIGHT_AGAIN_MS) return;
+  if (is_new || to_session != was.sessions) LOG("[night] the iPhone hears that it is %s, for CarPlay and the driver display", wants == NIGHT_DARK ? "dark" : "light");
+  if (tell_ours((u32)offsetof(inside, night_wanted), 1, "that the iPhone is to hear of it")) { said_at = t; to_session = was.sessions; }
+}
 void resize_look(const resize_car *c)
 {
   u32 t = GetTickCount();
@@ -864,6 +879,7 @@ void resize_look(const resize_car *c)
   }
   if (phase == ON) put_in_place(t);
   if (phase == ON) (mode == MAP_TEST ? follow_map : mode == PINCH_MODE ? follow_pinch : follow)(t);
+  if (phase == ON) say_night(t);
   if (phase == LEAVING) leaving(t);
   looked_at = t;
 }

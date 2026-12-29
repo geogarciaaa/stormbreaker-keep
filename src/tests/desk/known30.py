@@ -16,7 +16,7 @@ starts = sorted(f[1] - c.base for f in c.f); spans = []
 def function(a):                                        # from the function that a is in, to the next one
     s = max(x for x in starts if x <= a); spans.append((s, min(x for x in starts if x > s)))
 WORDS_OF_IT = {k for k in at if k.startswith('K_')}
-DATA = {'DICT_KEYS', 'DICT_VALUES', 'LIST_VALUES', 'TRUE_AT', 'REQUESTS_AT', 'CLIENT'}      # tables of addresses and two pointers: nothing there stays the same
+DATA = {'DICT_KEYS', 'DICT_VALUES', 'LIST_VALUES', 'TRUE_AT', 'FALSE_AT', 'REQUESTS_AT', 'CLIENT'}      # tables of addresses and two pointers: nothing there stays the same
 for k, a in at.items():
     if k in WORDS_OF_IT: t = d[c.off(c.base + a) + 8:].split(b'\0')[0]; spans.append((a, a + 8 + (len(t) + 4 & ~3)))
     elif k == 'OWN_SCREEN': spans.append((a, a + 64))      # 62 bytes

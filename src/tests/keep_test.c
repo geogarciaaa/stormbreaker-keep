@@ -31,7 +31,7 @@ enum { OURS = 0x10000, RING = 0x400000 };
 static inside there_is;
 static u8 ring_is[INSIDE_RING], room_is[1 << 20];
 volatile int gauge_state, gauge_shown, gauge_needs_whole, gauge_hidden, gauge_ask_now, carplay_size, carplay_live, carplay_w, carplay_h;
-static int gauge_on, begins, ends, puts_, marks[8], large, smooth, chips_refused, part_wide, mark_writes, removed, decoder_bad;
+static int gauge_on, begins, ends, puts_, marks[8], large, smooth, chips_refused, part_wide, night_is, mark_writes, removed, decoder_bad;
 int gauge_begin(void) { begins++; if (decoder_bad) return 0; gauge_on = 1; gauge_state = GAUGE_OFF; gauge_shown = 0; gauge_needs_whole = 0; return 1; }
 void gauge_end(void) { if (gauge_on) ends++; gauge_on = 0; }
 void gauge_stream(void) {}
@@ -53,7 +53,7 @@ int carplay_mark(const wchar_t *n, int on) { marks[which(n)] = on; mark_writes++
 int carplay_marked(const wchar_t *n) { return marks[which(n)]; }
 void carplay_resize(void) { carplay_size = 2; }
 int same30(const outside *o, u32 lib, u32 at) { (void)o; (void)lib; (void)at; return 1; }
-int look_is(int what) { return what == LOOK_LARGE ? large : what == LOOK_SMOOTH && smooth; }
+int look_is(int what) { return what == LOOK_LARGE ? large : what == LOOK_SMOOTH ? smooth : what == LOOK_NIGHT ? night_is : 0; }
 int second_may(void) { return smooth && !chips_refused; }
 void second_begin(const u32 part[4]) { (void)part; }
 void second_end(void) {}
@@ -210,6 +210,14 @@ int main(void)
     app(1, 0, 0); run(400); for (int i = 0; i < 9; i++) { plug(); run(6000); unplug(); run(4000); } check("adapter: with a map that comes, short drives do no harm", phase == ON && !map_refused);
     app(1, 0, 0); run(400); for (int i = 0; i < 9; i++) { plug(); sending = 0; run(30000); unplug(); run(4000); } check("adapter: nor connections that last, without a map", phase == ON && !map_refused);
     app(1, 0, 0); run(400); for (int i = 0; i < 3; i++) { plug(); sending = 0; run(5000); } run(400); plug(); sending = 0; run(400); check("adapter: one connection right after the other", phase != ON && map_refused); unplug();
+  }
+  { /* light or dark: the iPhone's side counts what it hears, and the car says its own word in between */
+    app(1, 0, 0); run(400); int heard = 0; u32 last = 9;
+#define HEAR(ms) for (u32 e = 0; e < (ms); e += 40) { if (there_is.night_wanted) { there_is.night_wanted = 0; heard++; last = there_is.night; } run(40); }
+    plug(); there_is.screen_up = 1; HEAR(60000); check("night: auto: nothing is said, the car does it", !heard && !there_is.night);
+    night_is = NIGHT_DARK; HEAR(400); check("night: dark, at once", heard == 1 && last == NIGHT_DARK); last = 9; HEAR(16000); check("night: and again, as the car may have said something else", heard == 2 && last == NIGHT_DARK);
+    night_is = NIGHT_LIGHT; HEAR(400); check("night: light, at once", heard == 3 && last == NIGHT_LIGHT); unplug(); there_is.screen_up = 0; HEAR(60000); check("night: nobody is there to hear it", heard == 3 && there_is.night == NIGHT_LIGHT);
+    plug(); there_is.screen_up = 1; HEAR(400); check("night: the next connection hears it", heard == 4); night_is = NIGHT_BY_CAR; HEAR(60000); check("night: auto again: the car's word counts from then on", heard == 4 && there_is.night == NIGHT_BY_CAR && map_state == MAP_SHOWS); unplug();
   }
   { /* what the map shows: the iPhone's side writes down each address that it is told */
     char told[12][URL_BYTES]; int n = 0; u32 at[12];
