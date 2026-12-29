@@ -15,10 +15,9 @@ To go back, uninstall it and install the original from `mazzarin/sensus-apps`.
 
 ## What is different
 
-- **A new page**: one large key for CarPlay, one switch for the driver map, and all the rest behind **Settings**.
-- **Start map with the car** (in **Settings**) starts the driver display with the app. If the display fails, it comes back after 5 to 60 seconds, and CarPlay stays open. It stops after five failures in a row or 30 in all.
-- **Map speed** (pictures of the map a second): 15, 20 or 25. If the head unit cannot keep up, the next lower number is used the next time. Turn on **Large text** with 20 or 25: there are then about half as many pixels to decode.
-- **Smoother CarPlay** (Odinforce, from Mjolnir 0.1.25) draws CarPlay more smoothly. It is off at first. Try it after everything else works.
+- **Keep on: yes** starts the driver display with the app. If the display fails, it comes back after 5 to 60 seconds, and CarPlay stays open. It stops after five failures in a row or 30 in all.
+- **Map: 15/s** (pictures of the map a second): 15, 20 or 25. If the head unit cannot keep up, the next lower number is used the next time. Turn on **Large text** with 20 or 25: there are then about half as many pixels to decode.
+- **Odinforce** (from Mjolnir 0.1.25) draws CarPlay more smoothly. It is off at first. Try it after everything else works.
 
 `src/` has the full source. GitHub builds the package and publishes it only if the tests pass. The logs are in the branch `ci-logs`.
 
