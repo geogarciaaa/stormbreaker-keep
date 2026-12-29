@@ -32,6 +32,7 @@ Item {
     // 6: it does not answer; 7: over. Below 0: it has ended by itself, for this reason. Not together with the map: both need the same place in the car's CarPlay program
     property int resizing: 0
     property bool sizeOn: resizing > 0 && resizing < 7
+    property int fills: 1                         // the video plane is only as high as a small CarPlay, so what is below can be seen
     property int smallHeight: 480                 // so much of full view CarPlay has when it is small. Its picture stays as large as ever, and is empty below that
     property bool strip: showing && resizing === 4      // what is below is ours
     property int last: 0                          // what was tapped last, so what the page speaks of: 1 the driver map, 2 the size button
@@ -203,6 +204,8 @@ Item {
             objectName: "page"
             anchors.fill: parent
             visible: !plane.showing && !plane.back
+            Image { objectName: "night"; anchors.fill: parent; source: "night.png"; fillMode: Image.PreserveAspectCrop; smooth: true }      // it does not move: the processor is for the map
+
             // ---- the main page ----
             Item {
                 objectName: "main"
@@ -227,7 +230,7 @@ Item {
                 Rectangle {
                     id: card
                     x: 36; y: 104; width: parent.width - 72; height: standsText.height + 32; radius: 16
-                    color: T.card
+                    color: T.card; border.width: 1; border.color: T.edge
                     Rectangle { x: 22; y: 24; width: 18; height: width; radius: 9; color: plane.car === 2 ? T.good : T.text2 }
                     Words {
                         id: standsText
@@ -256,7 +259,7 @@ Item {
                     Rectangle {                   // how it went the last time that CarPlay was open
                         objectName: "readout"
                         visible: plane.carBest > 0 && plane.car > 0 && plane.live === 0 && plane.mapping !== 1 && plane.resizing !== 1
-                        width: parent.width; height: 84; radius: 16; color: T.card
+                        width: parent.width; height: 84; radius: 16; color: T.card; border.width: 1; border.color: T.edge
                         Column {
                             x: 22; anchors.verticalCenter: parent.verticalCenter
                             Words { objectName: "carRate"; text: "CarPlay: up to " + plane.carBest + " pictures a second"; color: T.text; font.pixelSize: 26 }
@@ -275,9 +278,17 @@ Item {
                             plane.command(2, 1)
                         }
                     }
+                    Option {                      // in the place of the driver map, which is not possible together with the size button
+                        objectName: "fills"
+                        visible: plane.sizeOn && plane.car > 0
+                        width: parent.width; height: 104
+                        title: "Fill the space below"; on: plane.fills === 1
+                        sub: "Nordlys under a small CarPlay. Off: black"
+                        onTapped: plane.command(24, plane.fills ? 0 : 1)
+                    }
                     Option {
                         objectName: "mapTest"
-                        visible: plane.car > 0 && (plane.mapOn || plane.live < 1)
+                        visible: plane.car > 0 && !plane.sizeOn && (plane.mapOn || plane.live < 1)
                         width: parent.width; height: 104
                         title: "Driver map"; on: plane.mapOn; enabled: !plane.sizeOn
                         sub: plane.sizeOn ? "Turn Size button off first" : plane.mapping === 4 ? (plane.mapBest > 0 ? "Now " + plane.mapNow + " a second. Best " + plane.mapBest + ", asked for " + plane.mapTold : "Your iPhone is between the gauges") : plane.mapOn ? "It waits for your iPhone" : "Maps from your iPhone, between the gauges"
@@ -326,7 +337,7 @@ Item {
                         }
                         Rectangle {               // pictures a second, view/rate.h. It goes down by itself if the unit cannot keep up
                             objectName: "speed"
-                            width: parent.width; height: 76; radius: 16; color: T.card
+                            width: parent.width; height: 76; radius: 16; color: T.card; border.width: 1; border.color: T.edge
                             opacity: enabled ? 1 : 0.4
                             Column {
                                 x: 22; anchors.verticalCenter: parent.verticalCenter
@@ -396,14 +407,22 @@ Item {
             objectName: "below"
             visible: plane.strip
             y: plane.smallHeight; width: parent.width; height: parent.height - y
-            color: T.surface
+            color: T.surface; clip: true
+            Image { width: parent.width; height: plane.height; y: -150; source: "night.png"; fillMode: Image.PreserveAspectCrop; smooth: true }
+            MouseArea { objectName: "makeLarge"; anchors.fill: parent; onClicked: plane.command(7, 0) }
             Words {
                 objectName: "stripSays"
-                anchors.centerIn: parent; width: parent.width - 72; horizontalAlignment: Text.AlignHCenter
+                x: 36; y: 36; width: parent.width - 72; horizontalAlignment: Text.AlignHCenter
                 text: "Tap here to make CarPlay large again."
-                color: T.text; font.pixelSize: 32; wrapMode: Text.WordWrap
+                color: T.text; font.pixelSize: 30; wrapMode: Text.WordWrap
             }
-            MouseArea { objectName: "makeLarge"; anchors.fill: parent; onClicked: plane.command(7, 0) }
+            Row {                                 // only where they can be seen
+                visible: plane.fills === 1
+                x: 36; width: parent.width - 72; spacing: 16
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 36
+                Key { objectName: "larger"; width: (parent.width - parent.spacing) / 2; height: 104; label: "Large CarPlay"; strong: true; onTapped: plane.command(7, 0) }
+                Key { objectName: "menu"; width: (parent.width - parent.spacing) / 2; height: 104; label: "Nordlys menu"; onTapped: plane.close() }
+            }
         }
 
         // ---- over the iPhone's picture ----

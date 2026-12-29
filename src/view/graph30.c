@@ -1145,6 +1145,19 @@ static void watch(u32 t)
   if (odd_width(P.w) && !I.decoded) { tell_true = tell_true == P.w ? 0 : P.w; LOG("[graph] nothing came out of the decoder: the next try tells it %s", tell_true ? "the true width" : "the other width"); other_width = tell_true != 0; }
   fail("pictures go into the decoder and none comes out", 0);
 }
+/* Only the place's height is another: the iPhone draws in the upper part of its picture, and the rest is to be ours. The surface stays up, and the pictures go on. Taken away and put up again it would
+ * need a whole picture, and for that carplay.c begins the stream anew. If the unit does not follow, the lower part stays black, as before. Not seen in a car yet (29 December 2026) */
+static void other_height(void)
+{
+  int h = want_h;
+  if (!take(pm, 150)) return;                          /* the next round */
+  if (on && gate && made && h > 0 && plane_mode() == PLANE_MODE) {
+    f.show(surface, up_x, up_y, up_w, h, 0, 0, 0, 0);
+    up_h = h;
+    LOG("[graph] the picture's place is %d high now", h);
+  }
+  ReleaseMutex(pm);
+}
 /* each round of the graph thread: is the picture wanted, may it be up, and is the display still ours */
 static void guard(void)
 {
@@ -1152,7 +1165,8 @@ static void guard(void)
   u32 t = GetTickCount();
   int s = state, m;
   if (!want_w) { if (on || gate) hide(); return; }
-  if (on && (want_x != up_x || want_y != up_y || want_w != up_w || want_h != up_h)) hide();
+  if (on && want_x == up_x && want_y == up_y && want_w == up_w && want_h != up_h) other_height();
+  else if (on && (want_x != up_x || want_y != up_y || want_w != up_w || want_h != up_h)) hide();
   if (t - looked < 100) return;
   looked = t;
   m = plane_mode();
@@ -1193,6 +1207,7 @@ void graph30_place(int x, int y, int w, int h)
     if (!thread) hide();
     return;
   }
+  if (want_w == w && want_x == x && want_y == y) { want_h = h; FENCE(); if (qev) SetEvent(qev); return; }      /* so that guard() never sees it unwanted in between */
   want_w = 0; FENCE(); want_x = x; want_y = y; want_h = h; FENCE(); want_w = w; FENCE();
   if (qev) SetEvent(qev);
 }

@@ -155,6 +155,9 @@ void resize_seen(int yes);                             /* what the owner says it
 void map_seen(int yes);
 extern volatile int resize_home;                       /* counts the taps on our icon in CarPlay: the page is to come */
 int resize_patient(void);                              /* the size was tapped for just now: a stream that ends may be about to begin again in the other size, by itself. On the thread of carplay.c */
+enum { SMALL_HIGH = 480 };                             /* SMALL_H in resize.c */
+extern volatile int resize_fills;                      /* while CarPlay is small the video plane is only as high as that, and the page is seen below it */
+void resize_fill(int on);                              /* from the page; it is kept */
 int resize_top(int w, int h);                          /* a picture of this size is only the part: it goes to the top of full view as it is, not into its middle and not over all of it */
 /* ---- dim.c: our pictures on the driver display ---- */
 enum { DIM_LEFT = -7, DIM_NO_MEMORY, DIM_NO_PLACE, DIM_STUCK, DIM_NO_ANSWER, DIM_OTHER_DRIVER, DIM_NO_DRIVER, DIM_OFF, DIM_LOOKS, DIM_SHOWS, DIM_ASKS, DIM_BUSY };      /* LEFT: the car's map is not back; ASKS: it is over, and was it seen? BUSY: only from dim_live_open */

@@ -805,6 +805,7 @@ void map_keep(int on)                                  /* the switch */
 void map_first(int careful)                            /* once, before carplay.c's thread is there */
 {
   int died = carplay_marked(KEEP_TRY);
+  resize_fills = !carplay_marked(L"size-black");
   map_rate = carplay_marked(RATE_25) ? RATE_MOST : carplay_marked(RATE_20) ? RATE_MORE : RATE_USUAL;
   if (carplay_marked(LARGE_ON)) look_choose(LOOK_LARGE, 1);
   if (died && map_rate != RATE_USUAL) { LOGE("[map] and back to %d pictures a second", RATE_USUAL); keep_rate(RATE_USUAL); }
@@ -824,6 +825,9 @@ int resize_covers(int x, int y)
   return sizes && x >= KEYS_X && x < STOP_END && y >= KEYS_Y && y < KEYS_END;
 }
 int resize_patient(void) { return phase == ON && tapped_at && (int)(GetTickCount() - tapped_at) < NEW_STREAM_MS; }
+volatile int resize_fills = 1;
+#define NO_FILL L"size-black"
+void resize_fill(int on) { LOG("[resize] the space below a small CarPlay: %s", on ? "ours" : "left black"); resize_fills = on != 0; carplay_mark(NO_FILL, !on); }
 int resize_top(int w, int h) { return resize_both && w == FULL_W && h < FULL_H; }
 void resize_seen(int yes) { LOG("[resize] the owner %s %s", yes ? "HAS SEEN" : "has NOT seen", mode == BUTTON_TEST ? "the iPhone's button for the size" : "CarPlay become small and large again"); }
 void map_seen(int yes) { LOG("[map] the owner %s the iPhone's map between the gauges", yes ? "HAS SEEN" : "has NOT seen"); }

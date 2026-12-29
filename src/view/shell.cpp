@@ -155,6 +155,7 @@ public:
     else if (what == 14) map_zoom(v);
     else if (what == LOOK_AT + LOOK_LARGE) map_large(v);
     else if (what == 23) map_choose_rate(v);
+    else if (what == 24) resize_fill(v);
     else if (what >= LOOK_AT && what <= LOOK_AT + LOOK_LARGE) look_choose(what - LOOK_AT, v);
     else if (what == 19) gauge_label(v);
     else if (what == 20) look_choose(LOOK_DOCK, v);
@@ -162,6 +163,7 @@ public:
     else if (what == 22) carplay_choose_direct(v);     /* 5 and 6 in Mjolnir */
 #ifdef EMULATED      /* Mjolnir's finer picture is in the code and not on this page; its tests still run */
     else if (what == 5) carplay_choose_high(v);
+    else if (what == 99) resize_state = v;
 #endif
     else if (what == 4) keeps = v != 0;                /* onBeat sees it: this may come out of show() */
   }
@@ -211,6 +213,7 @@ public:
     int x = 0, y = 0, w = 0, h = 0;
     if (hardware && last.layoutState == 4 && carplay_live > 0 && carplay_w > 0 && carplay_h > 0) {
       x = carplay_x; y = carplay_y; w = carplay_w; h = carplay_h;
+      if (resize_fills && resize_state == RESIZE_SMALL && h == FULL_H) h = SMALL_HIGH;      /* the page has what is below, see "below" in main.qml */
     }
     if (plane_mode_seen != hardware) {
       plane_mode_seen = hardware;
@@ -278,7 +281,7 @@ private:
 #ifdef EMULATED
     set("high", carplay_high); set("again", carplay_again);
 #endif
-    set("resizing", resize_state);
+    set("resizing", resize_state); set("fills", resize_fills);
     set("mapPictures", map_pictures); set("keepMap", map_keeps); set("mapRate", map_rate); set("mapTold", map_told); set("mapNow", map_now); set("mapBest", map_best); set("smooth", carplay_smooth); set("carBest", carplay_best); set("largeMap", look_is(LOOK_LARGE)); set("mapping", map_says()); set("dimWay", dim_way); set("dim", dim_says());
     set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home);
   }

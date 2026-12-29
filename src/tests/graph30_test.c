@@ -606,6 +606,11 @@ static void carplay(void)
   unsigned most = 0, quick = 0, steps[G30_STEPS];
   fresh(); CARPLAY(); graph30_place(10, 56, 748, 856); graph30_give(stream, (u32)n); picture(1); until_state(G30_PICTURE, 3000); take(cm, 1000); up_at = GetTickCount() - SILENT_MS - 1000; up_fed = I.fed - SILENT_FED - 1;
   hide(); watch(GetTickCount()); check("the picture is just being taken away: that is no silent decoder", state == G30_READY && !tell_true); ReleaseMutex(cm); graph30_close();
+  fresh(); CARPLAY(); graph30_place(10, 56, 748, 856); graph30_give(stream, (u32)n); picture(1); until_state(G30_PICTURE, 3000); Sleep(50); calls[0] = 0; graph30_place(10, 56, 748, 480); Sleep(150);
+  check("another height only: the surface is told, and nothing else is touched", strstr(calls, "show 10,56,748,480,0000;") && !strstr(calls, "hide") && !strstr(calls, "set") && !strstr(calls, "stop") && the_mode == 12 && state == G30_PICTURE && !graph30_wants_key());
+  { int was = (int)I.drawn; picture(0); check("the pictures go on, without a whole one", until((volatile int *)&I.drawn, was + 1, 1000) && state == G30_PICTURE); }
+  calls[0] = 0; for (int i = 0; i < 40; i++) { graph30_place(10, 56, 748, i % 2 ? 856 : 480); Sleep(i % 7); } Sleep(200); check("many changes: the last one counts, and it was never taken away", up_h == 856 && on && gate && the_mode == 12 && !strstr(calls, "hide"));
+  calls[0] = 0; graph30_place(10, 56, 748, 480); the_mode = 7; Sleep(250); check("the camera at that moment: its display is not touched any more", the_mode == 7 && !on); the_mode = 2; graph30_close(); graph30_tidy();
   fresh(); check("the renderer is told 30 a second, as by the unit's players", CARPLAY() == 1 && W.told_each == 333333 && v_in.time[0] == 333333 && graph30_close());
   fresh(); CARPLAY(); graph30_hold(&most, &quick, steps); W.keeps_ms = 30; graph30_place(10, 56, 748, 856); graph30_give(stream, (u32)n); picture(1); until_state(G30_PICTURE, 3000); Sleep(60);
   unsigned kept_ms = graph30_hold(&most, &quick, steps); check("how long it keeps a picture is measured, once", kept_ms >= 25 && kept_ms < 200 && most >= kept_ms && !quick && graph30_hold(&most, &quick, steps) == 0 && most == 0);

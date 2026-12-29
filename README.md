@@ -16,7 +16,7 @@ Nordlys (Norwegian for *northern lights*, called Storm Keep before 0.2.0) is a c
 | Start map with the car | The map starts with the app, and comes back by itself if it stops | Not confirmed |
 | Map speed | 15, 20 or 25 pictures a second. It goes down one step if the head unit cannot keep up | Not confirmed |
 | Smoother CarPlay | Mjolnir's "Odinforce" drawing. It is off at first | Not confirmed here. In the Mjolnir author's car: about 55 pictures a second while scrolling, not 30 |
-| Size button | Your iPhone's own two-arrow button for a smaller or larger CarPlay. It cannot be on together with the driver map | Not confirmed here. Worked in the Stormbreaker author's car |
+| Size button | Your iPhone's own two-arrow button for a smaller or larger CarPlay. It cannot be on together with the driver map | Yes |
 | Live numbers | The page shows how many pictures a second the map and CarPlay really get | Not yet |
 | Back after a phone call | Full view and CarPlay come back by themselves after a call | Not yet |
 
@@ -39,6 +39,10 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 **Map speed** and **Large text** count from the next time that you turn the driver map on *and* connect the iPhone again. **Smoother CarPlay** counts from the next time that you open CarPlay.
 
 ## What was changed
+
+**0.3.0**
+- A new look: the northern lights behind the page, and in the buttons.
+- The space below a small CarPlay belongs to Nordlys now, with a key for the large size and one for the menu. It was black before. No car has confirmed this yet. It can be turned off (**Fill the space below**).
 
 **0.2.0**
 - A new name and a new icon. Nothing else is different from 0.1.10-look5.

@@ -171,6 +171,44 @@ def carplay_icon(side):
     return canvas.convert("RGB").quantize(256, kmeans=2) # the iPhone gets all three in one answer, so they are to be small
 
 
+def night_sky(w=374, h=512):
+    """behind the page, shown twice as large: the night, some stars, and the northern lights as two curtains. Dark enough for white words"""
+    top, low = (14, 20, 44), (8, 10, 22)
+    pic = Image.new("RGB", (w, h))
+    dots = pic.load()
+    curtains = ((95, 224, 181), 0.52, 236, 34, 0.0, 150), ((143, 135, 240), 0.46, 288, 40, 1.9, 130)      # colour, how bright, where its lower edge is, how much that swings, how far along, how high the rays go
+    rays = []
+    for colour, bright, at, swing, along, high in curtains:
+        rays.append([(at + swing * math.sin(x / w * 5.2 + along) + 10 * math.sin(x / w * 13 + along), bright * (0.62 + 0.24 * math.sin(x * 0.21 + 3 * along) * math.sin(x * 0.047 + along) + 0.14 * math.sin(x * 0.53)), high * (0.8 + 0.2 * math.sin(x * 0.09 + along))) for x in range(w)])
+    for y in range(h):
+        base = [a + (b - a) * y / h for a, b in zip(top, low)]
+        for x in range(w):
+            rgb = base[:]
+            for (colour, *_), ray in zip(curtains, rays):
+                edge, bright, high = ray[x]
+                up = edge - y
+                light = bright * (math.exp(-up / high * 2.2) if up >= 0 else math.exp(up / 9))
+                rgb = [v + (c - v) * light for v, c in zip(rgb, colour)]
+            grain = ((x * 7 + y * 13 + x * y) % 5 - 2) * 0.4      # no steps in the dark
+            dots[x, y] = tuple(max(0, min(255, int(v + grain + 0.5))) for v in rgb)
+    paint = ImageDraw.Draw(pic)
+    for n in range(46):
+        x, y, shine = (n * 97 + 31) % w, (n * n * 11 + n * 53) % 170, 90 + n * 37 % 120
+        paint.point((x, y), fill=(shine, shine, min(255, shine + 25)))
+    return pic
+
+
+def glow(w=240, h=120, round_=24):
+    """the button to press next: from the one colour of the lights to the other"""
+    k, a, b = 4, (95, 224, 181), (143, 135, 240)
+    row = Image.new("RGB", (w, 1))
+    for x in range(w): row.putpixel((x, 0), tuple(int(p + (q - p) * x / (w - 1)) for p, q in zip(a, b)))
+    pic, edge = row.resize((w, h)).convert("RGBA"), Image.new("L", (w * k, h * k))
+    ImageDraw.Draw(edge).rounded_rectangle([0, 0, w * k - 1, h * k - 1], round_ * k, fill=255)
+    pic.putalpha(edge.resize((w, h), Image.LANCZOS))
+    return pic
+
+
 def package():
     exe = program()
     shutil.rmtree(PKG, ignore_errors=True)
@@ -179,6 +217,8 @@ def package():
         icon(side, share).save(os.path.join(PKG, name + ".png"))
     for side in CARPLAY_ICON: carplay_icon(side).save(os.path.join(PKG, "carplay-%d.png" % side), optimize=True)
     axe().resize((PAGE_AXE, PAGE_AXE), Image.LANCZOS).save(os.path.join(PKG, "qml", "axe.png"))
+    night_sky().save(os.path.join(PKG, "qml", "night.png"), optimize=True)
+    glow().save(os.path.join(PKG, "qml", "glow.png"), optimize=True)
     with open(os.path.join(PKG, "driver.bin"), "wb") as f: f.write(driver_picture().tobytes())
     for name in ("chip-main.bin", "chip-map.bin", "chip-both.bin"): shutil.copy(os.path.join(HERE, "tests", "data", name), PKG)      # the clips of the test with the unit's own decoder: tests/data/make_chip.py
     shutil.copy(exe, PKG)

@@ -14,6 +14,7 @@ Rectangle {
     height: 76; radius: 16
     opacity: enabled ? 1 : 0.4
     color: press.pressed ? T.line : T.card
+    border.width: 1; border.color: T.edge
     Column {
         id: words
         x: 22; anchors.verticalCenter: parent.verticalCenter
@@ -25,7 +26,7 @@ Rectangle {
         anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
         width: Math.max(104, stands.width + 40); height: 50; radius: 25
         color: option.on && option.value === "" ? T.primary : T.line
-        Words { id: stands; anchors.centerIn: parent; text: option.value !== "" ? option.value : option.on ? "On" : "Off"; color: T.text; font.pixelSize: 26 }
+        Words { id: stands; anchors.centerIn: parent; text: option.value !== "" ? option.value : option.on ? "On" : "Off"; color: option.on && option.value === "" ? T.onPrimary : T.text; font.pixelSize: 26 }
     }
     MouseArea { id: press; anchors.fill: parent; onClicked: option.tapped() }
 }

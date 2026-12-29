@@ -1,12 +1,13 @@
-// Nemoview - the colours of the whole app, by the role they play. Change them here only.
+// Nordlys - the colours of the whole app, by the role they play: the night, and the northern lights in it. Change them here only; build.py draws night.png and glow.png with the same ones.
 .pragma library
 
-var surface = "#131315"            // behind everything
-var card = "#232329"               // a button that is not the next step
-var line = "#3a3a44"               // the same while it is pressed
+var surface = "#0b0f1e"            // behind everything
+var card = "#d91b2342"             // a button that is not the next step; the night is seen through it a little
+var edge = "#33406e"               // around it
+var line = "#3b4880"               // the same while it is pressed, and what is off
 var text = "#ffffff"
-var text2 = "#a9a9b6"              // less important text
-var primary = "#3f7fe0"            // the button to press next
-var primaryDown = "#2f63b3"
-var onPrimary = "#ffffff"
-var good = "#97c459"               // the iPhone is there
+var text2 = "#b8c1de"              // less important text
+var primary = "#5fe0b5"            // the button to press next, and what is on
+var primaryDown = "#43b590"
+var onPrimary = "#0b0f1e"
+var good = "#5fe0b5"               // the iPhone is there
