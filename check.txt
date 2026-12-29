@@ -1,0 +1,10 @@
+Nordlys (1 apps)
+Discover in Homebrew: not shown ("discoverable" is not true)
+ok    Nordlys 0.3.1  (IHU 3.0 only)
+ok    Nordlys 0.3.0 (older)  (IHU 3.0 only)
+ok    Nordlys 0.2.0 (older)  (IHU 3.0 only)
+ok    Nordlys 0.1.10-look5 (older)  (IHU 3.0 only)
+ok    Nordlys 0.1.10-look4 (older)  (IHU 3.0 only)
+ok    Nordlys 0.1.10-look3 (older)  (IHU 3.0 only)
+all good
+once pushed, users add it in the Store as:  mortymortmort/stormkeep@new-look
