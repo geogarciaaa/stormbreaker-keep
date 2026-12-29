@@ -214,12 +214,22 @@ Item {
                         }
                     }
                 }
-                Key {
-                    objectName: "mapTest"
+                Row {
                     visible: plane.car > 0 && (plane.mapOn || plane.live < 1)
-                    width: parent.width
-                    label: plane.mapOn ? "Driver display: on" : "Driver display: off"
-                    onTapped: { plane.tapped = true; plane.command(11, plane.mapOn ? 0 : 1) }
+                    width: parent.width; spacing: 16
+                    Key {
+                        objectName: "mapTest"
+                        width: plane.mapOn ? parent.width : parent.width - parent.spacing - 220
+                        label: plane.mapOn ? "Driver display: on" : "Driver display: off"
+                        onTapped: { plane.tapped = true; plane.command(11, plane.mapOn ? 0 : 1) }
+                    }
+                    Key {                         // pictures a second, view/rate.h. It goes down by itself if the unit cannot keep up
+                        objectName: "mapRate"
+                        visible: !plane.mapOn
+                        width: 220
+                        label: "Map: " + plane.mapRate + "/s"
+                        onTapped: plane.command(23, plane.mapRate === 15 ? 20 : plane.mapRate === 20 ? 25 : 15)
+                    }
                 }
                 Row {
                     visible: plane.car > 0 && !plane.mapOn && plane.live < 1
@@ -237,13 +247,6 @@ Item {
                         label: plane.direct === 1 ? "Odinforce: on" : plane.direct === 2 ? "Odinforce: failed" : "Odinforce: off"
                         onTapped: plane.command(22, plane.direct === 1 ? 0 : 1)
                     }
-                }
-                Key {                             // view/rate.h. It goes down by itself if the unit cannot keep up
-                    objectName: "mapRate"
-                    visible: plane.car > 0 && !plane.mapOn && plane.live < 1
-                    width: parent.width; height: 76
-                    label: "Map pictures a second: " + plane.mapRate
-                    onTapped: plane.command(23, plane.mapRate === 15 ? 20 : plane.mapRate === 20 ? 25 : 15)
                 }
                 Row {                             // the iPhone hears of these two when it connects, so not while the map is on
                     objectName: "before"

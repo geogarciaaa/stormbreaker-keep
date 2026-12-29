@@ -3,7 +3,7 @@
 > **This is a changed version, 0.1.10-keep3 (29 December 2026), of mazzarin's Stormbreaker 0.1.10.** No car has run it yet.
 >
 > - **Keep on: yes** starts the driver display with the app. If the display fails, only the driver display pauses, for 5 to 60 seconds, and then it comes back. CarPlay stays. It ends after five failures in a row or 30 in all.
-> - **Map pictures a second**: 15, 20 or 25, from the next time that you turn the driver display on. If the unit cannot keep up, the next lower number is used the next time. With **Large text** on, there are about half as many pixels to decode. **Large text** is now kept over a restart. No car has tried 20 or 25 yet (`view/rate.c`).
+> - **Map: 15/s** (pictures of the map a second): 15, 20 or 25, from the next time that you turn the driver display on. If the unit cannot keep up, the next lower number is used the next time. With **Large text** on, there are about half as many pixels to decode. **Large text** is now kept over a restart. No car has tried 20 or 25 yet (`view/rate.c`).
 > - **Odinforce** and the newer picture code come from Mjolnir 0.1.25. Odinforce is off until the driver turns it on.
 > - New: `view/keep.c`, `view/keep.h`, `tests/keep*`; `view/direct.c`, `view/trace.c`, `view/ways.c` and their tests, from Mjolnir. Changed: `view/resize.c`, `view/carplay.c`, `view/graph30.c`, `view/shell.cpp`, `view/unit.h`, `qml/main.qml`, other files that Mjolnir 0.1.25 changed, `app.conf`, this file.
 
