@@ -1298,7 +1298,7 @@ static int kept_phone(void)                            /* AS_USUAL, AS_HIGH: thi
   if (looked++ || !phone_now(v)) return AS_UNIT;
   int as = read_phone(kept(L"full-phone"), v);
   DeleteFileW(kept(L"full-phone"));
-  if (as == AS_UNIT && (as = read_phone(L"\\HDD3\\Qt\\0x000000CC\\data\\full-phone", v)) != AS_UNIT) LOG("[car] Stormbreaker gave this iPhone its size");      /* made from this app. Its own note is left alone */
+  if (as == AS_UNIT && (as = read_phone(L"\\HDD3\\Qt\\0x000000CB\\data\\full-phone", v)) != AS_UNIT) LOG("[car] Mjolnir gave this iPhone its size");      /* this app is made from it. Its own note is left alone */
   return as;
 }
 

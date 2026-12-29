@@ -2101,7 +2101,7 @@ def direct():
 
 def directfresh():
     """the first start of this app: direct drawing is off, unlike in Mjolnir, and a tap turns it on for good"""
-    drawing(DIRECT_SAYS=DIRECT_ON); check("it opens, and it is off", until(lambda: props["live"] == 2, 9000) and props["direct"] == 0 and directly() == DIRECT_NOT and dmarks() == "direct-off", (props, directly(), dmarks()))
+    put(HOME + "data\\draw-ok"); drawing(DIRECT_SAYS=DIRECT_ON); check("it opens, and it is off", until(lambda: props["live"] == 2, 9000) and props["direct"] == 0 and directly() == DIRECT_NOT and dmarks() == "direct-off", (props, directly(), dmarks()))
     place(3); advance(1500); press(22, 1); check("a tap chooses it, and that is kept", until(lambda: props["direct"] == 1, 1500) and dmarks() == "", (props, dmarks())); place(4); press(2, 1); check("it is on with the next picture", until(lambda: props["live"] == 2 and directly() == DIRECT_ON, 9000), (props, directly())); advance(24000); check("and has gone well", dmarks() == "direct-well", dmarks()); closes()
 
 
@@ -2375,23 +2375,23 @@ def hightapnotenot():
     hightapnote(2); check("in this car it needs its cable: what it has is shown", until(lambda: props["live"] == 2 and joined()[:2] == (748, 856), 9000) and not Car.lib and props["again"] == 0, (props, Car.lib))
 
 
-SISTER = "\\HDD3\\Qt\\0x000000CC\\data\\full-phone"
+SISTER = "\\HDD3\\Qt\\0x000000CB\\data\\full-phone"
 
 
 def highsister():
     """Stormbreaker has just been there: the iPhone has the full size, and that app's note says so"""
     put(SISTER, struct.pack("<2I", Car.ID, Car.TOLD)); takes = Car.phone_takes; Car.phone_takes = lambda: (Car.lib or setattr(Car, "size", (748, 856)), takes())
-    Decoder.none = True; Car.every = 33; there_before(); check("it is shown at once, without connecting anew", usual_up(9000) and not Car.lib and "Stormbreaker" in the_log(), (Car.lib, props)); check("its note is left alone", os.path.exists(real(SISTER)))
+    Decoder.none = True; Car.every = 33; there_before(); check("it is shown at once, without connecting anew", usual_up(9000) and not Car.lib and "Mjolnir gave" in the_log(), (Car.lib, props)); check("its note is left alone", os.path.exists(real(SISTER)))
 
 
 def highsisterother():
     """our own note counts first"""
-    put(SISTER, struct.pack("<2I", Car.ID, Car.TOLD)); highkept(); check("Stormbreaker's was not needed", "Stormbreaker" not in the_log())
+    put(SISTER, struct.pack("<2I", Car.ID, Car.TOLD)); highkept(); check("Stormbreaker's was not needed", "Mjolnir gave" not in the_log())
 
 
 def highsisterstale():
     """its note is about another connection"""
-    put(SISTER, struct.pack("<2I", Car.ID, Car.TOLD ^ 0x40)); there_before(); check("this iPhone connects once more", full_now() and Car.lib == ["stop", "start"] and "Stormbreaker" not in the_log(), (Car.lib, props))
+    put(SISTER, struct.pack("<2I", Car.ID, Car.TOLD ^ 0x40)); there_before(); check("this iPhone connects once more", full_now() and Car.lib == ["stop", "start"] and "Mjolnir gave" not in the_log(), (Car.lib, props))
 
 
 def highours(needs=100, ours=0):

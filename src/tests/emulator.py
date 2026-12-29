@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); UNIT = os.path.join(HERE, "test_unit.py")
 text = open(UNIT).read(); own = {"re": re, "os": os, "__file__": UNIT}
 exec(text[text.index("STORIES ="):text.index("if len(sys.argv)")], own)
-NEEDS_CAR = re.compile(r"DipoClient|app\.dll|desk")
+NEEDS_CAR = re.compile(r"^the files of the car are not here")
 
 
 def one(story):
