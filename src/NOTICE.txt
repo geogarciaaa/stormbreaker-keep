@@ -36,3 +36,5 @@ Sensus-CarPlay-Core by nis057489 (GPL 2). Its display part comes from Lysview by
 the gauges of an IHU 3.0, with a decoder on the processor. Stormbreaker does not contain its code for this function.
 The H.264 decoder is from FFmpeg 7.1.6 (https://ffmpeg.org), without changes, by the FFmpeg developers: GNU Lesser General Public License 2.1 or later,
 see FFmpeg-LGPL-2.1.txt. Its source code is in third_party/ffmpeg.
+
+The words on the page are in DM Sans (qml/font), copyright The DM Sans Project Authors: SIL Open Font License 1.1, see licenses/DMSans-OFL.txt. Only the basic letters are in it, under other names.

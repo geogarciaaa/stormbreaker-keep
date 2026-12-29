@@ -184,6 +184,7 @@ def package():
     shutil.copy(os.path.join(HERE, "LICENSE"), os.path.join(PKG, "licenses", "GPL-2.0.txt"))
     shutil.copy(os.path.join(HERE, "ihu", "openihu", "LICENSE"), os.path.join(PKG, "licenses", "openihu.txt"))
     shutil.copy(os.path.join(HERE, "NOTICE.txt"), os.path.join(PKG, "licenses"))
+    shutil.copy(os.path.join(HERE, "licenses", "DMSans-OFL.txt"), os.path.join(PKG, "licenses"))
     shutil.copy(os.path.join(HERE, "third_party", "ffmpeg", "COPYING.LGPLv2.1"), os.path.join(PKG, "licenses", "FFmpeg-LGPL-2.1.txt"))
     for name in ("AndroidAuto-GPL-3.0.txt", "AndroidAuto-THIRD-PARTY.md"):
         shutil.copy(os.path.join(HERE, "licenses", name), os.path.join(PKG, "licenses", name))

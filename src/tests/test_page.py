@@ -164,6 +164,7 @@ exec(compile(open(DISPLAY).read(), DISPLAY, "exec"))
 KEEP = os.path.join(os.path.dirname(DISPLAY), "keep_page.py")                              # "Keep on" and Odinforce
 exec(compile(open(KEEP).read(), KEEP, "exec"))
 OF_THE_PC = "Injection of parameters", "Populating font family"      # Qt 6 wants another way to write it, which Qt 5.1 does not know; a slow start of the PC's fonts
+if os.environ.get("NO_FONT"): OF_THE_PC += "font/text.ttf", "font/strong.ttf"      # they are not there on purpose
 warnings = [w for w in warnings if not any(x in w for x in OF_THE_PC)]
 check("no warnings from the page", not warnings, warnings)
 sys.exit(1 if failed else 0)

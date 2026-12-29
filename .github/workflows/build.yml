@@ -35,7 +35,10 @@ jobs:
         run: set -o pipefail; python tests/graph30.py 2>&1 | tee /tmp/logs/graph30.txt
       - name: The page and its buttons
         working-directory: src
-        run: set -o pipefail; python tests/test_page.py /tmp/logs/page 2>&1 | tee /tmp/logs/page.txt
+        run: |
+          set -o pipefail
+          python tests/test_page.py /tmp/logs/page 2>&1 | tee /tmp/logs/page.txt
+          mv build/pkg/qml/font /tmp/font; NO_FONT=1 python tests/test_page.py /tmp/logs/page-unit-font 2>&1 | tee /tmp/logs/page-unit-font.txt; mv /tmp/font build/pkg/qml/font
       - name: The app itself in an emulator
         working-directory: src
         run: |

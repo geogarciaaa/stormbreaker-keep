@@ -16,7 +16,13 @@ tap("back"); check("back on the main page", seen("main") and seen("mapTest") and
 tell(mapping=4); look("main, map"); check("main: the same with the map", part("mapTest").property("free") > 12); tell(mapping=0, live=0, car=1); commands.clear()
 
 # the iPhone's own button for the size
-tell(car=1, resizing=0, live=0, mapping=0); commands.clear(); check("size: its key is on the main page, off", part("sizeButton").property("label") == "Size button: off" and seen("sizeButton")); tap("sizeButton"); did("size: a tap asks for the iPhone's button", (6, 2)); tell(resizing=1); did("size: CarPlay opens with the next iPhone", (2, 2)); look("size, connect"); check("size: what to do is said", "button with two arrows" in says(), says())
+def room_for():
+    """the words of the two switches on the main page end before their state"""
+    check("the words end before the state: " + ", ".join(part(n).property("sub") for n in ("mapTest", "sizeButton") if seen(n)), all(part(n).property("free") > 12 for n in ("mapTest", "sizeButton") if seen(n)), [part(n).property("free") for n in ("mapTest", "sizeButton")])
+
+
+tell(car=2, resizing=0, live=0, mapping=0); room_for(); look("main, off"); tell(mapping=2); room_for(); tell(mapping=4); room_for()
+tell(car=1, resizing=0, live=0, mapping=0); commands.clear(); check("size: its key is on the main page, off", part("sizeButton").property("label") == "Size button: off" and seen("sizeButton")); tap("sizeButton"); did("size: a tap asks for the iPhone's button", (6, 2)); tell(resizing=1); did("size: CarPlay opens with the next iPhone", (2, 2)); look("size, connect"); room_for(); check("size: what to do is said", "button with two arrows" in says(), says())
 check("size: not together with the map", not part("mapTest").isEnabled()); tap("mapTest"); did("size: a tap there does nothing"); tap("sizeButton"); did("size: another tap ends it", (6, 0)); tell(resizing=0); did("size: ended before an iPhone came, so CarPlay is not wanted", (2, 0))
 tell(mapping=2); check("map: not together with the size button", not part("sizeButton").isEnabled()); commands.clear(); tap("sizeButton"); did("map: a tap there does nothing"); look("size, map on"); tell(mapping=0); commands.clear()
 tell(car=2, resizing=1); look("size, connect again"); check("size: this iPhone was not told, so CarPlay cannot be opened yet", not seen("carplay") and "Disconnect your iPhone. Then connect it again." in says()); tell(resizing=2); look("size, ready"); check("size: ready", seen("carplay") and "is ready" in says(), says())
@@ -24,3 +30,5 @@ tell(live=2, pictureHeight=856, planeMode=1); commands.clear(); check("size: lar
 tell(resizing=4); look("size, small"); check("size: small: what is below is ours", seen("below") and edge("below").top() == 56 + 480 and not part("again").isVisible(), edge("below")); commands.clear(); tap("below"); did("size: a tap below makes it large again", (7, 0)); tell(resizing=3); check("size: on its way", not seen("below")); tell(resizing=2); tell(live=0, pictureHeight=0, planeMode=0); commands.clear()
 for how in (5, 6, 7, *range(-7, 0), -13): tell(resizing=how); look("size, %d" % how); check("size: %d is said" % how, says() not in ("", None) and "driver display" not in says() or how in (-2, -4, -6, -7), says())
 tell(resizing=0, car=1); commands.clear()
+faces = {f.property("name") for f in root.findChildren(QObject) if f.metaObject().className() == "QQuickFontLoader"}
+check("the page's own font" if not os.environ.get("NO_FONT") else "without the font: in the font of the unit", bool(faces) and all(faces) if not os.environ.get("NO_FONT") else not any(faces), faces)

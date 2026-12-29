@@ -1,6 +1,6 @@
 # Stormbreaker
 
-> **This is a changed version, 0.1.10-look1 (29 December 2026), of mazzarin's Stormbreaker 0.1.10.** No car has run it yet.
+> **This is a changed version, 0.1.10-look2 (29 December 2026), of mazzarin's Stormbreaker 0.1.10.** No car has run it yet.
 >
 > - **A new page**: one large key for CarPlay, one switch for the driver map, and all the rest behind **Settings**. The text below still uses the old names of the keys.
 > - **Start map with the car** (in **Settings**) starts the driver display with the app. If the display fails, only the driver display pauses, for 5 to 60 seconds, and then it comes back. CarPlay stays. It ends after five failures in a row or 30 in all.

@@ -179,10 +179,10 @@ Item {
                     x: 32; y: 18; width: 72; height: width
                     source: "axe.png"; smooth: true
                 }
-                Text {
+                Words {
                     objectName: "heading"
                     x: 124; y: 32
-                    text: "STORMBREAKER"; color: T.text; font.pixelSize: 34; font.bold: true; font.letterSpacing: 4
+                    text: "STORMBREAKER"; color: T.text; font.pixelSize: 34; strong: true; font.letterSpacing: 3
                 }
                 Key {
                     objectName: "settings"
@@ -196,7 +196,7 @@ Item {
                     x: 36; y: 104; width: parent.width - 72; height: standsText.height + 32; radius: 16
                     color: T.card
                     Rectangle { x: 22; y: 24; width: 18; height: width; radius: 9; color: plane.car === 2 ? T.good : T.text2 }
-                    Text {
+                    Words {
                         id: standsText
                         objectName: "stands"
                         x: 58; y: 16; width: parent.width - 80
@@ -210,7 +210,7 @@ Item {
                     anchors.bottom: parent.bottom; anchors.bottomMargin: 36
                     label: "Open full view"; strong: true; onTapped: plane.fullScreenAsked()
                 }
-                Text {
+                Words {
                     objectName: "says"
                     visible: plane.full
                     x: 36; y: card.y + card.height + 22; width: parent.width - 72
@@ -245,7 +245,7 @@ Item {
                         visible: plane.car > 0 && (plane.sizeOn || plane.live < 1) && plane.mapping !== 4
                         width: parent.width; height: 104
                         title: "Size button"; on: plane.sizeOn; enabled: !plane.mapOn
-                        sub: plane.mapOn ? "Turn Driver map off first" : "Your iPhone's own button, for a smaller or larger CarPlay"
+                        sub: plane.mapOn ? "Turn Driver map off first" : "Makes CarPlay smaller or larger"
                         onTapped: { plane.last = 2; plane.command(6, plane.sizeOn ? 0 : 2) }
                     }
                     Row {                         // the map between the gauges cannot be touched, and the iPhone has no keys for this
@@ -264,7 +264,7 @@ Item {
                 anchors.fill: parent
                 visible: plane.inSettings
                 Key { objectName: "back"; x: 36; y: 20; width: 150; height: 68; label: "Back"; onTapped: plane.settings = false }
-                Text { x: 212; y: 34; text: "Settings"; color: T.text; font.pixelSize: 34; font.bold: true }
+                Words { x: 212; y: 34; text: "Settings"; color: T.text; font.pixelSize: 34; strong: true }
                 Column {
                     x: 36; y: 104; width: parent.width - 72; spacing: 9
                     Column {                      // these are read when the map is turned on, and the iPhone hears of some of them when it connects: so not while the map is on
@@ -287,8 +287,8 @@ Item {
                             opacity: enabled ? 1 : 0.4
                             Column {
                                 x: 22; anchors.verticalCenter: parent.verticalCenter
-                                Text { text: "Map speed"; color: T.text; font.pixelSize: 28 }
-                                Text { text: "Pictures a second"; color: T.text2; font.pixelSize: 20 }
+                                Words { text: "Map speed"; color: T.text; font.pixelSize: 28 }
+                                Words { text: "Pictures a second"; color: T.text2; font.pixelSize: 20 }
                             }
                             Row {
                                 anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
@@ -327,7 +327,7 @@ Item {
                         onTapped: { plane.compass = !plane.compass; plane.command(17, plane.compass ? 1 : 0) }
                     }
                 }
-                Text {
+                Words {
                     objectName: "note"
                     x: 36; width: parent.width - 72
                     anchors.bottom: parent.bottom; anchors.bottomMargin: 14
@@ -338,7 +338,7 @@ Item {
             }
         }
 
-        Text {
+        Words {
             objectName: "again"
             x: 40; width: parent.width - 80
             anchors.bottom: parent.bottom; anchors.bottomMargin: 36
@@ -354,7 +354,7 @@ Item {
             visible: plane.strip
             y: plane.smallHeight; width: parent.width; height: parent.height - y
             color: T.surface
-            Text {
+            Words {
                 objectName: "stripSays"
                 anchors.centerIn: parent; width: parent.width - 72; horizontalAlignment: Text.AlignHCenter
                 text: "Tap here to make CarPlay large again."
@@ -369,7 +369,7 @@ Item {
             visible: plane.labelled
             x: 506; y: 12; width: 230; height: 76; radius: 10
             color: T.surface
-            Text {
+            Words {
                 objectName: "testSays"
                 anchors.centerIn: parent
                 color: T.text; font.pixelSize: 26; horizontalAlignment: Text.AlignHCenter

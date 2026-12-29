@@ -17,15 +17,15 @@ Rectangle {
     Column {
         id: words
         x: 22; anchors.verticalCenter: parent.verticalCenter
-        Text { id: name; text: option.title; color: T.text; font.pixelSize: 28 }
-        Text { id: more; visible: option.sub !== ""; text: option.sub; color: T.text2; font.pixelSize: 20 }
+        Words { id: name; text: option.title; color: T.text; font.pixelSize: 28 }
+        Words { id: more; visible: option.sub !== ""; text: option.sub; color: T.text2; font.pixelSize: 20 }
     }
     Rectangle {
         id: pill
         anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
         width: Math.max(104, stands.width + 40); height: 50; radius: 25
         color: option.on && option.value === "" ? T.primary : T.line
-        Text { id: stands; anchors.centerIn: parent; text: option.value !== "" ? option.value : option.on ? "On" : "Off"; color: T.text; font.pixelSize: 26 }
+        Words { id: stands; anchors.centerIn: parent; text: option.value !== "" ? option.value : option.on ? "On" : "Off"; color: T.text; font.pixelSize: 26 }
     }
     MouseArea { id: press; anchors.fill: parent; onClicked: option.tapped() }
 }
