@@ -79,7 +79,7 @@ Item {
     }
     property string reconnect: car === 2 ? "Disconnect your iPhone. Then connect it again. CarPlay opens automatically." : "Connect your iPhone now. CarPlay opens automatically."
     property bool damaged: false                  // the car's CarPlay program had settings that were no settings any more: see resize.c
-    property string mapSays: mapping === 1 ? reconnect + " Then look at the driver display. To change it, tap the Stormbreaker icon in CarPlay. If there is no icon, push the home button."
+    property string mapSays: mapping === 1 ? reconnect + " Then look at the driver display. To change it, tap the Storm Keep icon in CarPlay. If there is no icon, push the home button."
                            : mapping === 2 ? "The driver display waits for your iPhone."
                            : mapping === 3 ? "Your iPhone sent " + mapPictures + " pictures. The app prepares the driver display."
                            : mapping === 4 ? "Your iPhone is on the driver display."
@@ -92,7 +92,7 @@ Item {
     property string says: damaged ? "Restart your head unit before you use CarPlay again. This corrects a problem in its memory."
                         : chip === -8 ? "The app stopped during a video test. Restart your head unit before you use CarPlay again."
                         : last === 2 && sizeSays !== "" ? sizeSays
-                        : (tapped || keepMap) && mapSays !== "" ? mapSays : dim === -7 ? ended(-12) : "Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked."
+                        : (tapped || keepMap) && mapSays !== "" ? mapSays : dim === -7 ? ended(-12) : "Storm Keep shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked."
     signal fullScreenAsked()
     signal command(int what, int value)           // 1: the full size, from the iPhone's next connection on; 2: show CarPlay, 1 for a tap, 2 without one, 0 ends it; 3: a finger comes down on it; 4: its last picture stays; 11: the iPhone's map between the gauges, 1 on, 0 off; 14: the scale of the map from the iPhone, 1 larger, 0 smaller; 15 to 18: view, arrival, compass, largeMap; 19: the label over CarPlay is there (1) or gone (0); 20: the dock's place, 0 the iPhone's, 1 at the bottom, 2 at the driver's side. The numbers in between are tests that this page no longer has (view/shell.cpp)
     property bool large: size === 1 || size === 2 // what is wanted
@@ -138,17 +138,17 @@ Item {
     }
     onCarChanged: { next(); straight() }
 
-    property string why: live === -1 ? "Stormbreaker cannot find CarPlay in your car. Tap Try again." : live === -2 ? "CarPlay in your car did not answer. Tap Try again."
+    property string why: live === -1 ? "Storm Keep cannot find CarPlay in your car. Tap Try again." : live === -2 ? "CarPlay in your car did not answer. Tap Try again."
                        : live === -3 ? "Your iPhone did not send a picture. Tap Try again." : live === -4 ? "Your car cannot show the picture now. Tap Try again. If this does not help, restart your head unit." : ""
     property string stands: {
-        if (car === -3) return "Stormbreaker is taking over CarPlay. This can take a few seconds."
-        if (car === -2) return "Stormbreaker does not operate with the CarPlay version in your car. It made no changes."
-        if (car === -1) return "Stormbreaker cannot connect to CarPlay in your car. It made no changes."
+        if (car === -3) return "Storm Keep is taking over CarPlay. This can take a few seconds."
+        if (car === -2) return "Storm Keep does not operate with the CarPlay version in your car. It made no changes."
+        if (car === -1) return "Storm Keep cannot connect to CarPlay in your car. It made no changes."
         if (live === 3) return "Your iPhone connects again to get full view. This can take 30 seconds."
         if (live === -5) return "Your iPhone did not send a picture. Disconnect your iPhone. Then connect it again."
         if (full && live === 0 && car > 0 && leftAlone) return "Your head unit stopped soon after the last start. To try full view again, tap Open CarPlay."
-        if (full && live === 1) return "Stormbreaker waits for the picture from your iPhone."
-        if (car === 0) return "Stormbreaker looks for CarPlay in your car."
+        if (full && live === 1) return "Storm Keep waits for the picture from your iPhone."
+        if (car === 0) return "Storm Keep looks for CarPlay in your car."
         if (car === 1) return full && mapOn ? "Your iPhone is not connected." : "Connect your iPhone."
         return full && live < 0 ? why : "Your iPhone is connected."
     }
@@ -182,7 +182,7 @@ Item {
                 Words {
                     objectName: "heading"
                     x: 124; y: 32
-                    text: "STORMBREAKER"; color: T.text; font.pixelSize: 34; strong: true; font.letterSpacing: 3
+                    text: "STORM KEEP"; color: T.text; font.pixelSize: 34; strong: true; font.letterSpacing: 3
                 }
                 Key {
                     objectName: "settings"

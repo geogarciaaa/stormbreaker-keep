@@ -7,7 +7,7 @@ enum { SUM_START = (int)0x811C9DC5, SUM_BY = 0x01000193 };     /* FNV-1a, a word
 #define AT(there, what) ((there) + (u32)__builtin_offsetof(inside, what))
 static const char TEXTS[WORDS][TEXT] = { "viewAreas", "initialViewArea", "originXPixels", "originYPixels", "safeArea", "adjacentViewAreas", "viewAreaTransitionControl", "initialURL", "extendedFeatures",
   "enabledFeatures", "altScreen", "updateViewArea", "viewAreaIndex", "animationDurationMillis", "showUI", "drawUIOutsideSafeArea", "requestViewArea", "viewArea", "changeMapZoomLevel", "zoomDirection", "stopUI",
-  "viewAreaStatusBarEdge", "oemIcons", "imageData", "prerendered", "Stormbreaker" };
+  "viewAreaStatusBarEdge", "oemIcons", "imageData", "prerendered", "Storm Keep" };
 static const char MAP_ID[] = "b8000000-3030-4d41-8000-0000000000b8", MAP_URL[] = "maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topAligned";      /* the map with the next turn above it */
 
 static void copy(void *to, const void *from, u32 n) { for (u32 i = 0; i < n; i++) ((volatile u8 *)to)[i] = ((const u8 *)from)[i]; }

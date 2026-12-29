@@ -131,7 +131,7 @@ void box_start(void)
   }
   tell(all);
   steps = h;
-  box_step(BEGINS ": Stormbreaker " APP_VERSION);
+  box_step(BEGINS ": Storm Keep " APP_VERSION);
 }
 
 /* ---- a sign of life, with how long ago each of the threads that matter went round ---- */

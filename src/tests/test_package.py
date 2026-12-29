@@ -11,7 +11,7 @@ PKG = os.path.join(ROOT, "build", "pkg")
 sys.path.insert(0, os.path.join(ROOT, "tests", "desk"))
 import car as desk  # noqa: E402
 
-FILES = ["ManifestFile.ini", "Stormbreaker.exe", "app_pane.png", "carplay-120.png", "carplay-180.png", "carplay-256.png", "chip-both.bin", "chip-main.bin", "chip-map.bin", "driver.bin", "icon.png", "licenses/AndroidAuto-GPL-3.0.txt", "licenses/AndroidAuto-THIRD-PARTY.md", "licenses/FFmpeg-LGPL-2.1.txt", "licenses/GPL-2.0.txt", "licenses/NOTICE.txt",
+FILES = ["ManifestFile.ini", "StormKeep.exe", "app_pane.png", "carplay-120.png", "carplay-180.png", "carplay-256.png", "chip-both.bin", "chip-main.bin", "chip-map.bin", "driver.bin", "icon.png", "licenses/AndroidAuto-GPL-3.0.txt", "licenses/AndroidAuto-THIRD-PARTY.md", "licenses/FFmpeg-LGPL-2.1.txt", "licenses/GPL-2.0.txt", "licenses/NOTICE.txt",
          "licenses/openihu.txt", "mini.png", "qml/Key.qml", "qml/Theme.js", "qml/axe.png", "qml/main.qml", "tile_icon.png"]
 THUMB, ALIGN, LEAST_CODE = 0x1C2, 16, 5000
 MAY_SAY_NEMOPLAY = {"nemoplay.exe", "\\Temp\\Nemoplay-decoder.open"}      # that Mjolnir runs already; and the mark the two share, see view/graph30.c
@@ -54,8 +54,8 @@ files = sorted(os.path.relpath(os.path.join(d, f), PKG) for d, _, names in os.wa
 check("all files are there, and no others", files == sorted(FILES), set(files) ^ set(FILES))
 said = dict(re.findall(r'(?m)^\s*(\w+)\s*=\s*"?(.*?)"?\s*$', read("ManifestFile.ini").decode("utf-16")))
 check("in the car's list of apps its name is two words, so that it is not cut", said.get("ApplicationName") == "Storm Breaker", said.get("ApplicationName"))
-check("it says that it is Stormbreaker", {"0x000000CC", "Stormbreaker"} <= set(said.values()) and "0x000000CB" not in said.values(), said)
-p = Program(read("Stormbreaker.exe")); code = tested_code()
+check("it says that it is Stormbreaker", {"0x000000EC", "Storm Keep"} <= set(said.values()) and not {"0x000000CB", "0x000000CC"} & set(said.values()), said)
+p = Program(read("StormKeep.exe")); code = tested_code()
 check("a program for the unit's processor", p.machine == THUMB, hex(p.machine))
 check("the code for DiPO.exe is in it once, as tested at the desk", len(code) > LEAST_CODE and p.d.count(code) == 1, (len(code), p.d.count(code)))
 if p.d.count(code) == 1:

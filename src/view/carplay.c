@@ -1298,7 +1298,8 @@ static int kept_phone(void)                            /* AS_USUAL, AS_HIGH: thi
   if (looked++ || !phone_now(v)) return AS_UNIT;
   int as = read_phone(kept(L"full-phone"), v);
   DeleteFileW(kept(L"full-phone"));
-  if (as == AS_UNIT && (as = read_phone(L"\\HDD3\\Qt\\0x000000CB\\data\\full-phone", v)) != AS_UNIT) LOG("[car] Mjolnir gave this iPhone its size");      /* this app is made from it. Its own note is left alone */
+  static const wchar_t *const SISTER[] = { L"\\HDD3\\Qt\\0x000000CB\\data\\full-phone", L"\\HDD3\\Qt\\0x000000CC\\data\\full-phone" };      /* Mjolnir and Stormbreaker, which this app is made from. Their own notes are left alone */
+  for (u32 i = 0; i < sizeof SISTER / sizeof *SISTER && as == AS_UNIT; i++) if ((as = read_phone(SISTER[i], v)) != AS_UNIT) LOG("[car] %s gave this iPhone its size", i ? "Stormbreaker" : "Mjolnir");
   return as;
 }
 

@@ -101,7 +101,7 @@ def curve(*points, steps=24):
 
 
 AXE, FINE = 128, 8                         # what the axe is drawn in, and how many times larger
-STEEL, WOOD = ("#7fb2ff", "#ffffff"), ("#ff9a3c", "#ffe2bd")      # the glow, and the line in it
+STEEL, WOOD = ("#2fe6b8", "#ffffff"), ("#ff9a3c", "#ffe2bd")      # the glow, and the line in it
 
 
 def axe():
@@ -137,7 +137,7 @@ def driver_picture():
     d = ImageDraw.Draw(pic)
     for inset, colour in FRAMES: d.rectangle([inset, inset, DRIVER_W - 1 - inset, DRIVER_H - 1 - inset], outline=colour, width=frame)
     pic.alpha_composite(axe().resize((small, small), Image.LANCZOS), ((DRIVER_W - small) // 2, axe_top))
-    d.text((DRIVER_W // 2, name_at), "STORMBREAKER", fill="#ffffff", font=ImageFont.load_default(letters), anchor="mm")
+    d.text((DRIVER_W // 2, name_at), "STORM KEEP", fill="#ffffff", font=ImageFont.load_default(letters), anchor="mm")
     r, g, b, _ = pic.split()
     return Image.merge("RGBA", (b, g, r, Image.new("L", pic.size, 255)))
 

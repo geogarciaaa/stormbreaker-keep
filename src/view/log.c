@@ -1,6 +1,6 @@
 /* log.c - the log. A line goes into memory and a thread takes it to the disk five times a second, so writing one costs no time
  * where it is written. Every run has a file of its own in data\out, and only the last ones are kept. Nothing private belongs into a line.
- * Every line is also teed to the folder all apps share (\HDD3\homebrew\logs\Stormbreaker\view.log, applog.h), where the log collector
+ * Every line is also teed to the folder all apps share (\HDD3\homebrew\logs\StormKeep\view.log, applog.h), where the log collector
  * picks it up; if that folder is not there the app goes on with its own file only. From SensusMirror. */
 #include "unit.h"
 #include "chip.h"
@@ -141,7 +141,7 @@ void log_start(void)
   if (handler) handler(1, on_crash);
   WORD t[8] = { 0 };
   GetLocalTime(t);
-  applog_start(L"\\HDD3", L"Stormbreaker", L"view");         /* the shared folder; nothing here if \\HDD3 is not there */
+  applog_start(L"\\HDD3", L"StormKeep", L"view");         /* the shared folder; nothing here if \\HDD3 is not there */
   LOG("[log] run %d, %04d-%02d-%02d %02d:%02d:%02d by the unit's clock; the numbers in front are seconds since the unit started", last, t[0], t[1], t[3], t[4], t[5], t[6]);
 }
 void log_run(void) { wake = CreateEventW(0, 0, 0, 0); thread_start("log", log_thread, 0, 0, LOG_PRIORITY); }

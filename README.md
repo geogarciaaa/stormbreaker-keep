@@ -1,4 +1,4 @@
-# Stormbreaker Keep
+# Storm Keep
 
 A changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensus-apps) 0.1.10 for the Volvo Sensus head unit **IHU 3.0**. It shows Maps from your iPhone on the driver display and tries to keep it there.
 
@@ -10,10 +10,10 @@ A changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensu
 ## Install
 
 1. In Homebrew, open **Repositories**, tap **Add repository**, and enter this repository as `user/name`.
-2. Install **Stormbreaker Keep**. It takes the place of the original Stormbreaker, because both use the same number.
-3. Restart the head unit. Close Mjolnir and Nemoplay: only one of these apps can run at a time.
+2. Install **Storm Keep**. The original Stormbreaker stays, because this app has a number and folders of its own.
+3. Restart the head unit. Close Stormbreaker, Mjolnir and Nemoplay: only one of these apps can run at a time.
 
-To go back, uninstall it and install the original from `mazzarin/sensus-apps`.
+To go back, uninstall it.
 
 ## What is different
 

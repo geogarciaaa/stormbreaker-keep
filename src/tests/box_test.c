@@ -64,7 +64,7 @@ int main(void)
 {
   the_time = 1742000;
   box_start();
-  check("the first run: nothing to tell, the file has its full size at once", !count("[box]") && disk_size == DISK && on_disk("run begins: Stormbreaker"));
+  check("the first run: nothing to tell, the file has its full size at once", !count("[box]") && disk_size == DISK && on_disk("run begins: Storm Keep"));
   the_time += 6000; box_step("the button for CarPlay: %d", 1);
   check("a step is on the disk when box_step returns", on_disk("the button for CarPlay: 1") && !syncs && count("[step] the button for CarPlay: 1") == 1 && disk_size == DISK);
   box_step("the renderer runs"); the_time += 400; beat(0, "alive; one"); the_time += 500; beat(1, "alive; two");

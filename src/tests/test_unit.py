@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs Stormbreaker.exe, the very file for the unit, in an ARM emulator. From kaamo5's Lysview (GPL 2.0).
+"""Runs StormKeep.exe, the very file for the unit, in an ARM emulator. From kaamo5's Lysview (GPL 2.0).
 
   NEMFAKEGRAPH=1 python build.py && python tests/test_unit.py [story] [-v]        needs: pip install "unicorn>=2"
 
@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 # of kaamo5's stories those that fit: not his decoder in software (soft, hurt, lag), the ways to draw its pictures (quick, steady), further sizes (chosen), the log on a stick (again)
 STORIES = [s + "@3.0" for s in ("show", "small", "menu", "jam", "silent", "nothing", "gone", "stale", "other", "closed", "refused", "back", "busy", "leave", "own", "faster", "clock", "swipes", "broken", "early",
-                                "rejoin", "rejoincall", "rejoinlost", "rejoinself", "rejoinpulled", "rejoinend", "rejoinyank", "rejoinlate", "rejointired", "rejoinmark", "rejoinmend", "camerahome", "camerahomecall", "cameraagain", "rejoinpause2", "rejoinpause3", "rejoinpause4", "rejoinpause5", "rejoinpause6", "rejoinpause7", "rejoinpause8", "rejoinpausebad", "rejoinpausethis", "rejoinpausethissilent", "rejoinpauselonger", "rejoinpauselist", "redraws", "rejoinpausemixed", "drawforgiven", "drawtold", "drawnoted30", "highkeptfiner", "highsister", "highsisterother", "highsisterstale", "highours", "highoursnot", "highourscar", "highoursstart", "hightapnote", "hightapnotenot", "rejoinunanswered", "rejoinanswered", "highfailsnot", "highdiednot", "highnotefalse", "highpulled", "highoursonce", "highheld", "rejoinasked", "rejoinasked2", "rejoinnostream", "rejoinaskedboth", "cableslow", "rejoinpause9", "rejoinpausewoken", "rejoinpauseold", "fpscamera", "fpstold", "drawwell", "drawproven", "drawcalm", "drawpile", "drawfails", "drawfailssoon", "drawfailslater", "drawdied", "drawnoted", "drawleft", "drawended", "drawturn", "drawearly", "drawearlyok", "drawstill", "drawfew", "drawnomark", "drawfewagain", "drawboth", "drawnogiveup", "drawdiednomark", "drawcapture", "high", "highreplug", "hightap", "highfails", "highjoin", "highcapture", "highpile", "highdied", "highwell", "highmark", "highkept", "highkeptother", "highkeptold", "highcrash", "highcamera", "highcareful", "highcable", "highleft", "highstuck", "highnolist", "highlater", "highwidth", "highcrashsoon", "highunknown", "highodd", "highstillthere", "highwidthfails", "highnophone", "queuefull", "openanew", "openanewfails", "drawstuck", "drawjoin", "drawold", "rejoinshown", "rejoinshowngood", "earlyowner", "earlyhome", "earlynot", "earlycall", "earlyshown", "earlylate", "camerahomeback", "camerahomeend", "camerahomeother", "camerahomeunplug", "camerahomesoon", "cameraunheard", "camerasession", "rejoinunheard", "camerarejoin", "lockleft", "ringlockleft", "still", "stillnot", "stillmark", "hold", "holdbad", "fps", "fpsold", "covered", "coveredlong", "rejoinjam", "beginjam", "beginlost", "crossed", "justnow", "rival", "owner", "playerless", "stillfull", "notfull", "rejoinpause", "rejoinsilent", "rejoinmute", "rejoinmuteend", "rejoinmutecall", "rejoingapcable", "rejoingapend", "cameraback", "camerapage", "cameraend", "cameraslow", "camerafast", "cameraother", "camerastale", "camerastaleend", "rejoinstuck", "replug", "away", "strange", "handed", "nolist", "late", "slow", "race", "race2", "race3", "race4", "race5", "race6", "race7", "rejoinendslow", "overtaken", "fills", "fills2", "camerashort", "cameracall", "cameraleave", "cameraleave2", "cameraleft", "cameratired", "cameratiredback", "camerastalled", "cameradeaf", "rejoinagain", "rejointakes", "rejointakesagain", "rejointakescamera", "rejointakescall", "rejointakesmenu", "rejointakesnew", "rejointakesend", "rejointakeslate", "noyes", "noyessoon", "noyeslate", "noyesnever", "noyesafter", "noyescamera", "noyescall", "noyesmenu", "noyesend", "noyesnew", "noyescovered", "direct", "directfresh", "directoff", "directlive", "directsoon", "directrefused", "directrefusedlater", "directslow", "directpile", "directdied", "directdiedwell", "directfirst", "directmark", "directcamera", "directleft", "directfails", "directfailslater", "directturn", "directhigh", "directhighfirst", "directtidy", "directupgrade", "directupgradeoff", "directupgradecut", "directupgradeold", "directupgradetry", "directupgradenote", "directdiednote", "directrefusednote", "dueahead", "hightidy", "rejoinagain2", "rejoinflaps", "refuses")]
+                                "rejoin", "rejoincall", "rejoinlost", "rejoinself", "rejoinpulled", "rejoinend", "rejoinyank", "rejoinlate", "rejointired", "rejoinmark", "rejoinmend", "camerahome", "camerahomecall", "cameraagain", "rejoinpause2", "rejoinpause3", "rejoinpause4", "rejoinpause5", "rejoinpause6", "rejoinpause7", "rejoinpause8", "rejoinpausebad", "rejoinpausethis", "rejoinpausethissilent", "rejoinpauselonger", "rejoinpauselist", "redraws", "rejoinpausemixed", "drawforgiven", "drawtold", "drawnoted30", "highkeptfiner", "highsister", "highbreaker", "highsisterother", "highsisterstale", "highours", "highoursnot", "highourscar", "highoursstart", "hightapnote", "hightapnotenot", "rejoinunanswered", "rejoinanswered", "highfailsnot", "highdiednot", "highnotefalse", "highpulled", "highoursonce", "highheld", "rejoinasked", "rejoinasked2", "rejoinnostream", "rejoinaskedboth", "cableslow", "rejoinpause9", "rejoinpausewoken", "rejoinpauseold", "fpscamera", "fpstold", "drawwell", "drawproven", "drawcalm", "drawpile", "drawfails", "drawfailssoon", "drawfailslater", "drawdied", "drawnoted", "drawleft", "drawended", "drawturn", "drawearly", "drawearlyok", "drawstill", "drawfew", "drawnomark", "drawfewagain", "drawboth", "drawnogiveup", "drawdiednomark", "drawcapture", "high", "highreplug", "hightap", "highfails", "highjoin", "highcapture", "highpile", "highdied", "highwell", "highmark", "highkept", "highkeptother", "highkeptold", "highcrash", "highcamera", "highcareful", "highcable", "highleft", "highstuck", "highnolist", "highlater", "highwidth", "highcrashsoon", "highunknown", "highodd", "highstillthere", "highwidthfails", "highnophone", "queuefull", "openanew", "openanewfails", "drawstuck", "drawjoin", "drawold", "rejoinshown", "rejoinshowngood", "earlyowner", "earlyhome", "earlynot", "earlycall", "earlyshown", "earlylate", "camerahomeback", "camerahomeend", "camerahomeother", "camerahomeunplug", "camerahomesoon", "cameraunheard", "camerasession", "rejoinunheard", "camerarejoin", "lockleft", "ringlockleft", "still", "stillnot", "stillmark", "hold", "holdbad", "fps", "fpsold", "covered", "coveredlong", "rejoinjam", "beginjam", "beginlost", "crossed", "justnow", "rival", "owner", "playerless", "stillfull", "notfull", "rejoinpause", "rejoinsilent", "rejoinmute", "rejoinmuteend", "rejoinmutecall", "rejoingapcable", "rejoingapend", "cameraback", "camerapage", "cameraend", "cameraslow", "camerafast", "cameraother", "camerastale", "camerastaleend", "rejoinstuck", "replug", "away", "strange", "handed", "nolist", "late", "slow", "race", "race2", "race3", "race4", "race5", "race6", "race7", "rejoinendslow", "overtaken", "fills", "fills2", "camerashort", "cameracall", "cameraleave", "cameraleave2", "cameraleft", "cameratired", "cameratiredback", "camerastalled", "cameradeaf", "rejoinagain", "rejointakes", "rejointakesagain", "rejointakescamera", "rejointakescall", "rejointakesmenu", "rejointakesnew", "rejointakesend", "rejointakeslate", "noyes", "noyessoon", "noyeslate", "noyesnever", "noyesafter", "noyescamera", "noyescall", "noyesmenu", "noyesend", "noyesnew", "noyescovered", "direct", "directfresh", "directoff", "directlive", "directsoon", "directrefused", "directrefusedlater", "directslow", "directpile", "directdied", "directdiedwell", "directfirst", "directmark", "directcamera", "directleft", "directfails", "directfailslater", "directturn", "directhigh", "directhighfirst", "directtidy", "directupgrade", "directupgradeoff", "directupgradecut", "directupgradeold", "directupgradetry", "directupgradenote", "directdiednote", "directrefusednote", "dueahead", "hightidy", "rejoinagain2", "rejoinflaps", "refuses")]
 RESIZE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resize_stories.py")      # the stories of the resize test, with the car's own library
 DIM = os.path.join(os.path.dirname(RESIZE), "dim_stories.py")                                   # and of the test picture on the driver display
 GAUGE = os.path.join(os.path.dirname(RESIZE), "gauge_stories.py")                               # and of the iPhone's map there, which needs both
@@ -37,8 +37,8 @@ from unicorn.arm_const import *  # noqa: E402, F403
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "build", "pkg")
 UNIT = os.path.join(ROOT, "build", "test", sys.argv[1])
-HOME = "\\HDD3\\Qt\\0x000000CC\\"
-EXE = "Stormbreaker.exe"
+HOME = "\\HDD3\\Qt\\0x000000EC\\"
+EXE = "StormKeep.exe"
 STUBS, HEAP, HEAP_SIZE, STACKS, STACK, BACK, SHARED = 0x70000000, 0x20000000, 0x08000000, 0x60000000, 0x100000, 0x700FFF00, 0x58000000
 R = [UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3]
 NEVER = float("inf")
@@ -192,7 +192,7 @@ props, links, timers, drawn, updates, tiles, frames_seen = {}, {}, {}, {}, 0, []
 no_file, at_once, flushed = [], set(), set()           # names that cannot be written; those that were opened to be written at once, and those that were flushed
 layout = (0, 0, 0, 0, 0, 0, 0)
 running, free_mb = ["nk.exe", "QtArbiter.exe", "DiPO.exe", EXE], 2000
-MAY_WRITE = re.compile(r"\\HDD3\\homebrew|\\HDD3\\Qt\\0x000000CC\\(data|app\\log\.txt)|\\UH2\\lysview\\", re.I)
+MAY_WRITE = re.compile(r"\\HDD3\\homebrew|\\HDD3\\Qt\\0x000000EC\\(data|app\\log\.txt)|\\UH2\\lysview\\", re.I)
 
 
 class Decoder:
@@ -901,7 +901,7 @@ def start(before=lambda: None, opened=True):
     os.makedirs(real("\\HDD7\\Qt"));
     for old in ("SD2#APL#DiPO.exe", "programs.txt", "copy-0001.log"): put(HOME + "data\\out\\" + old, b"old")
     layout = (8, 320, 748, 576, 8, 499, 3)
-    cmd = alloc(256); wput(cmd, '0x00000004 0x000000CC "" "" %d:3:1:0:0x0a:2' % (not opened))
+    cmd = alloc(256); wput(cmd, '0x00000004 0x000000EC "" "" %d:3:1:0:0x0a:2' % (not opened))
     if STORY not in ("directfresh@3.0", "directfresh"): put(HOME + "data\\direct-known")      # Mjolnir has direct drawing on from the first start, and its stories expect that. Here it is off until the driver wants it: directfresh
     Car.begin(); before()
     gui = Thread(base + entry, (1, 0, cmd), "first thread")
@@ -957,7 +957,7 @@ def show():
     Car.unplug(); advance(600)
     check("the player was let go", Car.player == "none")
     place(2); advance(500)
-    check("as a small tile it has its name", "Stormbreaker" in tiles and not [t for t in tiles if t not in ("", "Stormbreaker")], tiles)
+    check("as a small tile it has its name", "Storm Keep" in tiles and not [t for t in tiles if t not in ("", "Storm Keep")], tiles)
 
 
 def soft():
@@ -2382,6 +2382,12 @@ def highsister():
     """Stormbreaker has just been there: the iPhone has the full size, and that app's note says so"""
     put(SISTER, struct.pack("<2I", Car.ID, Car.TOLD)); takes = Car.phone_takes; Car.phone_takes = lambda: (Car.lib or setattr(Car, "size", (748, 856)), takes())
     Decoder.none = True; Car.every = 33; there_before(); check("it is shown at once, without connecting anew", usual_up(9000) and not Car.lib and "Mjolnir gave" in the_log(), (Car.lib, props)); check("its note is left alone", os.path.exists(real(SISTER)))
+
+
+def highbreaker():
+    """the original Stormbreaker, which can be installed beside this app, has just been there: its note counts as Mjolnir's does, and stays"""
+    his = SISTER.replace("0x000000CB", "0x000000CC"); put(his, struct.pack("<2I", Car.ID, Car.TOLD)); takes = Car.phone_takes; Car.phone_takes = lambda: (Car.lib or setattr(Car, "size", (748, 856)), takes())
+    Decoder.none = True; Car.every = 33; there_before(); check("it is shown at once, without connecting anew", usual_up(9000) and not Car.lib and "Stormbreaker gave" in the_log(), (Car.lib, props)); check("its note is left alone", os.path.exists(real(his)))
 
 
 def highsisterother():
