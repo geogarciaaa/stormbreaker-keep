@@ -1,10 +1,11 @@
 # Stormbreaker
 
-> **This is a changed version, 0.1.10-keep4 (29 December 2026), of mazzarin's Stormbreaker 0.1.10.** No car has run it yet.
+> **This is a changed version, 0.1.10-look1 (29 December 2026), of mazzarin's Stormbreaker 0.1.10.** No car has run it yet.
 >
 > - **A new page**: one large key for CarPlay, one switch for the driver map, and all the rest behind **Settings**. The text below still uses the old names of the keys.
 > - **Start map with the car** (in **Settings**) starts the driver display with the app. If the display fails, only the driver display pauses, for 5 to 60 seconds, and then it comes back. CarPlay stays. It ends after five failures in a row or 30 in all.
 > - **Map speed** (pictures of the map a second): 15, 20 or 25, from the next time that you turn the driver display on. If the unit cannot keep up, the next lower number is used the next time. With **Large text** on, there are about half as many pixels to decode. **Large text** is now kept over a restart. No car has tried 20 or 25 yet (`view/rate.c`).
+> - **Size button** is on the page again (`resize_turn`). While CarPlay is large, every finger is the iPhone's; below a small one, a tap makes it large.
 > - **Smoother CarPlay** (Odinforce) and the newer picture code come from Mjolnir 0.1.25. Odinforce is off until the driver turns it on.
 > - New: `view/keep.c`, `view/keep.h`, `tests/keep*`; `view/direct.c`, `view/trace.c`, `view/ways.c` and their tests, from Mjolnir. Changed: `view/resize.c`, `view/carplay.c`, `view/graph30.c`, `view/shell.cpp`, `view/unit.h`, `qml/main.qml`, other files that Mjolnir 0.1.25 changed, `app.conf`, this file.
 

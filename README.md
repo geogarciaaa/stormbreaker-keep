@@ -5,6 +5,8 @@ A changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensu
 > [!CAUTION]
 > **No car has run this version yet.** It was tested on a computer only. Try it while parked, at your own risk, and check that your reversing camera still appears before you drive.
 
+> This is the branch **new-look**. In Homebrew, add it as `geogarciaaa/stormbreaker-keep@new-look`, or choose the branch on the **Repositories** tab. The branch `main` has the version without the new page.
+
 ## Install
 
 1. In Homebrew, open **Repositories**, tap **Add repository**, and enter this repository as `user/name`.
@@ -18,9 +20,10 @@ To go back, uninstall it and install the original from `mazzarin/sensus-apps`.
 - **A new page**: one large key for CarPlay, one switch for the driver map, and all the rest behind **Settings**.
 - **Start map with the car** (in **Settings**) starts the driver display with the app. If the display fails, it comes back after 5 to 60 seconds, and CarPlay stays open. It stops after five failures in a row or 30 in all.
 - **Map speed** (pictures of the map a second): 15, 20 or 25. If the head unit cannot keep up, the next lower number is used the next time. Turn on **Large text** with 20 or 25: there are then about half as many pixels to decode.
+- **Size button**: your iPhone shows its own button with two arrows, which makes CarPlay smaller or larger. It cannot be on together with the driver map. In the car of the original author, five taps of five changed the size. This version has not been in a car.
 - **Smoother CarPlay** (Odinforce, from Mjolnir 0.1.25) draws CarPlay more smoothly. It is off at first. Try it after everything else works.
 
-`src/` has the full source. GitHub builds the package and publishes it only if the tests pass. The logs are in the branch `ci-logs`.
+`src/` has the full source. GitHub builds the package and publishes it only if the tests pass. The logs are in the branch `ci-logs-new-look`.
 
 ## Licence and credits
 

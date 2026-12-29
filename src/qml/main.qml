@@ -28,6 +28,15 @@ Item {
     // Below 0: it has ended by itself, for this reason
     property int mapping: 0
     property int mapPictures: 0
+    // The iPhone's own button for the size, view/resize.c. 0: off; 1: on, the iPhone has not been told yet; 2: it knows both sizes; 3: it has been told which one counts; 4: CarPlay is small; 5: it said no;
+    // 6: it does not answer; 7: over. Below 0: it has ended by itself, for this reason. Not together with the map: both need the same place in the car's CarPlay program
+    property int resizing: 0
+    property bool sizeOn: resizing > 0 && resizing < 7
+    property int smallHeight: 480                 // so much of full view CarPlay has when it is small. Its picture stays as large as ever, and is empty below that
+    property bool strip: showing && resizing === 4      // what is below is ours
+    property int last: 0                          // what was tapped last, so what the page speaks of: 1 the driver map, 2 the size button
+    property string what: last === 2 ? "size button" : "driver display"
+    onSizeOnChanged: if (sizeOn) next(); else if (full && car === 1 && !mapOn && !asked) command(2, 0)      // turned off before an iPhone came: CarPlay does not open with it any more
     property int direct: -1                       // direct drawing, view/direct.c. -1: not on this unit, 0: off, 1: on, 2: off again, as it did not go well
     property int keepMap: 0                       // 1: the map begins with the app, and comes back by itself after a failure, view/keep.h
     property bool mapOn: mapping > 0 && mapping < 5
@@ -55,17 +64,18 @@ Item {
     property bool tapped: false                   // the map's key: before that there is nothing to say about it
 
     function ended(why) {                         // the map, by itself
-        return why === -1 ? "The driver display function cannot operate in your car. The app made no changes."
+        return why === -1 ? "The " + what + " function cannot operate in your car. The app made no changes."
              : why === -2 ? "A different app changed CarPlay in your car. Restart your head unit."
-             : why === -3 ? "The driver display function did not start. The app made no changes. To try again, restart your head unit."
+             : why === -3 ? "The " + what + " function did not start. The app made no changes. To try again, restart your head unit."
              : why === -4 ? "The app cannot change CarPlay now. Restart your head unit."
-             : why === -5 ? "The driver display function stopped, because your iPhone did not send a picture. Turn it on again."
+             : why === -5 ? "The " + what + " function stopped, because your iPhone did not send a picture. Turn it on again."
              : why === -6 ? "An older version of the app is in the memory. Restart your head unit."
              : why === -7 ? "CarPlay in your car stopped. Restart your head unit."
              : why === -9 ? "The app could not show your iPhone on the driver display. The map of your car is there again. Turn on the function again."
              : why === -10 ? "The app did not find the map of your car on the driver display. Make it visible. Then try again."
              : why === -11 ? "The app cannot use the driver display now. The map of your car is there again. Turn on the function again. If you see this text again, restart your head unit."
-             : why === -12 ? "The app cannot show the map of your car again. Restart your head unit." : ""
+             : why === -12 ? "The app cannot show the map of your car again. Restart your head unit."
+             : why === -13 ? "The picture from your iPhone stopped after a change of the size. The app opened CarPlay again. Turn on the size button again." : ""
     }
     property string reconnect: car === 2 ? "Disconnect your iPhone. Then connect it again. CarPlay opens automatically." : "Connect your iPhone now. CarPlay opens automatically."
     property bool damaged: false                  // the car's CarPlay program had settings that were no settings any more: see resize.c
@@ -75,8 +85,13 @@ Item {
                            : mapping === 4 ? "Your iPhone is on the driver display."
                            : mapping === 5 ? "The map of your car is on the driver display again."
                            : mapping === 6 ? "Your iPhone did not send a picture for the driver display. Open Maps in CarPlay." + (largeMap ? " Set Large text to off." : "") + " Then turn on Driver map again." : ended(mapping)
+    property string sizeSays: resizing === 1 ? reconnect + " Then tap the button with two arrows in CarPlay. It makes CarPlay smaller or larger."
+                            : resizing === 5 ? "Your iPhone did not accept the other size."
+                            : resizing === 6 ? "Your iPhone did not answer. Disconnect your iPhone. Then connect it again."
+                            : resizing === 7 ? "The size button is off." : resizing > 1 ? "Your iPhone is ready. Open CarPlay. Then tap the button with two arrows." : ended(resizing)
     property string says: damaged ? "Restart your head unit before you use CarPlay again. This corrects a problem in its memory."
                         : chip === -8 ? "The app stopped during a video test. Restart your head unit before you use CarPlay again."
+                        : last === 2 && sizeSays !== "" ? sizeSays
                         : (tapped || keepMap) && mapSays !== "" ? mapSays : dim === -7 ? ended(-12) : "Stormbreaker shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked."
     signal fullScreenAsked()
     signal command(int what, int value)           // 1: the full size, from the iPhone's next connection on; 2: show CarPlay, 1 for a tap, 2 without one, 0 ends it; 3: a finger comes down on it; 4: its last picture stays; 11: the iPhone's map between the gauges, 1 on, 0 off; 14: the scale of the map from the iPhone, 1 larger, 0 smaller; 15 to 18: view, arrival, compass, largeMap; 19: the label over CarPlay is there (1) or gone (0); 20: the dock's place, 0 the iPhone's, 1 at the bottom, 2 at the driver's side. The numbers in between are tests that this page no longer has (view/shell.cpp)
@@ -105,7 +120,7 @@ Item {
 
     // CarPlay: only by a tap, or for the map. If no iPhone is connected then, it opens with the next one: for the map that is the one which has been told of it
     property bool asked: false                    // by a tap, and its picture has not been there yet
-    function next() { if (full && car === 1 && (mapOn || asked)) command(2, 2) }
+    function next() { if (full && car === 1 && (mapOn || sizeOn || asked)) command(2, 2) }
     onMapOnChanged: { over = full && !mapOn && !keepMap; if (mapOn) next(); else leave() }
     // Not while CarPlay is on its way: after the camera, or when it has only just been asked for. Closed halfway, the iPhone's stream begins after that, and what the car itself shows of it was a black part of the screen (in the car,
     // 28 December 2026). So its picture comes first, for a moment, and then it is closed as always; if none comes, it is closed all the same
@@ -207,7 +222,7 @@ Item {
                     anchors.bottom: parent.bottom; anchors.bottomMargin: 36
                     Key {
                         objectName: "carplay"
-                        visible: plane.car > 0 && (plane.mapping !== 1 || plane.keepMap === 1) && (plane.live === 1 || (plane.live !== 3 && (plane.car === 2 || plane.leftAlone)))      // else there is nothing that a tap could do
+                        visible: plane.car > 0 && plane.resizing !== 1 && (plane.mapping !== 1 || plane.keepMap === 1) && (plane.live === 1 || (plane.live !== 3 && (plane.car === 2 || plane.leftAlone)))      // else there is nothing that a tap could do
                         width: parent.width; height: 124; strong: plane.live !== 1; size: 40
                         label: plane.live === 1 ? "Stop" : plane.live < 0 ? "Try again" : "Open CarPlay"
                         onTapped: {
@@ -221,9 +236,17 @@ Item {
                         objectName: "mapTest"
                         visible: plane.car > 0 && (plane.mapOn || plane.live < 1)
                         width: parent.width; height: 104
-                        title: "Driver map"; on: plane.mapOn
-                        sub: plane.mapping === 4 ? "Your iPhone is between the gauges" : plane.mapOn ? "It waits for your iPhone" : "Maps from your iPhone, between the gauges"
-                        onTapped: { plane.tapped = true; plane.command(11, plane.mapOn ? 0 : 1) }
+                        title: "Driver map"; on: plane.mapOn; enabled: !plane.sizeOn
+                        sub: plane.sizeOn ? "Turn Size button off first" : plane.mapping === 4 ? "Your iPhone is between the gauges" : plane.mapOn ? "It waits for your iPhone" : "Maps from your iPhone, between the gauges"
+                        onTapped: { plane.tapped = true; plane.last = 1; plane.command(11, plane.mapOn ? 0 : 1) }
+                    }
+                    Option {
+                        objectName: "sizeButton"
+                        visible: plane.car > 0 && (plane.sizeOn || plane.live < 1) && plane.mapping !== 4
+                        width: parent.width; height: 104
+                        title: "Size button"; on: plane.sizeOn; enabled: !plane.mapOn
+                        sub: plane.mapOn ? "Turn Driver map off first" : "Your iPhone's own button, for a smaller or larger CarPlay"
+                        onTapped: { plane.last = 2; plane.command(6, plane.sizeOn ? 0 : 2) }
                     }
                     Row {                         // the map between the gauges cannot be touched, and the iPhone has no keys for this
                         objectName: "optionKeys"
@@ -247,11 +270,11 @@ Item {
                     Column {                      // these are read when the map is turned on, and the iPhone hears of some of them when it connects: so not while the map is on
                         objectName: "before"
                         width: parent.width; spacing: 9
-                        enabled: !plane.mapOn && plane.live < 1
+                        enabled: !plane.mapOn && !plane.sizeOn && plane.live < 1
                         Option {
                             objectName: "mapKeep"
                             width: parent.width; title: "Start map with the car"; sub: "It also comes back by itself"; on: plane.keepMap === 1
-                            onTapped: { plane.tapped = true; plane.command(21, plane.keepMap ? 0 : 1) }
+                            onTapped: { plane.tapped = true; plane.last = 1; plane.command(21, plane.keepMap ? 0 : 1) }
                         }
                         Option {
                             objectName: "largeMap"
@@ -309,7 +332,7 @@ Item {
                     x: 36; width: parent.width - 72
                     anchors.bottom: parent.bottom; anchors.bottomMargin: 14
                     horizontalAlignment: Text.AlignHCenter
-                    text: plane.mapOn ? "To change the gray ones, turn Driver map off first." : "After a change, connect your iPhone again."
+                    text: plane.mapOn ? "To change the gray ones, turn Driver map off first." : plane.sizeOn ? "To change the gray ones, turn Size button off first." : "After a change, connect your iPhone again."
                     color: T.text2; font.pixelSize: 22
                 }
             }
@@ -319,11 +342,26 @@ Item {
             objectName: "again"
             x: 40; width: parent.width - 80
             anchors.bottom: parent.bottom; anchors.bottomMargin: 36
-            visible: plane.showing && plane.large && plane.pictureHeight > 0 && plane.pictureHeight < 600
+            visible: plane.showing && !plane.sizeOn && plane.large && plane.pictureHeight > 0 && plane.pictureHeight < 600
             color: T.text2; font.pixelSize: 24; wrapMode: Text.WordWrap
             text: "To get full view, disconnect your iPhone. Then connect it again."
         }
         MouseArea { objectName: "touch"; anchors.fill: parent; enabled: plane.showing; onPressed: plane.command(3, 1) }
+
+        // Below a small CarPlay. No touch from here goes to the iPhone, and a tap anywhere makes CarPlay large again: so it does not matter if the car shows only black here
+        Rectangle {
+            objectName: "strip"
+            visible: plane.strip
+            y: plane.smallHeight; width: parent.width; height: parent.height - y
+            color: T.surface
+            Text {
+                objectName: "stripSays"
+                anchors.centerIn: parent; width: parent.width - 72; horizontalAlignment: Text.AlignHCenter
+                text: "Tap here to make CarPlay large again."
+                color: T.text; font.pixelSize: 32; wrapMode: Text.WordWrap
+            }
+            MouseArea { objectName: "makeLarge"; anchors.fill: parent; onClicked: plane.command(7, 0) }
+        }
 
         // ---- over the iPhone's picture ----
         Rectangle {

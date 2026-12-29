@@ -172,6 +172,27 @@ int main(void)
     app(1, 1, 0); run(400); check("rate: the last run died with the map, so 15 again", map_rate == 15 && !marks[2] && !marks[3]); app(1, 0, 0); run(400); check("rate: and it stays", want[MAP_TEST].map_fps == 15); keeps_rate = 0;
     app(1, 0, 0); the_car.library = 0x100000; map_choose_rate(20); map_choose_rate(25); check("rate: one mark only", !marks[2] && marks[3]);
   }
+  { /* the size button, with an iPhone that answers after 200 ms and then sends a whole picture */
+    u32 due = 0; int no = 0;
+#define PHONE(ms) for (u32 e = 0; e < (ms); e += 40) { the_car.pictures++; if (there_is.session && there_is.area_wanted != there_is.area_now) { if (!due) due = now_ms + 200; else if (now_ms >= due) { due = 0; if (no) there_is.area_wanted = there_is.area_now; else { there_is.area_now = there_is.area_wanted; the_car.keys++; } there_is.answers++; } } run(40); }
+#define TAP(area) { there_is.asks++; there_is.ask_how = ASK_INDEX; there_is.ask_area = (area); }
+    app(0, 0, 0); sending = 0; resize_turn(RESIZE_BY_BUTTON); PHONE(400); check("size: it begins, and waits for an iPhone", phase == ON && mode == BUTTON_TEST && resize_state == RESIZE_WAITS && !map_state && !begins);
+    plug(); sending = 0; there_is.areas_offered++; there_is.button = 1; there_is.setups++; the_car.keys++; PHONE(2000); check("size: the iPhone knows both sizes, and CarPlay is large", resize_state == RESIZE_READY && there_is.area_wanted == AREA_FULL);
+    int well = 1; for (int i = 0; i < 40 && well; i++) { TAP(i % 2 ? AREA_FULL : AREA_SMALL); PHONE(1500); well = resize_state == (i % 2 ? RESIZE_READY : RESIZE_SMALL) && phase == ON; }
+    check("size: forty taps on the iPhone's button: smaller and larger each time", well);
+    TAP(AREA_SMALL); PHONE(1500); resize_to(0); PHONE(1500); check("size: a tap below the small one makes it large", resize_state == RESIZE_READY);
+    for (int i = 0; i < 5; i++) TAP(i % 2 ? AREA_FULL : AREA_SMALL); PHONE(3000); check("size: five quick taps: the last one counts", resize_state == RESIZE_SMALL);
+    the_car.covered = 1; carplay_live = LIVE_ASKED; PHONE(8000); the_car.covered = 0; carplay_live = LIVE_YES; the_car.keys++; there_is.setups++; PHONE(3000); check("size: the reversing camera while it is small: the button still works afterwards", phase == ON && resize_state >= RESIZE_READY && resize_state <= RESIZE_SMALL);
+    TAP(AREA_FULL); PHONE(1500); check("size: and large again", resize_state == RESIZE_READY);
+    no = 1; TAP(AREA_SMALL); PHONE(2000); check("size: the iPhone says no: CarPlay stays large, and it goes on", phase == ON && resize_state == RESIZE_NO && !resize_covers(300, 700)); no = 0;
+    unplug(); PHONE(2000); check("size: unplugged: it waits", phase == ON && resize_state == RESIZE_WAITS); there_is.area_now = there_is.area_wanted = AREA_FULL; plug(); sending = 0; there_is.areas_offered++; the_car.keys++; PHONE(2000); TAP(AREA_SMALL); PHONE(1500); check("size: the next connection: it works", resize_state == RESIZE_SMALL);
+    resize_turn(0); PHONE(4000); check("size: turned off while small: CarPlay is large first, and then our code is let go", phase == OFF && there_is.area_now == AREA_FULL && removed); check("size: the map was never begun", !begins);
+  }
+  { /* the size button: whose a finger is */
+    int all = 0, some = 0; wanted = BUTTON_TEST;
+    for (int is = RESIZE_WAITS; is <= RESIZE_MUTE; is++) for (int y = 0; y < 856; y += 4) for (int x = 0; x < 748; x += 4) { resize_state = is; int ours = resize_covers(x, y); if (is != RESIZE_SMALL) all += ours; else some += ours != (y >= SMALL_H); }
+    check("size button: CarPlay is large, and every finger is the iPhone's", !all); resize_state = RESIZE_SMALL; check("size button: CarPlay is small, and what is below is the page's", !some && resize_covers(300, SMALL_H) && !resize_covers(300, SMALL_H - 1)); wanted = NO_TEST; resize_state = 0;
+  }
   printf("%d checks, %d failed\n", checks, fails);
   return fails != 0;
 }

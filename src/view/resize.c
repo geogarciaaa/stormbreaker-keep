@@ -796,8 +796,8 @@ void resize_to(int small) { wish = small ? AREA_SMALL : AREA_FULL; }
 int resize_covers(int x, int y)
 {
   int is = resize_state, sizes = is >= RESIZE_WAITS && is < RESIZE_DONE, button = sizes && wanted == BUTTON_TEST;      /* the map test has nothing there that takes a finger */
-  if (button && is == RESIZE_SMALL) return y >= SMALL_H;      /* the page has all of what is free then, and nothing over the picture */
-  return sizes && x >= KEYS_X && x < (button ? STATE_END : STOP_END) && y >= KEYS_Y && y < KEYS_END;
+  if (button) return is == RESIZE_SMALL && y >= SMALL_H;      /* the page has all of what is free then, and nothing over the picture: it could not be seen there (in the car, 28 December 2026) */
+  return sizes && x >= KEYS_X && x < STOP_END && y >= KEYS_Y && y < KEYS_END;
 }
 int resize_patient(void) { return phase == ON && tapped_at && (int)(GetTickCount() - tapped_at) < NEW_STREAM_MS; }
 int resize_top(int w, int h) { return resize_both && w == FULL_W && h < FULL_H; }
