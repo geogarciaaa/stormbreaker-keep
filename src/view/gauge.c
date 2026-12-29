@@ -158,6 +158,7 @@ static void log_sums(u32 t)
         sum.drawn, sum.same, sum.passed, sum.came ? sum.decode / sum.came : 0, sum.decode_most, shown ? sum.draw / shown : 0, sum.draw_most, sum.late_most, sum.gap_most, dim_live_share());
     LOG("[gauge] of %u ms: decoding %u, comparing %u, writing %u, the driver %u, waiting for the display %u, for CarPlay %u; hurried %u times; late %u times, %u pictures left out as a whole one was there, %u thrown away; the car has shown its other picture %u times and set its addresses %u times, at least; the cores were busy (?: not known):%s", t - sum.since, sum.decode, ms[TOOK_COMPARE], ms[TOOK_WRITE], ms[TOOK_DRIVER], ms[TOOK_REST], sum.yields, sum.hurries, sum.late, sum.left_out, sum.thrown, changes, led, busy);
     if (!(++lines % PROGRAMS_EACH)) log_programs();
+    map_load(&(rate_look){ t - sum.since, sum.came, sum.passed, sum.late, sum.yields });
   }
   memset(&sum, 0, sizeof sum);
   sum.since = t;

@@ -46,7 +46,7 @@ enum { SETTLE_MS = 1000 };                             /* so long after a change
 enum { STEPS = 4, CUT_OFF_MOST = 3, BEGIN_MS = 5000, STEP_MS = 10000 };  /* small, full, small, full; how long the picture is there before the first one; how long each is, from the iPhone's answer on */
 
 enum { MAP_W = GAUGE_W, MAP_H = GAUGE_H, MAP_WIDE_MM = 115, MAP_HIGH_MM = 69, MAP_X = 96, MAP_Y = 16, MAP_SEEN_W = 448, MAP_SEEN_H = 352 };      /* of Sensus-CarPlay-Core, core/map.c, measured on a 3.2: as many dots in a millimetre as on the middle screen, and what can be seen between the gauges */
-enum { MAP_FPS = 15, MAP_FPS_KNOWN = 30 };             /* pictures a second, at most. With 30 it sent 22 on average, the head unit drew 16 of them, and in the end it could not keep up (in the car, 28 December 2026). If no map comes with 15, the next test asks for 30 */
+enum { MAP_FPS_KNOWN = 30 };             /* pictures a second, at most; else those of rate.h. With 30 it sent 22 on average, the head unit drew 16 of them, and in the end it could not keep up (in the car, 28 December 2026). If no map comes with 15, the next test asks for 30 */
 enum { MAP_COMES_MS = 60000, MAP_SAYS_MS = 5000 };     /* so long the iPhone may take for its first map after CarPlay is on show, and gauge.c for the first picture between the gauges after that; how often the log says how many came */
 enum { HIDDEN_MS = 3000, BACK_WITHIN_MS = 2000 };      /* so long the car has not shown its map when the iPhone is told to stop drawing its own; a whole picture is asked for if none has come so long after it was told to go on */
 enum { MAP_EACH = 16, WHOLE_AGAIN_MS = 10000, HEX_LINE = 32 };       /* pictures at each look; an iPhone is asked for a whole picture no more often than that: in Sensus-CarPlay-Core's cars it sometimes ended CarPlay's own picture then */
@@ -60,13 +60,18 @@ static keeping keeps;
 static int risky, proven;                              /* KEEP_TRY is on the disk: the map has only just begun; proven: the display has gone well for RISK_MS since the last failure */
 static u32 risky_since, alone_since;                   /* alone_since: 0, or since when the test waits to begin by itself, with the app */
 enum { RISK_MS = 60000, ALONE_MS = 60000 };            /* ALONE: so long the car may take to load its library when it has just been started */
+#define RATE_20  L"map-20"                            /* the choice of rate.h; neither file: the usual one */
+#define RATE_25  L"map-25"
+#define LARGE_ON L"map-large"                          /* "Large text", for the map that begins with the app */
+volatile int map_rate = RATE_USUAL;                    /* what the next map test asks for */
+static int rate_now = RATE_USUAL, strikes, ask_known;  /* what this one has asked for; ask_known: none came with the usual one, so MAP_FPS_KNOWN */
 #define KEEP_ON  L"map-keep"                           /* the switch */
 #define KEEP_TRY L"map-keep-try"                       /* if the next start finds this, the app or the unit went down with the map: it does not begin by itself then */
 static volatile int wish = NO_AREA;                    /* the area that was tapped for */
 
 static wishes want[] = { [SIZE_TEST] = { .small = { 0, 0, FULL_W, SMALL_H }, .resize_on = 1 },
   [BUTTON_TEST] = { .small = { 0, 0, FULL_W, SMALL_H }, .resize_on = 1, .button_on = 1 },
-  [MAP_TEST] = { .small = { 0, 0, FULL_W, SMALL_H }, .map_width = MAP_W, .map_height = MAP_H, .map_wide_mm = MAP_WIDE_MM, .map_high_mm = MAP_HIGH_MM, .map_fps = MAP_FPS, .map_safe = { MAP_X, MAP_Y, MAP_SEEN_W, MAP_SEEN_H }, .map_on = 1 } };
+  [MAP_TEST] = { .small = { 0, 0, FULL_W, SMALL_H }, .map_width = MAP_W, .map_height = MAP_H, .map_wide_mm = MAP_WIDE_MM, .map_high_mm = MAP_HIGH_MM, .map_fps = RATE_USUAL, .map_safe = { MAP_X, MAP_Y, MAP_SEEN_W, MAP_SEEN_H }, .map_on = 1 } };
 static enum { OFF, ON, LEAVING } phase;
 static resize_car car;
 static u32 there;                                      /* our code in this DiPO.exe; 0: not there. It stays there when the test ends, and is used again */
@@ -509,6 +514,9 @@ static void size_map(void)
   wishes *w = &want[MAP_TEST];
   u32 *const to[] = { &w->map_width, &w->map_height, &w->map_safe[0], &w->map_safe[1], &w->map_safe[2], &w->map_safe[3] };
   for (u32 i = 0; i < sizeof usual / sizeof *usual; i++) *to[i] = large ? usual[i] * 3 / 4 : usual[i];
+  rate_now = map_rate; strikes = 0;                    /* not in between: an iPhone hears it when it connects, and one that was told of another number is not taken for ours */
+  w->map_fps = ask_known ? MAP_FPS_KNOWN : (u32)rate_now;
+  LOG("[map] at most %u pictures a second%s", w->map_fps, large ? ", three quarters of the size" : "");
 }
 static void map_begin(void)
 {
@@ -692,7 +700,7 @@ static void follow_map(u32 t)
   keep_seen(&keeps, gauge_state == GAUGE_SHOWS, t);
   int step = __atomic_exchange_n(&zoom, 0, __ATOMIC_SEQ_CST);
   if (step && map.pictures) tell_ours((u32)offsetof(inside, zoom_wanted), (u32)step, "that the map is to have another scale");
-  if (!map_keeps && !map.pictures && map.shown_at && since(map.shown_at, t) >= MAP_COMES_MS) { LOG("[map] CarPlay is on show, and no map has come"); want[MAP_TEST].map_fps = MAP_FPS_KNOWN; leave(MAP_NONE, t); return; }
+  if (!map_keeps && !map.pictures && map.shown_at && since(map.shown_at, t) >= MAP_COMES_MS) { LOG("[map] CarPlay is on show, and no map has come"); ask_known = 1; leave(MAP_NONE, t); return; }
   map_state = !offered ? RESIZE_WAITS : !map.pictures ? MAP_ASKED : gauge_state == GAUGE_SHOWS ? MAP_SHOWS : MAP_COMES;
 }
 
@@ -750,6 +758,19 @@ void resize_turn(int which)
 }
 void map_turn(int on) { LOG("[map] the button: %s", on ? "on" : "off"); alone_since = 0; wanted = on ? MAP_TEST : NO_TEST; }
 void map_zoom(int in) { zoom = in ? ZOOM_IN : ZOOM_OUT; }
+static void keep_rate(int rate)
+{
+  map_rate = rate_known(rate);
+  carplay_mark(RATE_20, map_rate == RATE_MORE); carplay_mark(RATE_25, map_rate == RATE_MOST);
+}
+void map_choose_rate(int rate) { ask_known = 0; keep_rate(rate); LOG("[map] chosen: %d pictures a second, from the next time that the map is turned on", map_rate); }
+void map_large(int on) { carplay_mark(LARGE_ON, on != 0); look_choose(LOOK_LARGE, on != 0); }
+void map_load(const rate_look *l)                      /* on gauge.c's thread */
+{
+  if (rate_now == RATE_USUAL || map_rate != rate_now || !rate_too_many(&strikes, l)) return;
+  keep_rate(rate_below(rate_now));
+  LOGE("[map] %d pictures a second were too many for this unit (%u of %u not drawn, late %u times, %u of %u ms waited for CarPlay): %d from the next time", rate_now, l->passed, l->came, l->late, l->yields, l->ms, map_rate);
+}
 void map_keep(int on)                                  /* the switch */
 {
   LOG("[keep] the switch: %s", on ? "on" : "off");
@@ -760,6 +781,9 @@ void map_keep(int on)                                  /* the switch */
 void map_first(int careful)                            /* once, before carplay.c's thread is there */
 {
   int died = carplay_marked(KEEP_TRY);
+  map_rate = carplay_marked(RATE_25) ? RATE_MOST : carplay_marked(RATE_20) ? RATE_MORE : RATE_USUAL;
+  if (carplay_marked(LARGE_ON)) look_choose(LOOK_LARGE, 1);
+  if (died && map_rate != RATE_USUAL) { LOGE("[map] and back to %d pictures a second", RATE_USUAL); keep_rate(RATE_USUAL); }
   map_keeps = carplay_marked(KEEP_ON);
   if (died) carplay_mark(KEEP_TRY, 0);
   if (!map_keeps) return;

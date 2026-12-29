@@ -153,6 +153,8 @@ public:
     else if (what == 12) map_seen(v);
     else if (what == 13) chip_turn(v);
     else if (what == 14) map_zoom(v);
+    else if (what == LOOK_AT + LOOK_LARGE) map_large(v);
+    else if (what == 23) map_choose_rate(v);
     else if (what >= LOOK_AT && what <= LOOK_AT + LOOK_LARGE) look_choose(what - LOOK_AT, v);
     else if (what == 19) gauge_label(v);
     else if (what == 20) look_choose(LOOK_DOCK, v);
@@ -277,7 +279,7 @@ private:
     set("high", carplay_high); set("again", carplay_again);
 #endif
     set("resizing", resize_state);
-    set("mapPictures", map_pictures); set("keepMap", map_keeps); set("mapping", map_says()); set("dimWay", dim_way); set("dim", dim_says());
+    set("mapPictures", map_pictures); set("keepMap", map_keeps); set("mapRate", map_rate); set("largeMap", look_is(LOOK_LARGE)); set("mapping", map_says()); set("dimWay", dim_way); set("dim", dim_says());
     set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home);
   }
 

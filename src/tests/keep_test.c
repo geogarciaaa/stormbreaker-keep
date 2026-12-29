@@ -20,6 +20,7 @@ static unsigned test_clock(void) { return now_ms; }
 #undef wsprintfW
 #define wsprintfW(to, ...) (*(to) = 0)
 #include "../view/keep.c"
+#include "../view/rate.c"
 #include "../view/resize.c"
 
 static int checks, fails;
@@ -30,7 +31,7 @@ enum { OURS = 0x10000, RING = 0x400000 };
 static inside there_is;
 static u8 ring_is[INSIDE_RING], room_is[1 << 20];
 volatile int gauge_state, gauge_shown, gauge_needs_whole, gauge_hidden, carplay_size, carplay_live, carplay_w, carplay_h;
-static int gauge_on, begins, ends, puts_, marks[2], mark_writes, removed, decoder_bad;
+static int gauge_on, begins, ends, puts_, marks[5], large, mark_writes, removed, decoder_bad;
 int gauge_begin(void) { begins++; if (decoder_bad) return 0; gauge_on = 1; gauge_state = GAUGE_OFF; gauge_shown = 0; gauge_needs_whole = 0; return 1; }
 void gauge_end(void) { if (gauge_on) ends++; gauge_on = 0; }
 void gauge_stream(void) {}
@@ -47,12 +48,13 @@ static int peek(u32 at, void *to, u32 n)
   return 0;
 }
 static int poke(u32 at, const void *from, u32 n) { if (at < OURS || at + n > OURS + sizeof there_is) return 0; memcpy((u8 *)&there_is + (at - OURS), from, n); return 1; }
-static int which(const wchar_t *n) { int k = 0; while (n[k]) k++; return k > 8; }      /* map-keep, map-keep-try */
+static int which(const wchar_t *n) { const wchar_t *const all[] = { KEEP_ON, KEEP_TRY, RATE_20, RATE_25, LARGE_ON }; for (int i = 0; i < 5; i++) { int k = 0; while (all[i][k] && all[i][k] == n[k]) k++; if (all[i][k] == n[k]) return i; } abort(); }
 int carplay_mark(const wchar_t *n, int on) { marks[which(n)] = on; mark_writes++; return 1; }
 int carplay_marked(const wchar_t *n) { return marks[which(n)]; }
 void carplay_resize(void) { carplay_size = 2; }
 int same30(const outside *o, u32 lib, u32 at) { (void)o; (void)lib; (void)at; return 1; }
-int look_is(int what) { (void)what; return 0; }
+int look_is(int what) { return what == LOOK_LARGE && large; }
+void look_choose(int what, int value) { if (what == LOOK_LARGE) large = value; }
 u32 look_changes(void) { return 0; }
 void look_text(char *to, int room) { (void)room; to[0] = 'm'; to[1] = 0; }
 u32 find30(const outside *o, u32 lib) { (void)o; (void)lib; return 0; }
@@ -83,12 +85,13 @@ static void plug(void)
   carplay_live = LIVE_YES; sending = 1;
 }
 static void unplug(void) { there_is.session = 0; there_is.ended = there_is.came; sending = 0; carplay_live = 0; }
+static int keeps_rate;
 static void app(int keep_mark, int try_mark, int careful)      /* started anew */
 {
   memset(&there_is, 0, sizeof there_is); there_is.ring = (u8 *)(uintptr_t)RING;
   phase = OFF; wanted = NO_TEST; mode = 0; there = 0; checked = 0; risky = proven = 0; alone_since = 0; map_state = 0; gauge_state = 0; gauge_shown = 0; gauge_on = 0; sending = 0; fail_with = 0; decoder_bad = 0; begins = ends = puts_ = mark_writes = removed = 0;
   carplay_live = 0; carplay_size = 0; memset(&map, 0, sizeof map); memset(&was, 0, sizeof was);
-  marks[0] = keep_mark; marks[1] = try_mark; the_car = (resize_car){ .library = 0x100000, .peek = peek, .poke = poke, .expected = 1 };
+  marks[0] = keep_mark; marks[1] = try_mark; if (!keeps_rate) marks[2] = marks[3] = marks[4] = 0; large = 0; map_rate = 15; ask_known = 0; the_car = (resize_car){ .library = 0x100000, .peek = peek, .poke = poke, .expected = 1 };
   map_first(careful);
 }
 
@@ -151,6 +154,24 @@ int main(void)
   app(1, 0, 0); run(400); plug(); run(400); resize_end(); check("the app is closed in the first minute: no mark is left", !marks[1] && marks[0]);
   app(0, 0, 0); map_keep(1); run(400); check("the switch begins it", phase == ON && marks[0]); map_keep(0); plug(); run(400); check("switched off: this one goes on", map_state == MAP_SHOWS && !marks[0]); fail_with = GAUGE_NO_DECODER; run(400); check("but does not come back", phase == OFF);
   app(1, 0, 0); run(400); plug(); run(2000); gauge_shown = 0; fail_with = GAUGE_NO_DECODER; run(200); decoder_bad = 1; run(10000); check("the decoder cannot begin again: it ends", phase == OFF && map_state == GAUGE_NO_DECODER);
+
+  { /* rate.c */
+    int k = 0; rate_look well = { 5000, 100, 5, 0, 200 }, slow = { 5000, 100, 40, 0, 0 }, late = { 5000, 100, 0, 1, 0 }, crowded = { 5000, 100, 0, 0, 2500 }, brief = { 900, 10, 10, 1, 900 };
+    check("rate: a good minute changes nothing", ({ int n = 0; for (int i = 0; i < 12; i++) n += rate_too_many(&k, &well); !n && !k; }));
+    check("rate: one bad line is forgiven", !rate_too_many(&k, &slow) && !rate_too_many(&k, &well) && !k);
+    check("rate: three bad ones, of each kind, are too many", !rate_too_many(&k, &slow) && !rate_too_many(&k, &late) && rate_too_many(&k, &crowded) && !k);
+    check("rate: a short line does not count", !rate_too_many(&k, &brief) && !k);
+    check("rate: only the three", rate_known(20) == 20 && rate_known(25) == 25 && rate_known(60) == 15 && rate_known(0) == 15);
+    app(1, 0, 0); run(400); check("rate: 15 at first", want[MAP_TEST].map_fps == 15 && map_rate == 15);
+    map_choose_rate(25); plug(); run(2000); check("rate: a choice while the map is on waits", want[MAP_TEST].map_fps == 15 && map_state == MAP_SHOWS); for (int i = 0; i < 9; i++) map_load(&late); check("rate: and what is seen meanwhile is not about it", map_rate == 25);
+    map_turn(0); run(3000); map_turn(1); run(400); check("rate: it counts from the next time", want[MAP_TEST].map_fps == 25);
+    for (int i = 0; i < 9; i++) map_load(&late); check("rate: too many, so 20 the next time, and not two steps at once; this one goes on", map_rate == 20 && want[MAP_TEST].map_fps == 25);
+    map_turn(0); run(3000); map_turn(1); run(400); check("rate: 20", want[MAP_TEST].map_fps == 20); for (int i = 0; i < 9; i++) map_load(&slow); check("rate: and 15 after that", map_rate == 15);
+    map_turn(0); run(3000); map_turn(1); run(400); for (int i = 0; i < 99; i++) map_load(&late); check("rate: never less than 15", map_rate == 15 && want[MAP_TEST].map_fps == 15);
+    keeps_rate = 1; map_choose_rate(20); map_large(1); app(1, 0, 0); run(400); check("rate: it and large text are kept over a restart", want[MAP_TEST].map_fps == 20 && want[MAP_TEST].map_width == MAP_W * 3 / 4 && large);
+    app(1, 1, 0); run(400); check("rate: the last run died with the map, so 15 again", map_rate == 15 && !marks[2] && !marks[3]); app(1, 0, 0); run(400); check("rate: and it stays", want[MAP_TEST].map_fps == 15); keeps_rate = 0;
+    app(1, 0, 0); the_car.library = 0x100000; map_choose_rate(20); map_choose_rate(25); check("rate: one mark only", !marks[2] && marks[3]);
+  }
   printf("%d checks, %d failed\n", checks, fails);
   return fails != 0;
 }

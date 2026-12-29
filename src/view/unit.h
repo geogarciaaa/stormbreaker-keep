@@ -2,6 +2,7 @@
 #pragma once
 #include <ihu/ihu.h>
 #include "util.h"
+#include "rate.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -136,6 +137,10 @@ enum { RESIZE_BY_BUTTON = 2 };
 void resize_turn(int which);                           /* the buttons on the page. 0: off; 1: the resize test; RESIZE_BY_BUTTON: with the iPhone's own button for the size instead of steps */
 void map_turn(int on);                                 /* that of the map test */
 extern volatile int map_keeps;                         /* "Keep driver display on": it begins with the app, and comes back by itself after a failure, see keep.h */
+extern volatile int map_rate;                          /* pictures a second that the iPhone is asked for, see rate.h */
+void map_choose_rate(int rate);                        /* from the page; it is kept, and counts from the next map test on */
+void map_large(int on);                                /* "Large text", and it is kept */
+void map_load(const rate_look *l);                     /* from gauge.c: how the last seconds went */
 void map_keep(int on);                                 /* that switch */
 void map_first(int careful);                           /* what the switch was at the last run. careful: the app has ended soon after its last start, so nothing begins by itself */
 void map_zoom(int in);                                 /* 1: the iPhone's map shows less, and larger; 0: more, and smaller */

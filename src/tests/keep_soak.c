@@ -29,6 +29,7 @@ static DWORD wait_x(HANDLE h, DWORD ms) { return WaitForSingleObject(h, ms / FAS
 #undef wsprintfW
 #define wsprintfW(to, ...) (*(to) = 0)
 #include "../view/keep.c"
+#include "../view/rate.c"
 #include "../view/resize.c"
 #undef KIND
 #define since gauge_since
@@ -76,12 +77,14 @@ int graph30_waiting(void) { return 0; }
 void set_start_codes(u8 *p, u32 n) { for (u32 i = 0; i + 4 <= n;) { u32 l = (u32)p[i] << 24 | p[i + 1] << 16 | p[i + 2] << 8 | p[i + 3]; p[i] = p[i + 1] = p[i + 2] = 0; p[i + 3] = 1; i += 4 + l; } }
 
 volatile int carplay_size, carplay_live, carplay_w, carplay_h;
-static int marks[2], mark_writes;
-static int which(const wchar_t *n) { int k = 0; while (n[k]) k++; return k > 8; }
+static int marks[5], mark_writes;
+static int rate = 15;
+static int which(const wchar_t *n) { const wchar_t *const all[] = { KEEP_ON, KEEP_TRY, RATE_20, RATE_25, LARGE_ON }; for (int i = 0; i < 5; i++) { int k = 0; while (all[i][k] && all[i][k] == n[k]) k++; if (all[i][k] == n[k]) return i; } abort(); }
 int carplay_mark(const wchar_t *n, int on) { marks[which(n)] = on; mark_writes++; return 1; }
 int carplay_marked(const wchar_t *n) { return marks[which(n)]; }
 void carplay_resize(void) { carplay_size = 2; }
 int same30(const outside *o, u32 lib, u32 at) { (void)o; (void)lib; (void)at; return 1; }
+void look_choose(int what, int value) { (void)what; (void)value; }
 int look_is(int what) { (void)what; return 0; }
 u32 look_changes(void) { return 0; }
 void look_text(char *to, int room) { (void)room; to[0] = 'm'; to[1] = 0; }
@@ -118,7 +121,7 @@ static void send_one(void)
   if (corrupt) { corrupt--; u8 *x = malloc(clip[next_one].n); memcpy(x, clip[next_one].p, clip[next_one].n); for (u32 i = 20; i < clip[next_one].n; i += 7) x[i] ^= 0x5A; record(x, clip[next_one].n, 0); free(x); next_one++; return; }
   record(clip[next_one].p, clip[next_one].n, 0); next_one++;
 }
-static void plug(void) { there_is.session = 0x5000; there_is.sessions++; there_is.infos++; there_is.maps_offered++; there_is.told_width = 640; there_is.told_fps = 15; there_is.told_dock = 0; there_is.icons_offered++; there_is.came++; there_is.start = there_is.put; memcpy(there_is.settings, set_is, set_n); there_is.settings_bytes = set_n; record(set_is, set_n, 1); next_one = 0; carplay_live = LIVE_YES; phone = 1; next_at = GetTickCount(); }
+static void plug(void) { there_is.session = 0x5000; there_is.sessions++; there_is.infos++; there_is.maps_offered++; there_is.told_width = 640; there_is.told_fps = rate; there_is.told_dock = 0; there_is.icons_offered++; there_is.came++; there_is.start = there_is.put; memcpy(there_is.settings, set_is, set_n); there_is.settings_bytes = set_n; record(set_is, set_n, 1); next_one = 0; carplay_live = LIVE_YES; phone = 1; next_at = GetTickCount(); }
 static void unplug(void) { there_is.session = 0; there_is.ended = there_is.came; phone = 0; carplay_live = 0; }
 
 /* ---- the driver display ---- */
@@ -165,7 +168,7 @@ static void run(u32 ms)
   u32 began = GetTickCount(), before = began;
   while (GetTickCount() - began < ms) {
     u32 t = GetTickCount();
-    while (phone && (int)(t - next_at) >= 0) { send_one(); next_at += 66; }
+    while (phone && (int)(t - next_at) >= 0) { send_one(); next_at += 1000 / rate; }
     resize_look(&the_car);
     if (phone && !hidden) { all_ms += t - before; if (ours_there) { up_ms += t - before; away_since = 0; } else { if (!away_since) away_since = t | 1; if (t - away_since > longest_away && t > away_since) longest_away = t - away_since; } } else away_since = 0;
     before = t;
@@ -181,6 +184,16 @@ int main(int argc, char **argv)
   u32 minutes = argc > 2 ? (u32)atoi(argv[2]) : 60; srand(argc > 3 ? (unsigned)atoi(argv[3]) : 1);
   load(argv[1]); the_car.peek = peek; the_car.poke = poke; there_is.ring = (u8 *)(uintptr_t)RING;
   printf("%d pictures in the clip; %u minutes of the car's time, seed %s\n", clip_n, minutes, argc > 3 ? argv[3] : "1");
+  if (getenv("RATE")) rate = atoi(getenv("RATE"));      /* 20 or 25, as chosen on the page */
+  map_rate = rate; marks[2] = rate == 20; marks[3] = rate == 25;
+  if (getenv("COST")) {                                /* a unit that is too slow all the time: so many ms more for each picture */
+    map_turn(1); run(500); plug(); check("a slow unit: the map comes", back_in(20000)); skipped_check = 1; slow_ms = atoi(getenv("COST")); int at = rate;
+    run(120000); printf("asked for %d, each picture takes %d ms more: %d for the next time; %d drawn\n", rate, slow_ms, map_rate, drawn);
+    check("too many: one step down for the next time", slow_ms * rate > 1200 ? map_rate == rate_below(rate) : map_rate == rate);
+    for (int i = 0; i < 2 && slow_ms * rate > 1200; i++) { map_turn(0); run(5000); unplug(); rate = map_rate; run(2000); map_turn(1); run(500); plug(); run(120000); printf("then %d: %d for the next time\n", rate, map_rate); }
+    check("it ends where the unit keeps up, or at 15", rate == 15 || slow_ms * rate <= 1200); check("and nothing has ended by itself", phase == ON); (void)at;
+    printf("%d failed\n", fails); return fails != 0;
+  }
   if (getenv("LOUD")) verbose = atoi(getenv("LOUD"));
 
   /* 0.1.10 as it is: the car takes its display once, and the map has ended */

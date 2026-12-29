@@ -37,6 +37,7 @@ Item {
     property bool arrival: true
     property bool compass: false
     property bool largeMap: false
+    property int mapRate: 15                      // pictures a second that the iPhone is asked for, view/rate.h. It too counts from the next time
     property int homeTaps: 0                      // our icon in CarPlay was tapped: this page comes, as after the home button and Open full view. The map goes on
     onHomeTapsChanged: if (showing) close()
     property int dock: 0                          // where CarPlay has its bar of icons. 0: where the iPhone puts it, 1: at the bottom, 2: at the driver's side
@@ -236,6 +237,13 @@ Item {
                         label: plane.direct === 1 ? "Odinforce: on" : plane.direct === 2 ? "Odinforce: failed" : "Odinforce: off"
                         onTapped: plane.command(22, plane.direct === 1 ? 0 : 1)
                     }
+                }
+                Key {                             // view/rate.h. It goes down by itself if the unit cannot keep up
+                    objectName: "mapRate"
+                    visible: plane.car > 0 && !plane.mapOn && plane.live < 1
+                    width: parent.width; height: 76
+                    label: "Map pictures a second: " + plane.mapRate
+                    onTapped: plane.command(23, plane.mapRate === 15 ? 20 : plane.mapRate === 20 ? 25 : 15)
                 }
                 Row {                             // the iPhone hears of these two when it connects, so not while the map is on
                     objectName: "before"
