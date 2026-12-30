@@ -69,6 +69,8 @@ Item {
     property int accent: 0                        // which colours, see Theme.js
     property var c: T.colours(menu === 1, accent)
     property int stick: 0                         // the logs, view/stick.c. 0: nothing, 1: they are being saved, 2: they are on the stick, -1: there is none, -2: it did not go well
+    property string report: ""                  // view/report.h, set when it is asked for
+    property bool reporting: false
     property int stable: 0                       // 1: the version with only what has been seen in a car
     property int tone: 0                         // the sound of CarPlay's music, view/sound.c: 0 flat, 1 bass, 2 warm, 3 clear voice, 4 bright
     property int wide: 0                         // 0 off, 1 wide, 2 extra wide
@@ -394,10 +396,21 @@ Item {
             }
 
             // ---- the settings: four short lists ----
+            Rectangle {
+                objectName: "reportPage"
+                anchors.fill: parent; visible: plane.inSettings && plane.reporting; color: plane.c.surface
+                MouseArea { anchors.fill: parent }
+                Key { objectName: "reportBack"; x: 24; y: 18; width: 130; height: 64; size: 28; label: "Back"; onTapped: plane.reporting = false }
+                Words { x: 176; y: 34; text: "Take a photo of this page"; color: plane.c.text; font.pixelSize: 28; strong: true }
+                Item {
+                    x: 24; y: 94; width: parent.width - 48; height: parent.height - 104; clip: true
+                    Words { objectName: "reportText"; width: parent.width; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; maximumLineCount: Math.floor(parent.height / Math.max(1, lineHigh)); property real lineHigh: 24; text: plane.report; color: plane.c.text; font.pixelSize: 17 }
+                }
+            }
             Item {
                 objectName: "settingsPage"
                 anchors.fill: parent
-                visible: plane.inSettings
+                visible: plane.inSettings && !plane.reporting
                 Rectangle { anchors.fill: parent; color: plane.c.surface }      // calm: the lights are for the main page
                 Key { objectName: "back"; x: 36; y: 18; width: 130; height: 64; size: 28; label: "Back"; onTapped: plane.settings = false }
                 Words { x: 190; y: 30; text: "Settings"; color: plane.c.text; font.pixelSize: 34; strong: true }
@@ -593,12 +606,20 @@ Item {
                         onTapped: plane.command(31, plane.boot === 1 ? 0 : 1)
                     }
                     Item { width: 1; height: 20 }
-                    Key {                         // for changes that count from the next connection on
-                        objectName: "reconnect"
-                        property int asked: 0
-                        width: parent.width; height: 84; size: 30; label: asked ? "Open CarPlay to reconnect" : "Reconnect iPhone"; enabled: !asked
-                        onTapped: { asked = 1; plane.command(40, 1) }
-                        Timer { running: parent.asked === 1; interval: 8000; onTriggered: parent.asked = 0 }
+                    Row {
+                        width: parent.width; spacing: 14
+                        Key {                     // for changes that count from the next connection on
+                            objectName: "reconnect"
+                            property int asked: 0
+                            width: (parent.width - 14) / 2; height: 84; size: 28; label: asked ? "Now open CarPlay" : "Reconnect iPhone"; enabled: !asked
+                            onTapped: { asked = 1; plane.command(40, 1) }
+                            Timer { running: parent.asked === 1; interval: 8000; onTriggered: parent.asked = 0 }
+                        }
+                        Key {                     // what matters of the log, for a photo
+                            objectName: "showReport"
+                            width: (parent.width - 14) / 2; height: 84; size: 28; label: "Show report"
+                            onTapped: { plane.command(41, 1); plane.reporting = true }
+                        }
                     }
                     Item { width: 1; height: 14 }
                     Row {

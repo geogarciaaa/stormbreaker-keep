@@ -46,6 +46,17 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.12.1** (on the branch `stable` only, no car has run it)
+- **The stable version** of 0.12.0: the song's line that stays right, and **Show report**. Still without High resolution, Sound, map speed 60, Open with the car and the wireless check.
+
+**0.12.0** (on the branch `more-fps` only, no car has run it)
+- **The driver map gets nearer to 60 pictures a second** with the map speed **Smoothest**. The iPhone's Maps still sends about 30; Nordlys makes the others. On a PC, with a drawn map: 58 to 60 on a straight road and in curves (0.11.1: 45 to 58), 48 to 58 in sharp turns. In town, where the map moves by less than a dot for each refresh, about 50.
+  - One picture that cannot be told does not make Nordlys forget how the map moves.
+  - Pictures are placed for the moment when they are shown, not when they are drawn, so the map moves evenly.
+  - A flat map is not taken for a tilted one any more, and the edge of the card with the next turn is not carried off with the map.
+  - The moments are counted in steps of 16 2/3 ms, as the display has them, and not of 17.
+- **The song's line stays right.** The car keeps the last five songs, and uses each place again after some 20 minutes. Nordlys could read a name while it was written over. Now a song counts when it was read twice the same.
+- **Show report**, in Settings, Car: what matters of the log on one page, for a photo. No USB stick, and nothing leaves the car.
 **0.11.2** (on the branch `stable` only, no car has run it)
 - **The stable version**: the same code as 0.11.1 with all its corrections, but without what no car has shown to work yet: High resolution, Sound, map speed 60, Open with the car and the wireless check. If an earlier version left one of these on, it is turned off.
 - "Stable" says what is in it. This build itself has passed the tests on a computer only, so try it while parked, too.

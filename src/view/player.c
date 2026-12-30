@@ -28,7 +28,7 @@ static const letter *find(u32 code)
 }
 static int width(const u16 *t) { int w = 0; for (; *t; t++) { const letter *l = find(*t); w += l ? l->on : 0; } return w; }
 /* Can it be read with our letters? Those of other scripts are not there, and half a title says less than none */
-static int readable(const u16 *t) { int all = 0, ours = 0; for (; *t; t++) if (*t != ' ') { all++; ours += find(*t) != 0; } return ours && ours * 10 >= all * 8; }
+int player_readable(const u16 *t) { int all = 0, ours = 0; for (; *t; t++) if (*t != ' ') { all++; ours += find(*t) != 0; } return ours && ours * 10 >= all * 8; }
 
 enum { STRIPS = 4 };                                   /* a new one is drawn into the one that was shown longest ago */
 static u32 strip[STRIPS][PLAYER_W * PLAYER_H] __attribute__((aligned(16)));
@@ -85,7 +85,7 @@ static void draw(u32 now)
   static const u16 DASH[] = { ' ', 0x2013, ' ', 0 };
   u32 *to = strip[next];
   const song *s = &now_on.is;
-  int end = PLAYER_W - EDGE_X, title = readable(s->title), artist = readable(s->artist);
+  int end = PLAYER_W - EDGE_X, title = player_readable(s->title), artist = player_readable(s->artist);
   for (int i = 0; i < PLAYER_W * PLAYER_H; i++) to[i] = i < 2 * PLAYER_W ? EDGE : GROUND;
   sign(to, s->plays);
   if (now_on.begun) {

@@ -13,6 +13,7 @@
  *
  * The chip itself is not touched. The unit's display driver, DTD1:, reads and writes a register for whoever gives it the register's number: that is how the unit's own GraphicsLib.dll
  * does it (read in this car's file, December 2026), and it maps pictures through PhysicalMemory.dll, as is done here. Only two registers are ever written: lead(). */
+#include "pace.h"
 #include "player.h"
 #include "unit.h"
 
@@ -592,6 +593,7 @@ static int rest(u32 *t)                                /* until the display has 
   *t = took(TOOK_DRIVER, *t);
   return is;
 }
+static pace paced;                                     /* each picture that is shown counts, whichever way it was drawn */
 static int show_next(u32 t)                            /* the picture that nobody sees yet is ready */
 {
   int n = live.next, layer = live.map.layer;
@@ -604,6 +606,7 @@ static int show_next(u32 t)                            /* the picture that nobod
   if (!lead_ours(layer, live.at[n], live.at[n]) || (live.first && !is_led(layer, live.at[n], live.at[n]))) return DRAW_OVER;
   live.first = live.counted = 0; live.next = !n; live.before_place = live.last_place; live.last_place = n; live.chip_shows = live.by_chip[n];
   live.last = took(TOOK_DRIVER, t);
+  pace_shown(&paced, live.last);
   return DRAW_DONE;
 }
 int dim_live_draw(const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, int all_values)      /* GAUGE_W x GAUGE_H dots. Gives DRAW_ */
@@ -739,21 +742,25 @@ void dim_live_player(void)                             /* often, on the thread t
   int n = live.third ? live.last_place : !live.next;
   add_player(n, place_va(n));
 }
+u32 dim_live_due(void) { return pace_due(&paced); }
 static int fast(dim_writer *write, void *about, u32 t)
 {
-  int n = free_place();
+  int n = free_place(), seen = dim_quick ? pace_seen(&paced, t) : 0;
+  if (seen) { Sleep((u32)seen); t = GetTickCount(); }
   if (n < 2) chip_draws(n);
   if (!write(place_at(n) + TOP * DIM_W * DOT, about)) return DRAW_SAME;
   add_player(n, place_va(n));
   __sync_synchronize();
   t = took(TOOK_WRITE, t);
-  if (t - live.last < REFRESH_MS) Sleep(REFRESH_MS - (t - live.last));
+  if (dim_quick) { int early = (int)(pace_due(&paced) - t); if (early > 0 && early <= REFRESH_MS + 1) Sleep((u32)early); }
+  else if (t - live.last < REFRESH_MS) Sleep(REFRESH_MS - (t - live.last));
   t = took(TOOK_REST, t);
   if (!still_ours(1)) return DRAW_OVER;
   if (!lead_ours(live.map.layer, place_at(n), place_at(n))) return DRAW_OVER;
   live.first = live.counted = 0; live.chip_shows = 1; live.before_place = live.last_place; live.last_place = n; live.next = n == 0;      /* next, for the processor: not the one that is on show */
   live.all += GAUGE_H * GROUPS; live.written += GAUGE_H * GROUPS;
   live.last = took(TOOK_DRIVER, t);
+  pace_shown(&paced, live.last);
   return DRAW_DONE;
 }
 int dim_live_scaled(dim_writer *write, void *about, int solid)

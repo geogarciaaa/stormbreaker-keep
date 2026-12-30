@@ -6,7 +6,7 @@ extern "C" {
 #endif
 /* In dots of the map. The gauges cover what is left and right of it, and what is below. The iPhone is told not to put anything there that has to be read, see size_map() */
 enum { PLAYER_X = 96, PLAYER_Y = 346, PLAYER_W = 448, PLAYER_H = 34 };      /* seen in a car, 29 December 2026: the map can be seen down to row 380 or so. At 324 to 364 it lay where Apple Maps has the arrival time */
-enum { SONG_ROOM = 96, SONG_LATE_MS = 3000 };          /* LATE: so long a song has played when the car hears of it. From a car, 29 December 2026: the time was 3 or 4 seconds behind the iPhone's */
+enum { SONG_ROOM = 96, SONG_LATE_MS = 3250 };          /* LATE: so long a song has played when the car hears of it. From a car, 29 December 2026: the time was 3 or 4 seconds behind the iPhone's */
 typedef struct { u16 title[SONG_ROOM], artist[SONG_ROOM]; int plays; } song;      /* plays: 1 it does, 0 it is paused */
 
 int player_letters(const void *file, u32 bytes);       /* view/letters.bin; 1: it is one. It stays where it is */
@@ -16,3 +16,4 @@ u32 player_changes(void);                              /* another number: the st
 #ifdef __cplusplus
 }
 #endif
+int player_readable(const u16 *t);                     /* 1: most of it can be written with our letters */
