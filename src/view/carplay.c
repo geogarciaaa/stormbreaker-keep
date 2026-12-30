@@ -372,6 +372,7 @@ static const u32 unit_size[6] = { 748, 480, 134, 86, 8, 60 };      /* 748 pixels
  * something is scrolled: 55 come and 30 are shown. With 30 asked for (0.1.19) only 25 came and were shown: an iPhone leaves some out, and then there is no other one to be shown instead.
  * If 60 do harm, see draw_as_before(), all is as it was in 0.1.13. Elsewhere it is 30. */
 enum { FPS = 5, FPS_WANTED = 60, FPS_SAFE = 30 };
+static volatile int anew;                              /* the iPhone is to connect once more although its size is right, see carplay_anew() */
 static u32 usual_size[] = { FULL_W, FULL_H, 134, 153, 8, FPS_SAFE };      /* the last one: see draw_first() */
 /* More points on the same millimetres, which the renderer makes smaller again. The unit's decoder takes 80 to 1920 x 80 to 1080 (READ in its DecoderFilterH264.dll), and the renderer
  * wants multiples of 4: 940 x 1080 fills the place, 0.4 % out of shape. From kaamo5's Lysview. Seen in a car (0.1.16 to 0.1.19):
@@ -460,7 +461,8 @@ static int sizes(void)                                 /* does what the page has
   else if (phone_as == AS_UNKNOWN) phone_as = has == AS_USUAL && noted == AS_HIGH ? AS_HIGH : has;
   int to = comes != AS_UNKNOWN ? comes ? AS_USUAL : AS_UNIT : alone ? next : has;
   if ((to != has || v[0] != size_as(to)[0] || v[FPS] != size_as(to)[FPS]) && !set_settings(to)) return -1;
-  return !next ? phone_as ? 3 : 0 : phone_as == next ? 2 : 1;
+  if (is.session <= DIPO_ALONE || between) anew = 0;   /* no iPhone is there: the next one hears all */
+  return !next ? phone_as ? 3 : 0 : phone_as == next && !anew ? 2 : 1;
 }
 
 /* ---- the unit's player: its decoder is set up for 748 x 480. See guard() ---- */
@@ -1048,6 +1050,9 @@ static void high_is(int as, int says)
   carplay_rejoin();
 }
 void carplay_rejoin(void) { if (!since_then && !careful) rejoins = unit->rejoin && (is.session <= DIPO_ALONE || (!needs_cable() && rejoin_known())); }      /* a connected iPhone gets it without the cable */
+/* Something else than the size is new, or it is another of the finer sizes: DiPO.exe's memory has it already, and the iPhone hears of it when it connects. Until 0.10.0 resize.c called only the one above for that. The size was "right", so nothing
+ * happened before somebody took the cable out */
+void carplay_anew(void) { anew = 1; carplay_rejoin(); }
 static void high_ends(const char *why, int says)
 {
   LOGE("[car] %s: from the next connection on the iPhone is asked for the usual one again", why);

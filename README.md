@@ -46,6 +46,10 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.11.1** (on the branch `top-speed` only, no car has run it)
+- **High resolution finds its way by itself.** In 0.9.2 to 0.11.0 the iPhone was not connected again for the next step, as its size was thought to be right: nothing happened until you took the cable out.
+- **Reconnect iPhone**, a new key in Settings, Car: what you changed counts the next time that CarPlay opens, without the cable, if your car can do that.
+
 **0.11.0** (on the branch `top-speed` only, no car has run it)
 - **High resolution with the driver map has one more step.** First both videos have 940 × 1080. If no map comes within 25 seconds, or the chip cannot keep up, both get **880 × 1008**: whole blocks for the chip, and 15 % less memory for each picture. After that the processor draws the map beside the full High resolution, and only then High resolution goes off. What works is remembered. Choose a **Map speed** to try all of it again.
 - **CarPlay's pictures are timed right while the map is on.** The map's pictures were counted as CarPlay's. The correction is mazzarin's, from Stormbreaker 0.1.14.

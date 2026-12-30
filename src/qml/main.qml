@@ -592,17 +592,27 @@ Item {
                         sub: plane.boot === -1 ? "Your car did not take this setting" : plane.boot === 2 ? "It did not go well. Tap to try again" : "About 75 seconds after you start"
                         onTapped: plane.command(31, plane.boot === 1 ? 0 : 1)
                     }
-                    Item { width: 1; height: 24 }
-                    Key {
-                        objectName: "saveLogs"
-                        width: parent.width; height: 84; size: 30; label: plane.stick === 1 ? "Saving" : "Save logs to USB"; enabled: plane.stick !== 1
-                        onTapped: plane.command(30, 1)
+                    Item { width: 1; height: 20 }
+                    Key {                         // for changes that count from the next connection on
+                        objectName: "reconnect"
+                        property int asked: 0
+                        width: parent.width; height: 84; size: 30; label: asked ? "Open CarPlay to reconnect" : "Reconnect iPhone"; enabled: !asked
+                        onTapped: { asked = 1; plane.command(40, 1) }
+                        Timer { running: parent.asked === 1; interval: 8000; onTriggered: parent.asked = 0 }
                     }
                     Item { width: 1; height: 14 }
-                    Key {
-                        objectName: "clearLogs"
-                        width: parent.width; height: 84; size: 30; label: "Clear old logs"; enabled: plane.logs > 0 && plane.stick !== 1
-                        onTapped: plane.command(34, 1)
+                    Row {
+                        width: parent.width; spacing: 14
+                        Key {
+                            objectName: "saveLogs"
+                            width: (parent.width - 14) / 2; height: 84; size: 28; label: plane.stick === 1 ? "Saving" : "Save logs to USB"; enabled: plane.stick !== 1
+                            onTapped: plane.command(30, 1)
+                        }
+                        Key {
+                            objectName: "clearLogs"
+                            width: (parent.width - 14) / 2; height: 84; size: 28; label: "Clear old logs"; enabled: plane.logs > 0 && plane.stick !== 1
+                            onTapped: plane.command(34, 1)
+                        }
                     }
                     Item { width: 1; height: 14 }
                     Words { objectName: "logsSay"; visible: plane.logs >= 0; text: "They take " + Math.floor(plane.logs / 10) + "." + plane.logs % 10 + " MB in your car."; color: plane.c.text2; font.pixelSize: 24 }

@@ -97,6 +97,7 @@ extern volatile int carplay_live;                      /* below 0: why it ended 
 extern volatile int carplay_high;                      /* HIGH_: whether the iPhone is to send the finer picture. NOT: not on this unit; FAILED: off, as it did not go well */
 enum { HIGH_NOT = -1, HIGH_OFF, HIGH_ON, HIGH_FAILED, HIGH_NO_MAP };      /* NO_MAP: off, as the driver map did not come with it */
 void carplay_high_no_map(const char *why);             /* these two from resize_look */
+void carplay_anew(void);                               /* the same, also if its size is right */
 void carplay_rejoin(void);                             /* a connected iPhone is to connect once more, if that goes without the cable */
 int map_middle(void);                                  /* 1: with High resolution and the driver map both are to have the size in the middle, see resize.c */
 void map_piles_up(void);                               /* the pictures pile up before the decoder, which has both videos in the larger size */

@@ -58,6 +58,7 @@ int second_may(void) { return smooth && !chips_refused; }
 int second_state(void) { return 0; }
 static int no_map_said, rejoined;
 void carplay_rejoin(void) { rejoined++; }
+void carplay_anew(void) { rejoined++; }
 void carplay_high_no_map(const char *why) { no_map_said++; carplay_high = HIGH_NO_MAP; }      /* as carplay.c does it, and it lets the iPhone connect again */
 void second_begin(const u32 part[4]) { (void)part; }
 void second_end(void) {}

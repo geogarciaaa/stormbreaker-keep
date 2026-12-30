@@ -173,6 +173,7 @@ public:
     else if (what == 32) carplay_choose_high(v);
     else if (what == 34) logs_look(1);
     else if (what == 35) door_turn(v);
+    else if (what == 40) carplay_anew();
     else if (what >= 37 && what <= 39) { sound_choose(LOOK_TONE + what - 37, v); choices_save(); }
     else if (what == 36) { look_choose(LOOK_PLACE, v); choices_save(); }
     else if (what == 33) { look_choose(LOOK_PLAYER, v); choices_save(); }

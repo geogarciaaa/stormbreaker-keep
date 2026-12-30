@@ -857,7 +857,7 @@ static int fine_ends(int offered, u32 t)               /* 1: something was given
   if (!why) return 0;
   LOGE("[map] High resolution, %s: %s. The map: offered %u times, asked for %u times, came %u, ended %u; %u pictures, gauge %d, chips %d", both ? "both in one decoder" : "the map by the processor", why, was.maps_offered, was.asked, was.came, was.ended, map.pictures, gauge_state, second_state());
   fine_anew();
-  if (both) { int middle = !never && !is_middle(); fine_middle = middle; carplay_mark(FINE_MIDDLE, middle); fine_apart = !middle; carplay_mark(FINE_APART, !middle); LOG("[map] %s", middle ? "both are to have a size in between now" : "the processor is to draw the map now"); leave(RESIZE_OFF, t); carplay_rejoin(); }      /* the map is wanted still: it begins anew, in another size, and High resolution stays */
+  if (both) { int middle = !never && !is_middle(); fine_middle = middle; carplay_mark(FINE_MIDDLE, middle); fine_apart = !middle; carplay_mark(FINE_APART, !middle); LOG("[map] %s", middle ? "both are to have a size in between now" : "the processor is to draw the map now"); leave(RESIZE_OFF, t); carplay_anew(); }      /* the map is wanted still: it begins anew, in another size, and High resolution stays */
   else carplay_high_no_map(why);
   return 1;
 }
