@@ -46,6 +46,9 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.13.0** (on the branch `more-fps` only, no car has run it)
+- **CarPlay comes back after a phone call in more cases.** Drivers had to open it by hand. Nordlys forgot that CarPlay was in use when the iPhone gave the screen to the car a moment before the call was known, opened nothing if the car stayed in full view, and gave up after 5 seconds if the car was slow. Now it remembers for 8 seconds, looks after both full view and CarPlay for 15 seconds after the call, and opens CarPlay with the next connection if the iPhone went with the call. If you closed CarPlay yourself, it stays closed.
+
 **0.12.0** (on the branch `more-fps` only, no car has run it)
 - **The driver map gets nearer to 60 pictures a second** with the map speed **Smoothest**. The iPhone's Maps still sends about 30; Nordlys makes the others. On a PC, with a drawn map: 58 to 60 on a straight road and in curves (0.11.1: 45 to 58), 48 to 58 in sharp turns. In town, where the map moves by less than a dot for each refresh, about 50.
   - One picture that cannot be told does not make Nordlys forget how the map moves.

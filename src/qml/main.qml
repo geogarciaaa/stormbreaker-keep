@@ -110,7 +110,7 @@ Item {
     function sing() { player = !player; command(33, player ? 1 : 0) }
     function turnNight() { night = (night + 1) % 3; command(27, night) }
     property int homeTaps: 0                      // our icon in CarPlay was tapped: this page comes, as after the home button and Open full view. The map goes on
-    onHomeTapsChanged: if (showing) { if (full) close(); else fullScreenAsked() }      // in the tile it leads to full view
+    onHomeTapsChanged: if (showing) { comeBack = false; if (full) close(); else fullScreenAsked() }      // in the tile it leads to full view
     property int dock: 0                          // where CarPlay has its bar of icons. 0: where the iPhone puts it, 1: at the bottom, 2: at the driver's side
     // Nothing of this page was to be seen over CarPlay in the car (the owner, 28 December 2026), though a finger reached it there: so the keys for the map are on the page itself. This label is there for a moment, for
     // view/gauge.c to look for it in the display's memory. It takes no finger
@@ -171,18 +171,27 @@ Item {
     // The unit may take the place away a moment before the call is known
     property int call: 0                          // 1: a phone call goes on
     property bool comeBack: false
-    Timer { id: justLeft; interval: 4000 }
-    Timer { id: returns; objectName: "returns"; interval: 1500; property int tried: 0
+    // Three ways in which it goes, all of them told of by drivers (30 December 2026: "after a call I have to open CarPlay by hand"): the unit takes the place away; or full view stays, and the iPhone gives the screen to the car, which ends
+    // CarPlay here (carplay.c, "the phone has given the screen back"), a moment before or after the call is known; or the unit needs longer than some seconds after the call before it gives full view. So what counts is that
+    // CarPlay was in use LATELY, and after the call both are seen to, until CarPlay is there
+    property bool lately: live > 0 || back || asked || used.running
+    Timer { id: justLeft; objectName: "justLeft"; interval: 8000 }
+    Timer { id: used; objectName: "used"; interval: 8000 }
+    Timer { id: returns; objectName: "returns"; interval: 1500; property int tried: 0; property int opened: 0
         onTriggered: {
-            if (!plane.comeBack || plane.full || plane.call === 1) return
+            if (!plane.comeBack || plane.call === 1) return
+            if (plane.full && plane.live === 2) { plane.comeBack = false; return }      // it is there
             if (plane.hold === 1) { restart(); return }                    // the camera
-            if (tried++ >= 3) { plane.comeBack = false; return }           // the unit does not want it
-            plane.fullScreenAsked(); restart()
+            if (tried++ >= 10) { plane.comeBack = false; return }          // the unit does not want it
+            if (!plane.full) plane.fullScreenAsked()
+            else if (plane.car === 1) { plane.asked = true; plane.command(2, 2) }      // the iPhone has gone with the call: with its next connection
+            else if (plane.car === 2 && plane.live < 1 && opened < 3) { opened++; plane.command(2, 1) }      // as after a tap on Open CarPlay
+            restart()
         }
     }
     onCallChanged: {
-        if (call === 1) { if (justLeft.running) comeBack = true; returns.stop() }
-        else if (comeBack && !full) { returns.tried = 0; returns.restart() }
+        if (call === 1) { if (lately || justLeft.running) comeBack = true; returns.stop() }
+        else if (comeBack) { returns.tried = returns.opened = 0; returns.restart() }
     }
     property bool large: size === 1 || size === 2 // what is wanted
     property bool leftAlone: hold === 2 && !large      // carplay.c has left the size alone, until a tap says that it may be tried again
@@ -191,7 +200,7 @@ Item {
     property bool back: false                     // the picture was there and is asked for again, as after the reversing camera: the last one stays until then. If there is none, the screen is plain
     onBackChanged: command(4, back ? 1 : 0)
     property int liveBefore: 0
-    onLiveChanged: { back = full && live === 1 && (back || liveBefore === 2); liveBefore = live; if (live === 2) asked = false; leave() }
+    onLiveChanged: { if (liveBefore > 0 && live < 1 && !leaving) used.restart(); back = full && live === 1 && (back || liveBefore === 2); liveBefore = live; if (live > 0) leaving = false; if (live === 2) asked = false; leave() }
 
     // The app has just been opened: full view comes by itself, as the keys are there. Only once: after the key for the home screen the app stays there.
     property bool fresh: true                     // it has not been in full view since it was opened
@@ -218,19 +227,20 @@ Item {
         if (live === 1 || live === 3) { if (!back && !halfway.running) halfway.start(); return }
         close()
     }
-    function close() { halfway.stop(); over = false; command(2, 0) }
+    property bool leaving: false                  // CarPlay is closed by the page itself: that is not a call
+    function close() { halfway.stop(); over = false; leaving = true; used.stop(); command(2, 0) }
     Timer { id: halfway; objectName: "halfway"; interval: 10000; onTriggered: if (plane.over && plane.full && !plane.asked && !plane.back) plane.close() }
     onFullChanged: {
         settings = why_ = false
         if (full) {
-            justLeft.stop(); returns.stop()
-            if (comeBack && car === 2 && live < 1) { comeBack = false; command(2, 1); return }      // as after a tap on Open CarPlay
-            comeBack = false; next(); return
+            justLeft.stop()
+            if (comeBack && call !== 1) { if (car === 2 && live < 1) { returns.opened = 1; command(2, 1) } returns.restart(); return }      // as after a tap on Open CarPlay; returns looks whether it comes
+            next(); return
         }
     }
     onPlaceChanged: {
         if (place) return
-        if (live > 0 || back || asked) { if (call === 1) comeBack = true; else justLeft.restart() }
+        if (lately) { if (call === 1) comeBack = true; else justLeft.restart() }
         back = false; asked = false; close()
     }
     onCarChanged: { next(); straight() }
@@ -326,7 +336,7 @@ Item {
                         label: plane.live === 1 ? "Stop" : plane.live < 0 ? "Try again" : plane.opened && plane.car === 2 ? "Back to CarPlay" : "Open CarPlay"
                         onTapped: {
                             plane.asked = plane.live !== 1
-                            if (!plane.asked) { plane.command(2, 0); return }
+                            if (!plane.asked) { plane.comeBack = false; plane.leaving = true; plane.command(2, 0); return }
                             if (!plane.large) plane.command(1, 1)
                             plane.command(2, 1)
                         }
