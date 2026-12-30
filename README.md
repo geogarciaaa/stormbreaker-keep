@@ -45,6 +45,12 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.9.0** (on the branch `wireless` only, no car has run it)
+- **Wireless check**, in the tab **Car**. CarPlay without a cable does not work yet. This finds out whether it can: for ten minutes Nordlys has a small page that you open in Safari on the iPhone, over the car's own Wi-Fi hotspot. If the page opens, the hotspot lets the iPhone through to the head unit, and the page measures how fast.
+- It tries the addresses that the unit has, and one of its own. On a 3.2 a computer got through while the car had its internet over Bluetooth, and an iPhone did not (klusekP). That was the iPhone that gave the internet, and the address was one of its own network. The extra address is in nobody's network.
+- Afterwards the firewall's rule, the address and the page are gone. The firewall's structures are from klusekP's SensusCarPlay (GPL-3.0).
+- Everything in 0.8.1.
+
 **0.8.1** (on the branch `clean-look` only, no car has run it)
 - **Correction: the song line went away after some minutes.** The car's own program sometimes empties a song's place while it plays, for example when its cover does not arrive whole. The line now stays for as long as the iPhone plays.
 - **Correction: the time was 3 to 4 seconds behind.** The car hears of a new song late, so the count begins at 3 seconds. That is an estimate from one car.

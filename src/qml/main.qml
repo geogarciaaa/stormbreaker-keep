@@ -66,6 +66,15 @@ Item {
     property int accent: 0                        // which colours, see Theme.js
     property var c: T.colours(menu === 1, accent)
     property int stick: 0                         // the logs, view/stick.c. 0: nothing, 1: they are being saved, 2: they are on the stick, -1: there is none, -2: it did not go well
+    property int door: 0                         // the wireless check, see view/door.c: 1 open, no address yet; 2 open; 3 and 4 over, reached or not; -1 it could not be opened
+    property int doorHits: 0
+    property int doorSpeed: 0                    // in tenths of a million bits a second
+    property int doorAt0: 0
+    property int doorAt1: 0
+    property int doorAt2: 0
+    property int doorAt3: 0
+    function webAt(a) { return (a >>> 24) + "." + (a >>> 16 & 255) + "." + (a >>> 8 & 255) + "." + (a & 255) + ":52299"; }
+    function doorList() { var all = [doorAt0, doorAt1, doorAt2, doorAt3], out = ""; for (var i = 0; i < 4; i++) if (all[i]) out += (out ? "\n" : "") + webAt(all[i]); return out; }
     property int logs: -1                         // how much the logs take in the car, in tenths of a MB
     property int own: 0                           // why there are none, view/second.h. 1: there are, 2: the map stands still, 3: it learns, 4: too much stands still, 5: the map turns, 6, 7, 8: not on this unit
     property string ownSays: own === 2 ? "Extra ones come when you drive" : own === 3 ? "Extra ones come soon" : own === 4 ? "Too much on it for extra ones" : own === 5 ? "No extra ones in a turn"
@@ -554,6 +563,22 @@ Item {
                         text: plane.stick === 2 ? "Your logs are in the folder Nordlys-logs. You can remove the USB stick now." : plane.stick === -1 ? "There is no USB stick. Connect one, wait 5 seconds, and try again."
                             : plane.stick === -2 ? "The logs could not be saved. Make sure that the stick is not full or write-protected." : "The logs contain times and technical data, no pictures and no places."
                     }
+                    Item { width: 1; height: 24 }
+                    Key {
+                        objectName: "wireless"
+                        width: parent.width; height: 84; size: 30; label: plane.door === 1 || plane.door === 2 ? "Stop wireless check" : "Wireless check"
+                        onTapped: plane.command(35, plane.door === 1 || plane.door === 2 ? 0 : 1)
+                    }
+                    Item { width: 1; height: 14 }
+                    Words {
+                        objectName: "doorSays"
+                        width: parent.width; wrapMode: Text.WordWrap; color: plane.doorHits > 0 ? plane.c.text : plane.c.text2; font.pixelSize: 24
+                        text: plane.door > 0 && plane.doorHits > 0 ? "Your iPhone reached the head unit" + (plane.doorSpeed > 0 ? " at " + Math.floor(plane.doorSpeed / 10) + "." + plane.doorSpeed % 10 + " Mbit/s." : ".") + " Now save your logs."
+                            : plane.door === 2 ? "Connect your iPhone to the car's Wi-Fi hotspot. Then open each of these in Safari:" : plane.door === 1 ? "Looking for the car's network"
+                            : plane.door === 4 ? "Your iPhone did not reach the head unit. Save your logs." : plane.door === -1 ? "The check could not start. Save your logs."
+                            : "Can your iPhone reach the head unit without a cable? Only while parked."
+                    }
+                    Words { objectName: "doorList"; visible: plane.door === 2 && !plane.doorHits; text: plane.doorList(); color: plane.c.primary; font.pixelSize: 30 }
                 }
                 Words {
                     objectName: "note"

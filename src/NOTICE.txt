@@ -49,3 +49,6 @@ The words on the page are in DM Sans (qml/font), copyright The DM Sans Project A
 "Open with the car" (start/, view/boot.c, view/boot.h)
   How a head unit is made to start a program by itself, and how that is kept safe, was worked out by klusekP (SensusCarPlay, GPL-3.0-or-later,
   https://github.com/klusekP/SensusCarPlay-Source) and aaayd (SPAppstore, https://github.com/aaayd/SPAppstore). The code here is Nordlys's own.
+
+view/door.c (Wireless check): the firewall's structures and how its rules have to be are from src/wall.h and src/sock.h of SensusCarPlay-Source by klusekP (GPL-3.0),
+https://github.com/klusekP/SensusCarPlay-Source. Written anew in C, December 2026.

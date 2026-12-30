@@ -66,6 +66,7 @@ extern "C" int ihu_main(void)
   gauge_close();                                           /* the car's map first: it is what the driver sees */
   dim_end();
   chip_end();
+  door_end();
   carplay_end();
   video_end();
   carplay_closed();

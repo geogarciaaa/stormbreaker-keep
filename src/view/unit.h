@@ -258,6 +258,11 @@ enum { STICK_FAILED = -2, STICK_NONE, STICK_NOTHING, STICK_SAVING, STICK_SAVED }
 extern volatile int stick_state;
 extern volatile int logs_size;                         /* in tenths of a MB, for the page; -1: not known yet */
 void logs_look(int clear);                             /* storage.c: counts them; 1: all but this run's go first. On the page's thread, it does not wait */
+enum { DOORS = 4 };
+enum { DOOR_OFF, DOOR_ALONE, DOOR_OPEN, DOOR_WAS_REACHED, DOOR_WAS_NOT, DOOR_FAILED = -1 };      /* ALONE: it is open, and there is no address to try yet */
+extern volatile int door_state, door_hits, door_speed, door_at[DOORS];
+void door_end(void);                                   /* the app ends: what the check has set up goes first */
+void door_turn(int on);                                /* door.c: can an iPhone in the car's hotspot reach this unit? For ten minutes, on a thread of its own */
 void wireless_look(void);                              /* wireless.c: what this unit has that CarPlay without a cable would need, for the log */
 void stick_save(void);
 /* ---- video.c ---- */
