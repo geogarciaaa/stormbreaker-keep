@@ -168,6 +168,7 @@ public:
     else if (what == 32) carplay_choose_high(v);
     else if (what == 34) logs_look(1);
     else if (what == 35) door_turn(v);
+    else if (what >= 37 && what <= 39) { sound_choose(LOOK_TONE + what - 37, v); choices_save(); }
     else if (what == 36) { look_choose(LOOK_PLACE, v); choices_save(); }
     else if (what == 33) { look_choose(LOOK_PLAYER, v); choices_save(); }
     else if (what == 22) carplay_choose_direct(v);     /* 5 and 6 in Mjolnir */
@@ -187,7 +188,7 @@ public:
   /* what choices.c has read: the page's keys begin with it */
   void kept_choices()
   {
-    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT }, { "player", LOOK_PLAYER }, { "cardAt", LOOK_PLACE } };
+    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT }, { "player", LOOK_PLAYER }, { "cardAt", LOOK_PLACE }, { "tone", LOOK_TONE }, { "wide", LOOK_WIDE }, { "even", LOOK_EVEN } };
     for (unsigned i = 0; i < sizeof ONES / sizeof *ONES; i++) set(ONES[i].name, look_is(ONES[i].what));
   }
 
@@ -337,7 +338,7 @@ private:
     set("again", carplay_again);
 #endif
     set("high", carplay_high); set("highApart", fine_apart > 0); set("boot", boot_state); set("own", second_own()); set("logs", logs_size);
-    set("door", door_state); set("doorHits", door_hits); set("doorSpeed", door_speed);
+    set("sound", sound_state); set("door", door_state); set("doorHits", door_hits); set("doorSpeed", door_speed);
     { static const char *const AT[DOORS] = { "doorAt0", "doorAt1", "doorAt2", "doorAt3" }; for (int i = 0; i < DOORS; i++) set(AT[i], door_at[i]); }
     set("tileOn", tile_on());                          /* first: the two sizes are the tile's then, and not the size button's */
     set("resizing", resize_state); set("stick", stick_state); set("fills", resize_fills);

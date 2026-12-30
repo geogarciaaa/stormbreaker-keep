@@ -3,8 +3,8 @@
 #include "unit.h"
 
 #define CHOICES L"choices"
-enum { FORM = '1', ONES = 9, BYTES = 1 + ONES, PATH_ROOM = 300 };      /* FORM, and a digit for each of KEPT. Another version of it gets another first byte */
-static const int KEPT[ONES] = { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_DOCK, LOOK_NIGHT, LOOK_MENU, LOOK_ACCENT, LOOK_PLAYER, LOOK_PLACE };
+enum { FORM = '1', ONES = 12, BYTES = 1 + ONES, PATH_ROOM = 300 };      /* FORM, and a digit for each of KEPT. Another version of it gets another first byte */
+static const int KEPT[ONES] = { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_DOCK, LOOK_NIGHT, LOOK_MENU, LOOK_ACCENT, LOOK_PLAYER, LOOK_PLACE, LOOK_TONE, LOOK_WIDE, LOOK_EVEN };
 
 static const wchar_t *path(void) { static wchar_t is[PATH_ROOM]; if (!is[0]) wsprintfW(is, L"%s%s", g_data, CHOICES); return is; }
 void choices_save(void)                                /* on the page's thread */

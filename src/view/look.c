@@ -9,7 +9,7 @@ static volatile u32 changes;
 
 void look_choose(int what, int value)
 {
-  static const int MOST[LOOK_CHOICES] = { [LOOK_VIEW] = VIEWS - 1, [LOOK_ARRIVAL] = 1, [LOOK_COMPASS] = 1, [LOOK_LARGE] = 1, [LOOK_DOCK] = 2, [LOOK_FINGERS] = 1, [LOOK_SMOOTH] = 1, [LOOK_NIGHT] = 2, [LOOK_MENU] = 1, [LOOK_ACCENT] = 3, [LOOK_PLAYER] = 1, [LOOK_PLACE] = CARD_PLACES - 1 };
+  static const int MOST[LOOK_CHOICES] = { [LOOK_VIEW] = VIEWS - 1, [LOOK_ARRIVAL] = 1, [LOOK_COMPASS] = 1, [LOOK_LARGE] = 1, [LOOK_DOCK] = 2, [LOOK_FINGERS] = 1, [LOOK_SMOOTH] = 1, [LOOK_NIGHT] = 2, [LOOK_MENU] = 1, [LOOK_ACCENT] = 3, [LOOK_PLAYER] = 1, [LOOK_PLACE] = CARD_PLACES - 1, [LOOK_TONE] = 4, [LOOK_WIDE] = 2, [LOOK_EVEN] = 1 };
   if (what < 0 || what >= LOOK_CHOICES || value < 0 || value > MOST[what]) { LOGE("[look] there is no choice %d with %d", what, value); return; }
   is[what] = value;
   if (what < LOOK_NIGHT || what == LOOK_PLACE) changes++;                    /* the others are not in the address */

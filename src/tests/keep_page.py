@@ -35,6 +35,10 @@ for n, word in ((1, "Green"), (2, "Violet"), (3, "Ice"), (0, "Aurora")): command
 commands.clear(); tap("color2"); did("color: a tap on the one itself", (29, 2)); check("color: and it is so", label_is("accent") == "Color: Violet"); tap("color0"); commands.clear()
 tap("menuLight"); did("menu: light", (28, 1)); check("menu: light, all of it", root.property("menu") == 1 and label_is("menuLight") == "This menu: Light"); look("tab look, light"); tap("tabMap"); QTest.qWait(200); look("tab map, light")
 
+turn_to("even"); look("tab sound"); apart("tab sound", "tabs", "toneTitle", "tones", "wideTitle", "wides", "even", "soundSays"); check("sound: off", "exactly" in part("soundSays").property("text")); commands.clear()
+for n, c in (("tone1", (37, 1)), ("tone4", (37, 4)), ("tone0", (37, 0)), ("wide2", (38, 2)), ("wide0", (38, 0)), ("wide1", (38, 1)), ("even", (39, 1)), ("tone1", (37, 1))): tap(n); did("sound: " + n, c)
+for n, words in ((1, "Pause your music"), (2, "On."), (3, "waits"), (-1, "did not go well"), (-2, "does not work")): tell(sound=n); look("tab sound, %d" % n); check("sound: the page says so, %d" % n, words in part("soundSays").property("text") and edge("soundSays").bottom() < edge("box").bottom())
+tell(sound=0, tone=0, wide=0, even=0)
 turn_to("boot"); look("tab car"); apart("tab car", "tabs", "boot", "saveLogs", "stickSays"); commands.clear(); tap("boot"); did("start: a tap", (31, 1)); tell(boot=1); check("start: on", label_is("boot") == "Open with the car: on"); commands.clear(); tap("boot"); did("start: off", (31, 0))
 for n in (-1, 2, 0): tell(boot=n); check("start: %d is said, and it fits" % n, part("boot").property("sub") != "" and not free("boot") and label_is("boot").endswith("off"), (part("boot").property("sub"), free("boot")))
 for n in (1, 2, -1, -2): tell(stick=n); look("tab car, stick %d" % n); check("logs: %d is said" % n, part("stickSays").property("text") != "" and part("saveLogs").isEnabled() == (n != 1))

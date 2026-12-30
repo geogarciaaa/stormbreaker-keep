@@ -504,10 +504,9 @@ static int look(void)                                  /* 0: DiPO.exe is not the
   carplay_link = refused ? LINK_CLOSED : phone ? LINK_PHONE : LINK_READY;
   second_tick(GetTickCount());
   song_look(GetTickCount(), phone && !between);
-  if (resize_due()) {
-    const resize_car c = { dipo, client_dll(), peek, poke, wanted && full && is.session > DIPO_ALONE, carplay_covered, count.pictures, count.keys };
-    resize_look(&c);
-  }
+  const resize_car c = { dipo, client_dll(), peek, poke, wanted && full && is.session > DIPO_ALONE, carplay_covered, count.pictures, count.keys };
+  sound_look(&c);
+  if (resize_due()) resize_look(&c);
   if (is.session <= DIPO_WAITS || between) resize_both = 0;
   return 1;
 }
@@ -1582,7 +1581,7 @@ static DWORD worker(void *unused)
     if (!state && !video_opening) trials_left();
     else if (!taken && !video_opening && graph30_state() == G30_NONE) trial_ends(&direct, 0);      /* the camera or a call has the display, and the filters are gone: the ignition may go off next */
     if (ending) {                                      /* the unit's own CarPlay page comes next, perhaps: it needs the unit's size */
-      if (ready) resize_end();
+      if (ready) { const resize_car c = { dipo, client_dll(), peek, poke, 0, 0, 0, 0 }; resize_end(); sound_end(&c); }
       if (ready && look()) {                           /* also without an iPhone: the next one is told what is noted, and the unit's own player cannot show our size */
         u32 v[SIZE_WORDS], t[TOLD_WORDS];
         if (is.told && peek(is.told + TOLD_SIZE, t, sizeof t) && size_in(t, TOLD_WORDS) > AS_UNIT) set_told(AS_UNIT);
@@ -1623,7 +1622,7 @@ static DWORD worker(void *unused)
       }
       if (!look()) {
         LOGE("[car] DiPO.exe has ended");
-        resize_gone();
+        resize_gone(); sound_gone();
         calls = 0; taken = lent = 0; ready = 0; area_was[2] = 0; player_gets = ALL; carplay_link = LINK_NONE; carplay_size = 0; phone_as = AS_UNKNOWN; by_note = AS_UNIT; since_then = FINE; pausing = NO_PAUSE;      /* its handle stays open: the other thread may be using it */
         if (state) { state = 0; end_live(LIVE_NO); }
         continue;

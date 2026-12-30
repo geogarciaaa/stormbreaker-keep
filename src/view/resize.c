@@ -157,6 +157,7 @@ static int flush(u32 at, u32 bytes)
   return 0;
 }
 static outside windows(void) { return (outside){ car.peek, car.poke, room, give_back, flush }; }
+outside resize_outside(const resize_car *c) { car = *c; outside o = windows(); if (!find_windows()) o.room = 0; return o; }      /* for sound.c, on the same thread */
 
 /* ---- what our code has noted ---- */
 static int read_notes(inside *now) { return there && car.peek(there + NOTED, (u8 *)now + NOTED, NOTED_BYTES); }
@@ -608,6 +609,9 @@ static u32 seen_high(void) { return look_is(LOOK_PLAYER) ? PLAYER_Y - MAP_Y : MA
 static u32 safe_high;                                  /* what the map that is on has of that */
 #define FINE_APART L"map-high-apart"
 volatile int fine_apart = -1;                          /* see fine_ends; -1: not looked yet */
+#define APART_20 L"map-apart-20"
+#define APART_15 L"map-apart-15"
+static int apart_rate(void) { return carplay_marked(APART_15) ? RATE_USUAL : carplay_marked(APART_20) ? RATE_MORE : RATE_MOST; }
 static int begun_apart;                                /* the map that is on is small because of it */
 static int is_apart(void) { if (fine_apart < 0) fine_apart = carplay_marked(FINE_APART) != 0; return fine_apart; }
 static void size_map(void)
@@ -623,10 +627,11 @@ static void size_map(void)
   to->map_width = wide ? all_w : w; to->map_height = wide ? all_h : h;
   to->map_wide_mm = wide ? (MAP_WIDE_MM * all_w + w / 2) / w : MAP_WIDE_MM; to->map_high_mm = wide ? (MAP_HIGH_MM * all_h + h / 2) / h : MAP_HIGH_MM;      /* as many dots in a millimetre as before */
   rate_now = wide || map_rate <= RATE_MOST ? map_rate : RATE_USUAL;
+  if (begun_apart) rate_now = apart_rate();            /* by the processor, as fast as it can: it goes down by itself, see map_load */
   if (wide && fine && rate_now > RATE_CHIPS) rate_now = RATE_CHIPS;      /* two videos of 960 x 1088 with 60 a second each are all that a chip for 1920 x 1088 with 60 can do at most */
   strikes = 0;      /* not in between: an iPhone hears it when it connects, and one that was told of another number is not taken for ours */
   to->map_fps = !wide && ask_known ? MAP_FPS_KNOWN : (u32)rate_now;
-  map_told = (int)to->map_fps; map_now = map_best = map_chips = map_made = 0; dim_quick = wide && rate_now >= RATE_FULL;
+  map_told = (int)to->map_fps; map_now = map_best = map_chips = map_made = 0; dim_quick = wide && map_rate >= RATE_FULL;      /* with High resolution the iPhone is asked for 30, which is what it sends anyway; those in between are made here all the same */
   LOG("[map] the iPhone is to send %u x %u, %u a second, and to draw in %u,%u %ux%u of it", to->map_width, to->map_height, to->map_fps, x, y, w, h);
   gauge_part(wide ? area : none);
   if (wide) second_begin(area);
@@ -973,7 +978,7 @@ static void keep_rate(int rate)
   rate_is(rate);
   carplay_mark(RATE_20, map_rate == RATE_MORE); carplay_mark(RATE_25, map_rate == RATE_MOST); carplay_mark(RATE_30, map_rate == RATE_CHIPS); carplay_mark(RATE_60, map_rate == RATE_FULL);
 }
-void map_choose_rate(int rate) { ask_known = no_wide = 0; fine_apart = 0; carplay_mark(FINE_APART, 0); keep_rate(rate); LOG("[map] chosen: %d pictures a second, from the next time that the map is turned on", map_rate); }
+void map_choose_rate(int rate) { ask_known = no_wide = 0; fine_apart = 0; carplay_mark(FINE_APART, 0); carplay_mark(APART_20, 0); carplay_mark(APART_15, 0); keep_rate(rate); LOG("[map] chosen: %d pictures a second, from the next time that the map is turned on", map_rate); }
 void map_large(int on) { carplay_mark(LARGE_ON, on != 0); look_choose(LOOK_LARGE, on != 0); }
 void map_live(const rate_look *l)
 {
@@ -985,6 +990,12 @@ void map_live(const rate_look *l)
 }
 void map_load(const rate_look *l)                      /* on gauge.c's thread */
 {
+  if (begun_apart) {                                   /* with High resolution, by the processor: this has a speed of its own */
+    if (rate_now != apart_rate() || rate_now == RATE_USUAL || !rate_too_many(&strikes, rate_now, l)) return;
+    LOGE("[map] %d pictures a second beside High resolution were too many (%u came, %u shown, %u not drawn, late %u times): %d from the next time", rate_now, l->came, l->shown, l->passed, l->late, rate_below(rate_now));
+    carplay_mark(rate_now == RATE_MOST ? APART_20 : APART_15, 1);
+    return;
+  }
   if (rate_now == RATE_USUAL || map_rate != rate_now || !rate_too_many(&strikes, rate_now, l)) return;
   keep_rate(rate_below(rate_now));
   LOGE("[map] %d pictures a second were too many for this unit (%u came, %u shown%s, %u not drawn, late %u times, %u of %u ms waited for CarPlay): %d from the next time", rate_now, l->came, l->shown, l->chips ? " by the chips" : "", l->passed, l->late, l->yields, l->ms, map_rate);

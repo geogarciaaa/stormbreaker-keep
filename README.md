@@ -15,6 +15,7 @@ Nordlys (Norwegian for *northern lights*, called Storm Keep before 0.2.0) is a c
 | Driver map | Maps from your iPhone between the gauges | Yes |
 | Keep driver map on | The map starts with the app, and comes back by itself if it stops. Called "Start map with the car" before 0.6.0 | Not confirmed |
 | Open with the car | Since 0.6.0. The head unit opens Nordlys about 75 seconds after you start the car, with CarPlay and the driver map. Off at first | Not yet on a 3.0. The same way works in another app on a 3.2 |
+| Sound | Since 0.10.0. Tone, width and even volume for CarPlay's music | Not yet |
 | Page | Since 0.8.0. Four large tiles, one button for CarPlay, one status line, and settings in four tabs | Not yet |
 | Song on driver map | Since 0.7.0. Song, artist and time below the driver map | Yes |
 | Settings are kept | View, arrival time, compass, icon bar and light or dark stay as you left them after a restart. Since 0.4.0 | Not confirmed |
@@ -44,6 +45,12 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 **Map speed** and **Large text** count from the next time that you turn the driver map on *and* connect the iPhone again. **Smoother CarPlay** counts from the next time that you open CarPlay.
 
 ## What was changed
+
+**0.10.0** (on the branch `sound` only, no car has run it)
+- **Sound**, a new tab in the settings, for CarPlay's music only. **Tone**: Flat, Bass, Warm, Voice or Bright. **Width**: Off, Wide or Extra wide, which spreads what differs between left and right and adds a little room; voices in the middle and mono stay as they are. It is not real surround sound: CarPlay hands over two channels. **Even volume** brings loud and quiet parts closer.
+- All of it is off at first, and then nothing is changed. A limiter keeps it from clipping. Measured on a PC: noise and distortion at -93 dB, which is what 16 bits with dither can have.
+- Calls, Siri and the voice of the directions are not touched. If CarPlay ends soon after music has begun with it the first time, it goes off by itself.
+- **The driver map is faster with High resolution**: with both videos in the chip there are pictures in between again, and by the processor it begins with 25 a second, not 15. It goes down by itself if that is too much.
 
 **0.9.2** (on the branch `high-res` only, no car has run it)
 - **High resolution with the driver map, another way.** Until now the unit's video chip had to take both large videos, and in a car that brought no map. If it fails again, Nordlys leaves the chip to CarPlay alone and lets the processor draw the driver map, in the small picture with 15 a second, as it was before 0.4.0. High resolution stays on. Nordlys remembers that, until you choose a **Map speed** again.

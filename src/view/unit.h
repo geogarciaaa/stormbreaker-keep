@@ -147,6 +147,12 @@ int resize_due(void);                                  /* resize_look has someth
 int map_wide(void);                                    /* 1: the unit's decoder has the driver map, or is about to get it: both videos have one size then */
 int resize_placed(void);                               /* 1: an iPhone that connects now hears of all that is wanted, or nothing is */
 int resize_quick(void);                                /* and wants to do it often */
+enum { SOUND_OFF, SOUND_WAITS, SOUND_ON, SOUND_OTHER_KIND, SOUND_FAILED = -1, SOUND_OTHER = -2 };      /* WAITS: for music to begin; OTHER_KIND: what plays is not of a kind that it can work on; OTHER: another unit */
+extern volatile int sound_state;
+void sound_choose(int what, int value);                /* sound.c: LOOK_TONE, LOOK_WIDE or LOOK_EVEN, on the page's thread; the others on that of carplay.c */
+void sound_look(const resize_car *c);
+void sound_gone(void);
+void sound_end(const resize_car *c);
 void resize_look(const resize_car *c);                 /* on the thread of carplay.c, like the next two */
 void resize_glance(u32 pictures, u32 keys);            /* between two of these, whenever carplay.c goes round: right after a change it looks closer. The two are as in resize_car */
 int resize_stuck(void);                                /* 1, once: CarPlay's picture stands still, and its stream has to begin anew. On the thread of carplay.c, like resize_glance */
@@ -230,7 +236,7 @@ enum { MIX_ALL = 128 };
 enum { FADE_MS = 600, FADE_FROM = 40, FADE_STEP_MS = 50 };      /* from a light map to a dark one, and back, it goes softly: so long; how much lighter or darker, of 255, the whole picture has to be; and a step so often, also if the iPhone sends nothing new */
 void mix(u8 *to, const u8 *from, const u8 *with, int share, u32 n);
 /* ---- look.c: how the owner wants the iPhone's map to be ---- */
-enum { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_LARGE, LOOK_DOCK, LOOK_FINGERS, LOOK_SMOOTH, LOOK_NIGHT, LOOK_MENU, LOOK_ACCENT, LOOK_PLAYER, LOOK_PLACE, LOOK_CHOICES };      /* FINGERS: a second finger is passed on, for a pinch: from the iPhone's next connection on, while one of the functions is on. The first three count at once, LARGE from the next map test on, DOCK from the next test with the size on: where CarPlay has its dock, DOCK_ in resize/inside30.h */
+enum { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_LARGE, LOOK_DOCK, LOOK_FINGERS, LOOK_SMOOTH, LOOK_NIGHT, LOOK_MENU, LOOK_ACCENT, LOOK_PLAYER, LOOK_PLACE, LOOK_TONE, LOOK_WIDE, LOOK_EVEN, LOOK_CHOICES };      /* FINGERS: a second finger is passed on, for a pinch: from the iPhone's next connection on, while one of the functions is on. The first three count at once, LARGE from the next map test on, DOCK from the next test with the size on: where CarPlay has its dock, DOCK_ in resize/inside30.h */
 enum { CARD_AUTO, CARD_TOP, CARD_LEFT, CARD_RIGHT, CARD_PLACES };      /* where the iPhone puts the next turn and the arrival time */
 enum { VIEW_BOTH, VIEW_MAP, VIEW_TURN, VIEWS };        /* the map with the next turn, the map alone, the next turn alone */
 void look_choose(int what, int value);                 /* from the page */

@@ -68,6 +68,10 @@ Item {
     property int accent: 0                        // which colours, see Theme.js
     property var c: T.colours(menu === 1, accent)
     property int stick: 0                         // the logs, view/stick.c. 0: nothing, 1: they are being saved, 2: they are on the stick, -1: there is none, -2: it did not go well
+    property int tone: 0                         // the sound of CarPlay's music, view/sound.c: 0 flat, 1 bass, 2 warm, 3 clear voice, 4 bright
+    property int wide: 0                         // 0 off, 1 wide, 2 extra wide
+    property int even: 0
+    property int sound: 0                        // 0 off, 1 waits for music, 2 on, 3 what plays is of another kind, -1 it did not go well, -2 not on this unit
     property int door: 0                         // the wireless check, see view/door.c: 1 open, no address yet; 2 open; 3 and 4 over, reached or not; -1 it could not be opened
     property int doorHits: 0
     property int doorSpeed: 0                    // in tenths of a million bits a second
@@ -398,8 +402,8 @@ Item {
                 Choice {
                     objectName: "tabs"
                     x: 36; y: 98; width: parent.width - 72; height: 64; size: 26
-                    words: ["Map", "CarPlay", "Look", "Car"]; names: ["tabMap", "tabCarPlay", "tabLook", "tabCar"]; at: plane.tab
-                    onChosen: plane.tab = which
+                    words: ["Map", "CarPlay", "Sound", "Look", "Car"]; names: ["tabMap", "tabCarPlay", "tabSound", "tabLook", "tabCar"]; at: [0, 1, 3, 4, 2][plane.tab]             // the Sound came last, so it has the last number
+                    onChosen: plane.tab = [0, 1, 4, 2, 3][which]
                 }
                 Column {                          // the driver map
                     objectName: "tabPage0"
@@ -538,6 +542,42 @@ Item {
                                 MouseArea { anchors.fill: parent; onClicked: { plane.accent = index; plane.command(29, index) } }
                             }
                         }
+                    }
+                }
+                Column {                          // the sound of CarPlay's music
+                    objectName: "tabPage4"
+                    visible: plane.tab === 4
+                    x: 36; y: 190; width: parent.width - 72
+                    Words { objectName: "toneTitle"; text: "Tone"; color: plane.c.text; font.pixelSize: 28 }
+                    Item { width: 1; height: 10 }
+                    Choice {
+                        objectName: "tones"
+                        width: parent.width; height: 64; size: 24
+                        words: ["Flat", "Bass", "Warm", "Voice", "Bright"]; names: ["tone0", "tone1", "tone2", "tone3", "tone4"]; at: plane.tone
+                        onChosen: { plane.tone = which; plane.command(37, which) }
+                    }
+                    Item { width: 1; height: 26 }
+                    Words { objectName: "wideTitle"; text: "Width"; color: plane.c.text; font.pixelSize: 28 }
+                    Item { width: 1; height: 10 }
+                    Choice {
+                        objectName: "wides"
+                        width: parent.width; height: 64; size: 24
+                        words: ["Off", "Wide", "Extra wide"]; names: ["wide0", "wide1", "wide2"]; at: plane.wide
+                        onChosen: { plane.wide = which; plane.command(38, which) }
+                    }
+                    Item { width: 1; height: 22 }
+                    Option {
+                        objectName: "even"
+                        width: parent.width; height: 80; title: "Even volume"; sub: "Brings loud and quiet parts closer"; on: plane.even === 1; lastOne: true
+                        onTapped: { plane.even = plane.even ? 0 : 1; plane.command(39, plane.even) }
+                    }
+                    Item { width: 1; height: 14 }
+                    Words {
+                        objectName: "soundSays"
+                        width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 24; color: plane.sound === 2 ? plane.c.text : plane.c.text2
+                        text: plane.sound === -2 ? "This does not work with your head unit's software." : plane.sound === -1 ? "It did not go well, so it is off. Choose something to try again."
+                            : plane.sound === 1 ? "Ready. Pause your music, and play it again after 10 seconds." : plane.sound === 2 ? "On. It changes CarPlay's music only, not calls, Siri or directions."
+                            : plane.sound === 3 ? "It waits for music. What plays now is left as it is." : "Off. CarPlay's music plays exactly as your iPhone sends it."
                     }
                 }
                 Column {                          // the car, and the logs
