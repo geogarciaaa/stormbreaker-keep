@@ -45,7 +45,11 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
-**0.9.0** (on the branch `wireless` only, no car has run it)
+**0.9.1** (on the branch `arrival-time` only, no car has run it)
+- **Arrival time and miles**: they were not there in a car, with the song line at the very bottom either, so it did not cover them. Until now the iPhone was told to put the turn at the top. Now iOS finds the place, as in klusekP's SensusCarPlay, and a little more room is free for it. **Turn and arrival** in the tab **Map** changes that at once: Automatic, Top, Left or Right.
+- **High resolution and the driver map**: in a car the map did not come with it, with 0.9.0 either. Now the map gets 30 pictures a second with it, not 60, which is less work for the video chip. If the map does not come within 25 seconds after CarPlay, High resolution goes off by itself, and the map comes in the usual size.
+
+**0.9.0** (on the branch `wireless` only. In a car the song line is at its new place)
 - **Wireless check**, in the tab **Car**. CarPlay without a cable does not work yet. This finds out whether it can: for ten minutes Nordlys has a small page that you open in Safari on the iPhone, over the car's own Wi-Fi hotspot. If the page opens, the hotspot lets the iPhone through to the head unit, and the page measures how fast.
 - It tries the addresses that the unit has, and one of its own. On a 3.2 a computer got through while the car had its internet over Bluetooth, and an iPhone did not (klusekP). That was the iPhone that gave the internet, and the address was one of its own network. The extra address is in nobody's network.
 - Afterwards the firewall's rule, the address and the page are gone. The firewall's structures are from klusekP's SensusCarPlay (GPL-3.0).

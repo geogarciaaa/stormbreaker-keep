@@ -45,6 +45,7 @@ Item {
     // How the map from the iPhone is to be, view/look.c. view: 0 the map with the next turn, 1 the map, 2 the next turn. largeMap and dock count from the next time that the map is turned on
     property int view: 0
     property bool arrival: true
+    property int cardAt: 0                       // where the iPhone puts the next turn and the arrival time: 0 it finds a place, 1 top, 2 left, 3 right
     property bool compass: false
     property bool largeMap: false
     property int night: 0                         // CarPlay and the driver map are light or dark. 0: as the car says, 1: always light, 2: always dark
@@ -403,7 +404,7 @@ Item {
                     objectName: "tabPage0"
                     visible: plane.tab === 0
                     x: 36; y: 176; width: parent.width - 72
-                    Preview { objectName: "preview"; width: parent.width; height: 160 }
+                    Preview { objectName: "preview"; width: parent.width; height: 136 }
                     Item { width: 1; height: 6 }
                     Option {
                         objectName: "mapKeep"
@@ -428,22 +429,27 @@ Item {
                     }
                     Option {                      // these four count at once
                         objectName: "view"
-                        width: parent.width; height: 60; title: "Driver map shows"; value: plane.view === 0 ? "Map and turn" : plane.view === 1 ? "Map only" : "Turn only"
+                        width: parent.width; height: 54; title: "Driver map shows"; value: plane.view === 0 ? "Map and turn" : plane.view === 1 ? "Map only" : "Turn only"
                         onTapped: { plane.view = (plane.view + 1) % 3; plane.command(15, plane.view) }
                     }
                     Option {
+                        objectName: "cardAt"
+                        width: parent.width; height: 54; title: "Turn and arrival"; value: ["Automatic", "Top", "Left", "Right"][plane.cardAt]
+                        onTapped: { plane.cardAt = (plane.cardAt + 1) % 4; plane.command(36, plane.cardAt) }
+                    }
+                    Option {
                         objectName: "arrival"
-                        width: parent.width; height: 60; title: "Arrival time"; on: plane.arrival
+                        width: parent.width; height: 54; title: "Arrival time"; on: plane.arrival
                         onTapped: { plane.arrival = !plane.arrival; plane.command(16, plane.arrival ? 1 : 0) }
                     }
                     Option {
                         objectName: "compass"
-                        width: parent.width; height: 60; title: "Compass"; on: plane.compass
+                        width: parent.width; height: 54; title: "Compass"; on: plane.compass
                         onTapped: { plane.compass = !plane.compass; plane.command(17, plane.compass ? 1 : 0) }
                     }
                     Option {                      // view/player.c. It counts at once; the iPhone hears at its next connection to leave the place free
                         objectName: "player"
-                        width: parent.width; height: 60; title: "Song line"; on: plane.player
+                        width: parent.width; height: 54; title: "Song line"; on: plane.player
                         onTapped: plane.sing()
                     }
                     Option {
@@ -460,7 +466,7 @@ Item {
                         objectName: "high"
                         visible: plane.high >= 0
                         width: parent.width; height: 80; title: "High resolution"; on: plane.high === 1; enabled: plane.calm
-                        sub: plane.high === 2 ? "It did not go well. Tap to try again" : "Finer, with more room"
+                        sub: plane.high === 3 ? "Off: your driver map did not come with it" : plane.high === 2 ? "It did not go well. Tap to try again" : "Finer, with more room"
                         onTapped: plane.command(32, plane.high === 1 ? 0 : 1)
                     }
                     Option {                      // view/direct.c, which is called Solvind: the solar wind, which makes the northern lights. Mjolnir's name for it is Odinforce

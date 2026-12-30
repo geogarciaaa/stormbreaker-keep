@@ -604,7 +604,7 @@ static void want_whole(u32 t) { map.whole_at = t | 1; gauge_ask_now = 0; tell_ou
 static struct { u32 hidden_at, back_at, pictures; int on, never, asks; } pause;      /* on: the iPhone has been told to stop drawing its map; never: that ended its stream; asks: nothing came after the pause */
 static u32 look_told;                                  /* which of the owner's choices our code in DiPO.exe has; counted from 1 */
 static int no_wide;                     /* no map has come from an iPhone that was told of the large picture, or of so many: the next test asks in another way */
-static u32 seen_high(void) { return look_is(LOOK_PLAYER) ? PLAYER_Y - MAP_Y - 4 : MAP_SEEN_H; }      /* the song has its line below it */
+static u32 seen_high(void) { return look_is(LOOK_PLAYER) ? PLAYER_Y - MAP_Y : MAP_SEEN_H; }      /* the song has its line below it */
 static u32 safe_high;                                  /* what the map that is on has of that */
 static void size_map(void)
 {
@@ -618,6 +618,7 @@ static void size_map(void)
   to->map_width = wide ? all_w : w; to->map_height = wide ? all_h : h;
   to->map_wide_mm = wide ? (MAP_WIDE_MM * all_w + w / 2) / w : MAP_WIDE_MM; to->map_high_mm = wide ? (MAP_HIGH_MM * all_h + h / 2) / h : MAP_HIGH_MM;      /* as many dots in a millimetre as before */
   rate_now = wide || map_rate <= RATE_MOST ? map_rate : RATE_USUAL;
+  if (wide && fine && rate_now > RATE_CHIPS) rate_now = RATE_CHIPS;      /* two videos of 960 x 1088 with 60 a second each are all that a chip for 1920 x 1088 with 60 can do at most */
   strikes = 0;      /* not in between: an iPhone hears it when it connects, and one that was told of another number is not taken for ours */
   to->map_fps = !wide && ask_known ? MAP_FPS_KNOWN : (u32)rate_now;
   map_told = (int)to->map_fps; map_now = map_best = map_chips = map_made = 0; dim_quick = wide && rate_now >= RATE_FULL;
@@ -629,8 +630,10 @@ static void size_map(void)
  * soon as they hear of a second screen, and come back, again and again (the same, 78). Then CarPlay would never be there. So after some that ended early, without a picture of the map, it is not offered any more */
 enum { DROPS_MOST = 3, DROPPED_MS = 25000 };
 static struct { u32 sessions, since; int running, drops; } link;
+static struct { u32 dark_since; int well; } finer;                 /* see fine_ends */
 static void map_begin(void)
 {
+  memset(&finer, 0, sizeof finer);
   memset(&map, 0, sizeof map); memset(&pause, 0, sizeof pause); memset(&link, 0, sizeof link); link.running = was.session != 0; link.sessions = was.sessions; link.since = GetTickCount() - DROPPED_MS;
   look_told = 0;
   keep_begin(&keeps); proven = 0;
@@ -715,7 +718,7 @@ static void log_map(u32 t, const char *what)
 #define CARD "/instructioncard"
 #define ONLY_MAP "/map?"
 enum { BRIDGE_MS = 700 };
-static const char BRIDGE[] = "maps:/car/instrumentcluster" ONLY_MAP "showETA=yes&maneuverLayout=topAligned";
+static const char BRIDGE[] = "maps:/car/instrumentcluster" ONLY_MAP "showETA=yes";
 static int has_text(const char *in, const char *what) { for (; *in; in++) { int k = 0; while (what[k] && in[k] == what[k]) k++; if (!what[k]) return 1; } return 0; }
 static int tell_show(void) { return tell_ours((u32)offsetof(inside, show_wanted), 1, "that the map is to be drawn"); }
 static void tell_look(const inside *n, int streams)    /* what the owner wants to see on the map: the address goes to where nobody reads, and then that one counts. An iPhone that connects later hears it first of all */
@@ -816,6 +819,23 @@ static void show_map(const inside *n, int offered, u32 t)      /* what gauge.c s
   if (map.pictures && !gauge_shown && since(map.first_at, t) >= MAP_COMES_MS && gauge_state >= 0) { LOGE("[map] a minute of pictures, and none could be shown"); map_failed(GAUGE_NO_DECODER, t); }
   else if (gauge_state < 0) map_failed(gauge_state, t);
 }
+/* The map was lost with High resolution in a car, with 0.7.0 and with 0.9.0 (29 December 2026). Why is not known. The map counts more: if it does not come with the finer picture, that one is given up, and the map begins anew in the usual size */
+enum { FINE_MS = 25000 };
+static int fine_ends(int offered, u32 t)               /* 1: it was given up just now */
+{
+  const char *why = 0;
+  if (want[MAP_TEST].map_width != HIGH_W || carplay_high != HIGH_ON) { memset(&finer, 0, sizeof finer); return 0; }
+  if (!second_may()) why = "the chips do not draw the driver map beside it";
+  else if (gauge_state == GAUGE_SHOWS && !pause.on) { finer.well = 1; finer.dark_since = 0; }
+  else if (finer.well || !offered || !map.shown_at || pause.on || gauge_hidden || carplay_live != LIVE_YES) finer.dark_since = 0;
+  else if (!finer.dark_since) finer.dark_since = t | 1;
+  else if (since(finer.dark_since, t) >= FINE_MS) why = "CarPlay is there, and the driver map does not come beside it";
+  if (!why) return 0;
+  LOGE("[map] High resolution goes off. The map: offered %u times, asked for %u times, came %u, ended %u; %u pictures, gauge %d, chips %d", was.maps_offered, was.asked, was.came, was.ended, map.pictures, gauge_state, second_state());
+  memset(&finer, 0, sizeof finer);
+  carplay_high_no_map(why);
+  return 1;
+}
 static void follow_map(u32 t)
 {
   static inside now;
@@ -831,6 +851,7 @@ static void follow_map(u32 t)
   if (knows && (now.session || now.infos != was.infos)) told = 1;
   see_icon(&now);
   was = now;
+  if (fine_ends(offered, t)) return;
   if (dropped(&now, t)) return;
   if (no_picture(t, offered, &now)) return;
   if (keeps.waits) { map_waits(&now, offered, t); return; }

@@ -168,6 +168,7 @@ public:
     else if (what == 32) carplay_choose_high(v);
     else if (what == 34) logs_look(1);
     else if (what == 35) door_turn(v);
+    else if (what == 36) { look_choose(LOOK_PLACE, v); choices_save(); }
     else if (what == 33) { look_choose(LOOK_PLAYER, v); choices_save(); }
     else if (what == 22) carplay_choose_direct(v);     /* 5 and 6 in Mjolnir */
     else if (what == 25) pinch_turn(v);
@@ -186,7 +187,7 @@ public:
   /* what choices.c has read: the page's keys begin with it */
   void kept_choices()
   {
-    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT }, { "player", LOOK_PLAYER } };
+    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT }, { "player", LOOK_PLAYER }, { "cardAt", LOOK_PLACE } };
     for (unsigned i = 0; i < sizeof ONES / sizeof *ONES; i++) set(ONES[i].name, look_is(ONES[i].what));
   }
 

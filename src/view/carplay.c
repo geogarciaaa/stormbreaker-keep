@@ -1038,13 +1038,15 @@ static void high_is(int as, int says)
   if (!ending && (carplay_size == 1 || carplay_size == 2)) new_size = 1;      /* only if ours is wanted at all, see careful */
   if (!since_then && !careful) rejoins = unit->rejoin && (is.session <= DIPO_ALONE || (!needs_cable() && rejoin_known()));      /* a connected iPhone gets it without the cable */
 }
-static void high_off(const char *why)
+static void high_ends(const char *why, int says)
 {
   LOGE("[car] %s: from the next connection on the iPhone is asked for the usual one again", why);
   DeleteFileW(kept(HIGH)); DeleteFileW(kept(high.well));      /* so another tap is a trial again */
   trial_ends(&high, 0);
-  high_is(AS_USUAL, HIGH_FAILED);
+  high_is(AS_USUAL, says);
 }
+static void high_off(const char *why) { high_ends(why, HIGH_FAILED); }
+void carplay_high_no_map(const char *why) { high_ends(why, HIGH_NO_MAP); }
 /* 0.1.20 had a trial of its own for more than 30 of the finer pictures a second. It went well in a car (28 Dec: 52 came, none piled up), so its marks only lie about. */
 static const wchar_t *const old_marks[] = { L"high60-try", L"high60-ok", L"high60-died", L"high-30" };
 static void high_tidy(void) { for (u32 i = 0; i < sizeof old_marks / sizeof *old_marks; i++) if (there(old_marks[i])) DeleteFileW(kept(old_marks[i])); }

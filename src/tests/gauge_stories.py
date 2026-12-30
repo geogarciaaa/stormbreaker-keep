@@ -337,22 +337,22 @@ def gaugezoom():
 
 
 told_of = lambda what, since=0: [c[2]["params"].get("url", True) for c in lib.phone.commands[since:] if c[2]["type"] == what]
-FIRST_URL = "maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topAligned"
+FIRST_URL = "maps:/car/instrumentcluster?showETA=yes"
 
 
 def gaugelook():
     """what is on the map: the page's three keys. Each counts at once; and the next iPhone hears the last choice first of all"""
     map_shows(); check("at first: the map with the next turn, and the arrival time", told_of("showUI") == [FIRST_URL] == [Phone.told[-1]["displays"][1]["initialURL"]], told_of("showUI")); n = len(lib.phone.commands)
-    for what, value, url in ((15, 2, "/instructioncard?showETA=yes&maneuverLayout=topAligned"), (15, 1, "/map?showETA=yes&maneuverLayout=topAligned"), (16, 0, "/map?showETA=no&maneuverLayout=topAligned"), (17, 1, "/map?showETA=no&maneuverLayout=topAligned&showCompass=yes")):
+    for what, value, url in ((15, 2, "/instructioncard?showETA=yes"), (15, 1, "/map?showETA=yes"), (16, 0, "/map?showETA=no"), (17, 1, "/map?showETA=no&showCompass=yes")):
         press(what, value); advance(700); check("told once, and nothing else is asked for: " + url, [c[2]["params"].get("url") for c in lib.phone.commands[n:]] == ["maps:/car/instrumentcluster" + url], lib.phone.commands[n:]); n = len(lib.phone.commands)
     press(17, 1); advance(700); check("the same again: nothing is told", len(lib.phone.commands) == n); press(15, 7); press(15, -1); advance(700); check("a choice that there is not: nothing", len(lib.phone.commands) == n and the_log().count("[look] there is no choice") == 2, the_log()[-600:]); expected_errors.add(STORY)
-    check("the map goes on", map_state() == MAP_SHOWS and is_map(), props); Map.on = False; unplug(); advance(1500); press(15, 2); advance(500); connect(); check("connected again", on_screen(), props); check("the next connection begins with the last choice", Phone.told[-1]["displays"][1]["initialURL"] == "maps:/car/instrumentcluster/instructioncard?showETA=no&maneuverLayout=topAligned&showCompass=yes", Phone.told[-1]["displays"][1])
+    check("the map goes on", map_state() == MAP_SHOWS and is_map(), props); Map.on = False; unplug(); advance(1500); press(15, 2); advance(500); connect(); check("connected again", on_screen(), props); check("the next connection begins with the last choice", Phone.told[-1]["displays"][1]["initialURL"] == "maps:/car/instrumentcluster/instructioncard?showETA=no&showCompass=yes", Phone.told[-1]["displays"][1])
     map_opens(); check("and has it", until(lambda: map_state() == MAP_SHOWS, 4000) and set(told_of("showUI")) == {Phone.told[-1]["displays"][1]["initialURL"]}, told_of("showUI")); map_tap(0); until(given_back, 1500); Map.on = False; unplug(); advance(1000); map_tap(); connect(); check("another test: the picture comes", on_screen(), props); advance(300); check("AND IT BEGINS WITH THE LAST CHOICE, TOO", "/instructioncard?showETA=no" in Phone.told[-1]["displays"][1]["initialURL"], Phone.told[-1]["displays"][1]); quits(); check("all is the car's own", given_back()); around()
 
 
 def gaugelookbefore():
     """chosen before the test begins"""
-    begins(); press(15, 1); press(17, 1); map_tap(); connect(); check("the picture comes", on_screen(), props); advance(300); check("the iPhone hears it when it connects", Phone.told[-1]["displays"][1]["initialURL"] == "maps:/car/instrumentcluster/map?showETA=yes&maneuverLayout=topAligned&showCompass=yes", Phone.told[-1]["displays"][1])
+    begins(); press(15, 1); press(17, 1); map_tap(); connect(); check("the picture comes", on_screen(), props); advance(300); check("the iPhone hears it when it connects", Phone.told[-1]["displays"][1]["initialURL"] == "maps:/car/instrumentcluster/map?showETA=yes&showCompass=yes", Phone.told[-1]["displays"][1])
     map_opens(); check("the map is there", until(lambda: map_state() == MAP_SHOWS, 4000) and is_map(), props); check("told once more, as always", len(told_of("showUI")) == 1, told_of("showUI")); Map.on = False; quits(); around()
 
 
@@ -424,7 +424,7 @@ def gaugepausesilent():
 
 def gaugepauselook():
     """another choice during the pause: it counts at its end"""
-    paused(); n = len(lib.phone.commands); press(15, 2); advance(2000); check("nothing is told yet", len(lib.phone.commands) == n, lib.phone.commands[n:]); shows_again(); check("then the iPhone hears it, once", until(lambda: len(lib.phone.commands) > n, 1500) and (advance(700) or told_of("showUI", n) == ["maps:/car/instrumentcluster/instructioncard?showETA=yes&maneuverLayout=topAligned"]), lib.phone.commands[n:]); quits(); around()
+    paused(); n = len(lib.phone.commands); press(15, 2); advance(2000); check("nothing is told yet", len(lib.phone.commands) == n, lib.phone.commands[n:]); shows_again(); check("then the iPhone hears it, once", until(lambda: len(lib.phone.commands) > n, 1500) and (advance(700) or told_of("showUI", n) == ["maps:/car/instrumentcluster/instructioncard?showETA=yes"]), lib.phone.commands[n:]); quits(); around()
 
 
 def gaugepausestop():
@@ -520,7 +520,7 @@ def gaugemenu():
     """as the owner does it: the home button, back to the page, and there the keys for the map, while CarPlay is not on the screen"""
     map_shows(); place(3); press(2, 0); advance(2000); place(4); advance(1000); check("the page is there, and the map stays", props["live"] < 1 and map_state() == MAP_SHOWS and is_map(), props); n, sent = len(lib.phone.commands), Map.sent
     press(14, 1); advance(500); press(15, 1); advance(700); press(17, 1); advance(700); told = [(c[2]["type"], c[2]["params"].get("url")) for c in lib.phone.commands[n:]]
-    check("EACH KEY COUNTS", told == [("changeMapZoomLevel", None), ("showUI", "maps:/car/instrumentcluster/map?showETA=yes&maneuverLayout=topAligned"), ("showUI", "maps:/car/instrumentcluster/map?showETA=yes&maneuverLayout=topAligned&showCompass=yes")], told)
+    check("EACH KEY COUNTS", told == [("changeMapZoomLevel", None), ("showUI", "maps:/car/instrumentcluster/map?showETA=yes"), ("showUI", "maps:/car/instrumentcluster/map?showETA=yes&showCompass=yes")], told)
     check("and the map goes on", map_state() == MAP_SHOWS and is_map() and Map.sent > sent + 20, (props, Map.sent)); press(2, 1); check("CarPlay again, from there", on_screen() and is_map(), props); place(3); press(2, 0); advance(1500); place(4); advance(1000); map_tap(0); check("and the end", until(given_back, 1500) and until(lambda: map_state() == MAP_OVER, 1000), props); Map.on = False; quits(); around()
 
 
@@ -649,7 +649,7 @@ def begins_with(choices, *marks):
 def gaugekept():
     """it was on when the app ended, and some other things were chosen: all of that is so again, without a tap"""
     begins_with("11101020"); check("it is on by itself, and waits for the iPhone", map_state() == WAITS, props); check("the page's keys show what is on, and it says what to do", [int(props[k]) for k in ("view", "arrival", "compass", "largeMap", "dock", "smooth", "last")] == [1, 0, 1, 0, 2, 0, 1], props); check("a mark is there from the start", marks_there() == (True, False), marks_there()); advance(21000); check("and goes, as it waits well", marks_there() == (False, False), marks_there())
-    connect(); check("CarPlay is there", on_screen(), props); advance(300); told = Phone.told[-1]["displays"]; check("the iPhone is told of it as it was chosen", told[1]["initialURL"] == "maps:/car/instrumentcluster/map?showETA=no&maneuverLayout=topAlignedYes&showCompass=yes".replace("Yes", "") and told[1]["widthPixels"] == 640, told); check("a mark is there while it is new", marks_there() == (True, False), marks_there()); map_opens()
+    connect(); check("CarPlay is there", on_screen(), props); advance(300); told = Phone.told[-1]["displays"]; check("the iPhone is told of it as it was chosen", told[1]["initialURL"] == "maps:/car/instrumentcluster/map?showETA=noYes&showCompass=yes".replace("Yes", "") and told[1]["widthPixels"] == 640, told); check("a mark is there while it is new", marks_there() == (True, False), marks_there()); map_opens()
     check("the map is there", until(lambda: map_state() == MAP_SHOWS, 4000) and is_map(), props); check("the mark goes after a minute", until(lambda: marks_there() == (False, False), 61000) and map_state() == MAP_SHOWS, marks_there()); check("nothing was written meanwhile", chosen() == "11101020", chosen()); press(11, 0); check("a tap turns it off, for the next start as well", until(lambda: map_state() == MAP_OVER, 1000) and chosen() == "10101020", chosen()); Map.on = False; quits(); around()
 
 

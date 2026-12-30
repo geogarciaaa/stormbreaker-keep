@@ -9,16 +9,20 @@ static volatile u32 changes;
 
 void look_choose(int what, int value)
 {
-  static const int MOST[LOOK_CHOICES] = { [LOOK_VIEW] = VIEWS - 1, [LOOK_ARRIVAL] = 1, [LOOK_COMPASS] = 1, [LOOK_LARGE] = 1, [LOOK_DOCK] = 2, [LOOK_FINGERS] = 1, [LOOK_SMOOTH] = 1, [LOOK_NIGHT] = 2, [LOOK_MENU] = 1, [LOOK_ACCENT] = 3, [LOOK_PLAYER] = 1 };
+  static const int MOST[LOOK_CHOICES] = { [LOOK_VIEW] = VIEWS - 1, [LOOK_ARRIVAL] = 1, [LOOK_COMPASS] = 1, [LOOK_LARGE] = 1, [LOOK_DOCK] = 2, [LOOK_FINGERS] = 1, [LOOK_SMOOTH] = 1, [LOOK_NIGHT] = 2, [LOOK_MENU] = 1, [LOOK_ACCENT] = 3, [LOOK_PLAYER] = 1, [LOOK_PLACE] = CARD_PLACES - 1 };
   if (what < 0 || what >= LOOK_CHOICES || value < 0 || value > MOST[what]) { LOGE("[look] there is no choice %d with %d", what, value); return; }
   is[what] = value;
-  if (what < LOOK_NIGHT) changes++;                    /* the others are not in the address */
-  LOG("[look] view %d, arrival time %d, compass %d, large %d; CarPlay's dock %d, two fingers %d; smooth %d; night %d", is[LOOK_VIEW], is[LOOK_ARRIVAL], is[LOOK_COMPASS], is[LOOK_LARGE], is[LOOK_DOCK], is[LOOK_FINGERS], is[LOOK_SMOOTH], is[LOOK_NIGHT]);
+  if (what < LOOK_NIGHT || what == LOOK_PLACE) changes++;                    /* the others are not in the address */
+  LOG("[look] view %d, arrival time %d, compass %d, large %d, card %d; CarPlay's dock %d, two fingers %d; smooth %d; night %d", is[LOOK_VIEW], is[LOOK_ARRIVAL], is[LOOK_COMPASS], is[LOOK_LARGE], is[LOOK_PLACE], is[LOOK_DOCK], is[LOOK_FINGERS], is[LOOK_SMOOTH], is[LOOK_NIGHT]);
 }
 int look_is(int what) { return is[what]; }
 u32 look_changes(void) { return changes; }
+/* AUTO: no place is named, and iOS finds one. It was topAligned until 0.9.0, and in a car there was never an arrival time beside the turn (29 December 2026, twice). SensusCarPlay names none on the same display (src/session.h). What iOS then
+ * wants is known from mib2q-carplay-rgi, for other apps than Apple Maps: 0.3 of what is free has to be higher than 115 dots of 0.153 mm, else nothing at all is shown. That is 98 of ours, so 327 have to be free, see PLAYER_Y and seen_high().
+ * LEFT and RIGHT have a column at one side, with both in it */
 void look_text(char *to, int room)
 {
+  static const char *const PLACE[CARD_PLACES] = { [CARD_AUTO] = "", [CARD_TOP] = "&maneuverLayout=topAligned", [CARD_LEFT] = "&maneuverLayout=leftAligned", [CARD_RIGHT] = "&maneuverLayout=rightAligned" };
   static const char *const WHERE[VIEWS] = { [VIEW_BOTH] = "", [VIEW_MAP] = "/map", [VIEW_TURN] = "/instructioncard" };
-  fmt(to, room, "maps:/car/instrumentcluster%s?showETA=%s&maneuverLayout=topAligned%s", WHERE[is[LOOK_VIEW]], is[LOOK_ARRIVAL] ? "yes" : "no", is[LOOK_COMPASS] ? "&showCompass=yes" : "");
+  fmt(to, room, "maps:/car/instrumentcluster%s?showETA=%s%s%s", WHERE[is[LOOK_VIEW]], is[LOOK_ARRIVAL] ? "yes" : "no", PLACE[is[LOOK_PLACE]], is[LOOK_COMPASS] ? "&showCompass=yes" : "");
 }

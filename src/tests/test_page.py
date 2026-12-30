@@ -94,7 +94,7 @@ def look(name):
 
 
 TABS = {"high": 1, "direct": 1, "pinch": 1, "tile": 1, "dock": 1, "readout": 1, "night": 2, "menuLight": 2, "accent": 2, "boot": 3, "clearLogs": 3, "wireless": 3, "saveLogs": 3, "stickSays": 3}
-TABS.update({n: 0 for n in ("mapKeep", "rate25", "rate30", "rate60", "view", "arrival", "compass", "player", "largeMap")})
+TABS.update({n: 0 for n in ("mapKeep", "rate25", "rate30", "rate60", "view", "cardAt", "arrival", "compass", "player", "largeMap")})
 
 
 def turn_to(name):
