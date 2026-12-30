@@ -41,7 +41,7 @@ jobs:
           set -o pipefail
           V=$(sed -n 's/^VersionName *= *\([^ ;]*\).*/\1/p' src/nordlys/app.conf)
           if [ -f "packages/0x000000ED-$V.zip" ]; then echo "$V is there already: nothing new to publish"; else
-          python /tmp/store/tools/repo-tool.py add . src/nordlys/build/pkg --name "Nordlys" --version "$V" --author "nis057489 and contributors; page: Nordlys" --ihu 3.1,3.2 --icon src/nordlys/build/pkg/icon.png --summary "First version for the IHU 3.2: CarPlay in full view, and iPhone Maps on the driver display. No car has run it yet. On an IHU 3.1 it only shows a number and changes nothing. Test it while parked." 2>&1 | tee /tmp/logs/package.txt
+          python /tmp/store/tools/repo-tool.py add . --forget src/nordlys/build/pkg --name "Nordlys" --version "$V" --author "nis057489 and contributors; page: Nordlys" --ihu 3.1,3.2 --icon src/nordlys/build/pkg/icon.png --summary "First version for the IHU 3.2: CarPlay in full view, and iPhone Maps on the driver display. No car has run it yet. On an IHU 3.1 it only shows a number and changes nothing. Test it while parked." 2>&1 | tee /tmp/logs/package.txt
           fi
           python /tmp/store/tools/repo-tool.py check . 2>&1 | tee /tmp/logs/check.txt
       - name: Publish
