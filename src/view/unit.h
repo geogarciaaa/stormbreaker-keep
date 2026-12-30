@@ -11,6 +11,7 @@ extern "C" {
 enum { LOG_ERROR, LOG_INFO, LOG_DETAIL };
 void log_start(void);                                  /* data\out\view-NNNN.log */
 void log_run(void);                                    /* the thread that writes it */
+int log_is_open(const wchar_t *name);
 void log_sync(void);                                   /* waits until everything is on the disk: before a step that may end badly */
 void log_line(int level, const char *f, ...);          /* from any thread, never waits for the disk */
 #define LOGE(...) log_line(LOG_ERROR, __VA_ARGS__)
@@ -255,6 +256,8 @@ void gauge_close(void);                                /* before the app ends; t
 /* ---- stick.c: the logs to a USB stick ---- */
 enum { STICK_FAILED = -2, STICK_NONE, STICK_NOTHING, STICK_SAVING, STICK_SAVED };
 extern volatile int stick_state;
+extern volatile int logs_size;                         /* in tenths of a MB, for the page; -1: not known yet */
+void logs_look(int clear);                             /* storage.c: counts them; 1: all but this run's go first. On the page's thread, it does not wait */
 void wireless_look(void);                              /* wireless.c: what this unit has that CarPlay without a cable would need, for the log */
 void stick_save(void);
 /* ---- video.c ---- */

@@ -216,6 +216,28 @@ def glow(which=0, w=240, h=120, round_=24):
     return pic
 
 
+SIGNS = "map", "song", "size", "night", "fill"
+def sign(which, ink):
+    """on a tile of the main page, qml/Tile.qml"""
+    k = 40; pic = Image.new("L", (24 * k, 24 * k)); d = ImageDraw.Draw(pic); w = int(2.2 * k)
+    box = lambda *v: [int(x * k) for x in v]
+    if which == "map":
+        d.ellipse(box(5, 2, 19, 16), fill=255); d.polygon(box(5.9, 12.4, 18.1, 12.4, 12, 22.4), fill=255); d.ellipse(box(9.2, 6.2, 14.8, 11.8), fill=0)
+    elif which == "song":
+        d.ellipse(box(2.5, 15.5, 9.5, 21), fill=255); d.ellipse(box(13, 13, 20, 18.5), fill=255)
+        d.rectangle(box(7.6, 5, 9.5, 18), fill=255); d.rectangle(box(18.1, 3, 20, 16), fill=255); d.polygon(box(7.6, 5, 20, 2.4, 20, 6.6, 7.6, 9.2), fill=255)
+    elif which == "size":
+        for x, y, a, b in ((21, 3, -1, 1), (3, 21, 1, -1)):
+            d.line(box(x, y, x + 7.5 * a, y + 7.5 * b), fill=255, width=w); d.line(box(x + a * -0.1, y, x + 7 * a, y), fill=255, width=w); d.line(box(x, y + b * -0.1, x, y + 7 * b), fill=255, width=w)
+            d.ellipse(box(x - 1.1, y - 1.1, x + 1.1, y + 1.1), fill=255)
+    elif which == "night":
+        d.ellipse(box(3, 3, 21, 21), fill=255); d.ellipse(box(5.2, 5.2, 18.8, 18.8), fill=0); d.pieslice(box(5, 5, 19, 19), -90, 90, fill=255)
+    else:
+        d.rounded_rectangle(box(4, 2, 20, 22), 3 * k, fill=255); d.rounded_rectangle(box(6.2, 4.2, 17.8, 19.8), 1.2 * k, fill=0); d.rectangle(box(6, 13, 18, 20), fill=255)
+    out = Image.new("RGBA", (60, 60), ink); out.putalpha(pic.resize((60, 60), Image.LANCZOS))
+    return out
+
+
 def package():
     exe, starter = program()
     shutil.rmtree(PKG, ignore_errors=True)
@@ -228,8 +250,11 @@ def package():
     night_sky(light=True).save(os.path.join(PKG, "qml", "day.png"), optimize=True)
     for i in range(len(GLOWS)): glow(i).save(os.path.join(PKG, "qml", "glow%d.png" % i), optimize=True)
     shutil.copy(os.path.join(HERE, "view", "letters.bin"), PKG)      # the driver display's: tests/make_letters.py
-    with open(os.path.join(PKG, "driver.bin"), "wb") as f: f.write(driver_picture().tobytes())
-    for name in ("chip-main.bin", "chip-map.bin", "chip-both.bin"): shutil.copy(os.path.join(HERE, "tests", "data", name), PKG)      # the clips of the test with the unit's own decoder: tests/data/make_chip.py
+    for which in SIGNS:
+        for name, ink in (("dark", "#0b0f1e"), ("light", "#ffffff")): sign(which, ink).save(os.path.join(PKG, "qml", "sign-%s-%s.png" % (which, name)), optimize=True)
+    if os.environ.get("NEMFAKEGRAPH"):      # 1.4 MB for tests that are not on the page any more: only the emulator needs them
+      with open(os.path.join(PKG, "driver.bin"), "wb") as f: f.write(driver_picture().tobytes())
+      for name in ("chip-main.bin", "chip-map.bin", "chip-both.bin"): shutil.copy(os.path.join(HERE, "tests", "data", name), PKG)      # the clips of the test with the unit's own decoder: tests/data/make_chip.py
     shutil.copy(exe, PKG)
     shutil.copy(starter, PKG)
     os.makedirs(os.path.join(PKG, "licenses"))

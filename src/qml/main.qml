@@ -66,6 +66,7 @@ Item {
     property int accent: 0                        // which colours, see Theme.js
     property var c: T.colours(menu === 1, accent)
     property int stick: 0                         // the logs, view/stick.c. 0: nothing, 1: they are being saved, 2: they are on the stick, -1: there is none, -2: it did not go well
+    property int logs: -1                         // how much the logs take in the car, in tenths of a MB
     property int own: 0                           // why there are none, view/second.h. 1: there are, 2: the map stands still, 3: it learns, 4: too much stands still, 5: the map turns, 6, 7, 8: not on this unit
     property string ownSays: own === 2 ? "Extra ones come when you drive" : own === 3 ? "Extra ones come soon" : own === 4 ? "Too much on it for extra ones" : own === 5 ? "No extra ones in a turn"
                            : own === 6 ? "Unit is too slow for extra ones" : own === 7 || own === 8 ? "No extra ones on this unit" : ""
@@ -85,8 +86,10 @@ Item {
     property bool place: full || (tileOn && layoutState === 3)      // CarPlay may be here
     property bool fitting: showing && tileOn && (pictureHeight === 0 || (planeMode && !pictureUp))      // CarPlay has moved, and its picture for the new place is not there yet
     onTileOnChanged: if (tileOn) next(); else if (full && car === 1 && !mapOn && !sizeOn && !pinch && !asked) command(2, 0)
-    property bool more: false                     // the third page
+    property int tab: 0                           // of the settings: 0 the map, 1 CarPlay, 2 how it looks, 3 the car
     property int mapRate: 15                      // pictures a second that the iPhone is asked for, view/rate.h. It too counts from the next time
+    function sing() { player = !player; command(33, player ? 1 : 0) }
+    function turnNight() { night = (night + 1) % 3; command(27, night) }
     property int homeTaps: 0                      // our icon in CarPlay was tapped: this page comes, as after the home button and Open full view. The map goes on
     onHomeTapsChanged: if (showing) { if (full) close(); else fullScreenAsked() }      // in the tile it leads to full view
     property int dock: 0                          // where CarPlay has its bar of icons. 0: where the iPhone puts it, 1: at the bottom, 2: at the driver's side
@@ -94,14 +97,21 @@ Item {
     // view/gauge.c to look for it in the display's memory. It takes no finger
     property bool labelled: showing && mapOn && labelTime.running
     onLabelledChanged: command(19, labelled ? 1 : 0)
-    onShowingChanged: { if (showing) settings = more = false; if (showing && mapOn) labelTime.restart() }
+    onShowingChanged: { if (showing) { settings = why_ = false; opened = true } if (showing && mapOn) labelTime.restart() }
     Timer { id: labelTime; objectName: "labelTime"; interval: 10000 }
     property bool over: false                     // the map has ended while CarPlay had the screen: the page comes back
     property int dim: 0                           // view/dim.c. -7: an earlier run of the app was cut off, and the car's map could not be put back
     property int chip: 0                          // view/chip.h. -8: an earlier version of the app was cut off in its video test, and the unit was not restarted since: CarPlay gets no decoder before that
     property bool settings: false                 // the second page, with what is set once. CarPlay, and leaving full view, close it
-    property bool inSettings: settings && !more && full && car > 0
-    property bool inMore: settings && more && full && car > 0
+    property bool inSettings: settings && full && car > 0
+    property bool calm: !mapOn && !sizeOn && !tileOn && live < 1      // what the iPhone hears only when it connects can be changed now
+    property bool opened: false                   // CarPlay was on the screen since the app was opened: the large key leads back to it
+    // How it stands, as one colour: 2 all is well, 1 something is waited for, 0 it needs the owner
+    property bool wrong: damaged || chip === -8 || dim === -7 || car === -1 || car === -2 || live < 0 || (full && live === 0 && car > 0 && leftAlone) || (last !== 2 && mapping < 0) || (last === 2 && resizing < 0)
+    property int level: wrong ? 0 : car !== 2 || live === 1 || live === 3 || mapping === 1 || mapping === 2 || mapping === 6 || resizing === 1 || resizing === 5 || resizing === 6 || pinching === 1 ? 1 : 2
+    property bool why_: false                     // the line was tapped: all is said, also what does not matter now
+    property bool idle: says === about            // nothing is to be said but what the app is for
+    function lead(to) { tab = to; settings = true }
     property bool tapped: false                   // the map's key: before that there is nothing to say about it
 
     function ended(why) {                         // the map, by itself
@@ -123,7 +133,7 @@ Item {
     property string mapSays: mapping === 1 ? reconnect + " Then look at the driver display. To change it, tap the Nordlys icon in CarPlay. If there is no icon, push the home button."
                            : mapping === 2 ? "The driver display waits for your iPhone."
                            : mapping === 3 ? "Your iPhone sent " + mapPictures + " pictures. The app prepares the driver display."
-                           : mapping === 4 ? "Your iPhone is on the driver display."
+                           : mapping === 4 ? "Your iPhone is on the driver display." + (mapTold < 60 ? "" : mapMade > 0 ? " " + mapMade + " of " + mapNow + " pictures a second are extra ones." : ownSays !== "" ? " " + ownSays + "." : "")
                            : mapping === 5 ? "The map of your car is on the driver display again."
                            : mapping === 6 && refused === 1 ? "The connection stopped each time that the app asked for the map. Some wireless adapters cannot send it. CarPlay works without it. For the driver map, use a cable."
                            : mapping === 6 ? "Your iPhone did not send a picture for the driver display. Open Maps in CarPlay." + (largeMap ? " Set Large text to off." : "") + " Then turn on Driver map again." : ended(mapping)
@@ -131,10 +141,11 @@ Item {
                             : resizing === 5 ? "Your iPhone did not accept the other size."
                             : resizing === 6 ? "Your iPhone did not answer. Disconnect your iPhone. Then connect it again."
                             : resizing === 7 ? "The size button is off." : resizing > 1 ? "Your iPhone is ready. Open CarPlay. Then tap the button with two arrows." : ended(resizing)
+    property string about: "Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked."
     property string says: damaged ? "Restart your head unit before you use CarPlay again. This corrects a problem in its memory."
                         : chip === -8 ? "The app stopped during a video test. Restart your head unit before you use CarPlay again."
                         : last === 2 && sizeSays !== "" ? sizeSays
-                        : (tapped || keepMap) && mapSays !== "" ? mapSays : dim === -7 ? ended(-12) : "Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked."
+                        : (tapped || keepMap) && mapSays !== "" ? mapSays : dim === -7 ? ended(-12) : about
     signal fullScreenAsked()
     signal command(int what, int value)           // 1: the full size, from the iPhone's next connection on; 2: show CarPlay, 1 for a tap, 2 without one, 0 ends it; 3: a finger comes down on it; 4: its last picture stays; 11: the iPhone's map between the gauges, 1 on, 0 off; 14: the scale of the map from the iPhone, 1 larger, 0 smaller; 15 to 18: view, arrival, compass, largeMap; 19: the label over CarPlay is there (1) or gone (0); 20: the dock's place, 0 the iPhone's, 1 at the bottom, 2 at the driver's side. The numbers in between are tests that this page no longer has (view/shell.cpp)
     // The car leaves full view for a phone call, and nothing brought the page back after it (in the car, 29 December 2026). Now it comes back by itself, with CarPlay, if CarPlay was in use when the call took the screen.
@@ -191,7 +202,7 @@ Item {
     function close() { halfway.stop(); over = false; command(2, 0) }
     Timer { id: halfway; objectName: "halfway"; interval: 10000; onTriggered: if (plane.over && plane.full && !plane.asked && !plane.back) plane.close() }
     onFullChanged: {
-        settings = more = false
+        settings = why_ = false
         if (full) {
             justLeft.stop(); returns.stop()
             if (comeBack && car === 2 && live < 1) { comeBack = false; command(2, 1); return }      // as after a tap on Open CarPlay
@@ -242,36 +253,35 @@ Item {
 
             // ---- the main page ----
             Item {
+                id: mainPage
                 objectName: "main"
                 anchors.fill: parent
-                visible: !plane.inSettings && !plane.inMore
-                Image {
-                    x: 32; y: 18; width: 72; height: width
-                    source: "axe.png"; smooth: true
-                }
+                visible: !plane.inSettings
+                Image { x: 32; y: 18; width: 64; height: width; source: "axe.png"; smooth: true }
                 Words {
                     objectName: "heading"
-                    x: 124; y: 32
-                    text: "NORDLYS"; color: plane.c.text; font.pixelSize: 34; strong: true; font.letterSpacing: 3
+                    x: 112; y: 30
+                    text: "Nordlys"; color: plane.c.text; font.pixelSize: 34; strong: true
                 }
                 Key {
                     objectName: "settings"
                     visible: plane.full && plane.car > 0
-                    anchors.right: parent.right; anchors.rightMargin: 36; y: 20
-                    width: 176; height: 68
+                    anchors.right: parent.right; anchors.rightMargin: 36; y: 18
+                    width: 160; height: 64; size: 28
                     label: "Settings"; onTapped: plane.settings = true
                 }
-                Rectangle {
+                Item {                            // how it stands, in one line; a tap says more
                     id: card
-                    x: 36; y: 104; width: parent.width - 72; height: standsText.height + 32; radius: 16
-                    color: plane.c.card; border.width: 1; border.color: plane.c.edge
-                    Rectangle { x: 22; y: 24; width: 18; height: width; radius: 9; color: plane.car === 2 ? plane.c.good : plane.c.text2 }
+                    objectName: "status"
+                    x: 36; y: 98; width: parent.width - 72; height: standsText.height + 20
+                    Rectangle { objectName: "dot"; x: 4; y: 18; width: 18; height: width; radius: 9; color: plane.level === 2 ? plane.c.good : plane.level === 1 ? plane.c.warn : plane.c.bad }
                     Words {
                         id: standsText
                         objectName: "stands"
-                        x: 58; y: 16; width: parent.width - 80
+                        x: 38; y: 8; width: parent.width - 46
                         text: plane.stands; color: plane.c.text; font.pixelSize: 28; wrapMode: Text.WordWrap
                     }
+                    MouseArea { anchors.fill: parent; onClicked: plane.why_ = !plane.why_ }
                 }
                 Key {
                     objectName: "open"
@@ -282,29 +292,19 @@ Item {
                 }
                 Words {
                     objectName: "says"
-                    visible: plane.full
-                    x: 36; y: card.y + card.height + 22; width: parent.width - 72
-                    text: plane.says; color: plane.c.text2; font.pixelSize: 28; wrapMode: Text.WordWrap
+                    visible: plane.full && (!plane.idle || plane.why_ || !plane.opened)      // what it is for, until CarPlay was open once
+                    x: 74; y: card.y + card.height + 2; width: parent.width - 110
+                    text: plane.says; color: plane.c.text2; font.pixelSize: 24; wrapMode: Text.WordWrap
                 }
                 Column {
                     visible: plane.full
                     x: 36; width: parent.width - 72; spacing: 16
-                    anchors.bottom: parent.bottom; anchors.bottomMargin: 36
-                    Rectangle {                   // how it went the last time that CarPlay was open
-                        objectName: "readout"
-                        visible: plane.carBest > 0 && plane.car > 0 && plane.live === 0 && plane.mapping !== 1 && plane.resizing !== 1
-                        width: parent.width; height: 84; radius: 16; color: plane.c.card; border.width: 1; border.color: plane.c.edge
-                        Column {
-                            x: 22; anchors.verticalCenter: parent.verticalCenter
-                            Words { objectName: "carRate"; text: "CarPlay: up to " + plane.carBest + " pictures a second"; color: plane.c.text; font.pixelSize: 26 }
-                            Words { objectName: "carSmooth"; text: plane.smoothSays; color: plane.c.text2; font.pixelSize: 20 }
-                        }
-                    }
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 30
                     Key {
                         objectName: "carplay"
                         visible: plane.car > 0 && plane.resizing !== 1 && (plane.mapping !== 1 || plane.keepMap === 1) && (plane.live === 1 || (plane.live !== 3 && (plane.car === 2 || plane.leftAlone)))      // else there is nothing that a tap could do
                         width: parent.width; height: 124; strong: plane.live !== 1; size: 40
-                        label: plane.live === 1 ? "Stop" : plane.live < 0 ? "Try again" : "Open CarPlay"
+                        label: plane.live === 1 ? "Stop" : plane.live < 0 ? "Try again" : plane.opened && plane.car === 2 ? "Back to CarPlay" : "Open CarPlay"
                         onTapped: {
                             plane.asked = plane.live !== 1
                             if (!plane.asked) { plane.command(2, 0); return }
@@ -312,185 +312,242 @@ Item {
                             plane.command(2, 1)
                         }
                     }
-                    Option {                      // in the place of the driver map, which is not possible together with the size button
-                        objectName: "fills"
-                        visible: plane.sizeOn && plane.car > 0
-                        width: parent.width; height: 104
-                        title: "Fill the space below"; on: plane.fills === 1
-                        sub: "Nordlys under a small CarPlay. Off: black"
-                        onTapped: plane.command(24, plane.fills ? 0 : 1)
+                    Rectangle {                   // in its place: nothing can be tapped before there is an iPhone
+                        objectName: "plug"
+                        visible: plane.car === 1 && plane.live < 1 && !plane.leftAlone && plane.mapping !== 1 && plane.resizing !== 1
+                        width: parent.width; height: 124; radius: 18; color: "transparent"; border.width: 2; border.color: plane.c.edge
+                        Words { anchors.centerIn: parent; text: "Waiting for iPhone"; color: plane.c.text2; font.pixelSize: 34 }
                     }
-                    Option {
-                        objectName: "mapTest"
-                        visible: plane.car > 0 && !plane.sizeOn && (plane.mapOn || plane.live < 1)
-                        width: parent.width; height: 104
-                        title: "Driver map"; on: plane.mapOn; enabled: !plane.sizeOn
-                        sub: plane.sizeOn ? "Turn Size button off first" : plane.mapping === 4 ? (plane.mapBest > 0 ? plane.mapMade > 0 ? "Now " + plane.mapNow + " a second, " + Math.max(0, plane.mapNow - plane.mapMade) + " of them from your iPhone" : plane.ownSays !== "" ? "Now " + plane.mapNow + ". " + plane.ownSays : "Now " + plane.mapNow + " a second. Best " + plane.mapBest + ", asked for " + plane.mapTold : "Your iPhone is between the gauges") : plane.mapOn ? "It waits for your iPhone" : "Maps from your iPhone, between the gauges"
-                        onTapped: { plane.tapped = true; plane.last = 1; plane.command(11, plane.mapOn ? 0 : 1) }
+                    Row {
+                        width: parent.width; height: 150; spacing: 16
+                        visible: plane.car > 0 && (plane.mapOn || plane.sizeOn || plane.live < 1)
+                        Tile {                    // in the place of the driver map, which is not possible together with the size button
+                            objectName: "fills"
+                            visible: plane.sizeOn && plane.car > 0
+                            width: (parent.width - parent.spacing) / 2; height: parent.height; sign: "fill"
+                            title: "Space below"; sub: "Nordlys, or black"; on: plane.fills === 1
+                            onTapped: plane.command(24, plane.fills ? 0 : 1)
+                            onHeld: plane.lead(1)
+                        }
+                        Tile {
+                            objectName: "mapTest"
+                            visible: plane.car > 0 && !plane.sizeOn && (plane.mapOn || plane.live < 1)
+                            width: (parent.width - parent.spacing) / 2; height: parent.height; sign: "map"
+                            title: "Driver map"; on: plane.mapOn
+                            sub: plane.mapping === 4 ? (plane.mapNow > 0 ? "Now " + plane.mapNow + " a second" : "Between the gauges") : plane.mapOn ? "Waits for your iPhone" : "Between the gauges"
+                            onTapped: { plane.tapped = true; plane.last = 1; plane.command(11, plane.mapOn ? 0 : 1) }
+                            onHeld: plane.lead(0)
+                        }
+                        Tile {
+                            objectName: "sizeButton"
+                            visible: plane.car > 0 && (plane.sizeOn || plane.live < 1)
+                            width: (parent.width - parent.spacing) / 2; height: parent.height; sign: "size"
+                            title: "Size button"; on: plane.sizeOn; enabled: !plane.mapOn && (plane.sizeOn || plane.high !== 1)
+                            sub: plane.mapOn ? "Turn map off first" : plane.high === 1 && !plane.sizeOn ? "Not in high resolution" : "Smaller or larger"
+                            onTapped: { plane.last = 2; plane.command(6, plane.sizeOn ? 0 : 2) }
+                            onHeld: plane.lead(1)
+                        }
                     }
-                    Option {
-                        objectName: "sizeButton"
-                        visible: plane.car > 0 && (plane.sizeOn || plane.live < 1) && plane.mapping !== 4
-                        width: parent.width; height: 104
-                        title: "Size button"; on: plane.sizeOn; enabled: !plane.mapOn && (plane.sizeOn || plane.high !== 1)
-                        sub: plane.mapOn ? "Turn Driver map off first" : "Makes CarPlay smaller or larger"
-                        onTapped: { plane.last = 2; plane.command(6, plane.sizeOn ? 0 : 2) }
+                    Row {
+                        width: parent.width; height: 150; spacing: 16
+                        visible: plane.car > 0
+                        Tile {
+                            objectName: "songTile"
+                            width: (parent.width - parent.spacing) / 2; height: parent.height; sign: "song"
+                            title: "Song line"; sub: "Below the driver map"; on: plane.player
+                            onTapped: plane.sing()
+                            onHeld: plane.lead(0)
+                        }
+                        Tile {
+                            objectName: "nightTile"
+                            width: (parent.width - parent.spacing) / 2; height: parent.height; sign: "night"
+                            title: "Light or dark"; sub: "Map and CarPlay"; on: plane.night > 0; value: plane.night === 0 ? "Auto" : plane.night === 1 ? "Light" : "Dark"
+                            onTapped: plane.turnNight()
+                            onHeld: plane.lead(2)
+                        }
                     }
                     Row {                         // the map between the gauges cannot be touched, and the iPhone has no keys for this
                         objectName: "optionKeys"
                         visible: plane.mapping === 4
                         width: parent.width; spacing: 16
-                        Key { objectName: "zoomIn"; width: (parent.width - parent.spacing) / 2; height: 84; label: "Zoom in"; onTapped: plane.command(14, 1) }
-                        Key { objectName: "zoomOut"; width: (parent.width - parent.spacing) / 2; height: 84; label: "Zoom out"; onTapped: plane.command(14, 0) }
+                        Key { objectName: "zoomIn"; width: (parent.width - parent.spacing) / 2; height: 76; size: 28; label: "Zoom in"; onTapped: plane.command(14, 1) }
+                        Key { objectName: "zoomOut"; width: (parent.width - parent.spacing) / 2; height: 76; size: 28; label: "Zoom out"; onTapped: plane.command(14, 0) }
                     }
                 }
             }
 
-            // ---- the settings: what is set once ----
+            // ---- the settings: four short lists ----
             Item {
                 objectName: "settingsPage"
                 anchors.fill: parent
                 visible: plane.inSettings
-                Key { objectName: "back"; x: 36; y: 20; width: 150; height: 68; label: "Back"; onTapped: plane.settings = false }
-                Words { x: 212; y: 34; text: "Settings"; color: plane.c.text; font.pixelSize: 34; strong: true }
-                Key { objectName: "more"; anchors.right: parent.right; anchors.rightMargin: 36; y: 20; width: 150; height: 68; label: "More"; onTapped: plane.more = true }
-                Column {
-                    x: 36; y: 104; width: parent.width - 72; spacing: 8
-                    Column {                      // these are read when the map is turned on, and the iPhone hears of some of them when it connects: so not while the map is on
-                        objectName: "before"
-                        width: parent.width; spacing: 8
-                        enabled: !plane.mapOn && !plane.sizeOn && !plane.tileOn && plane.live < 1
-                        Option {
-                            objectName: "mapKeep"
-                            width: parent.width; height: 68; title: "Keep driver map on"; sub: "Starts with Nordlys and comes back by itself"; on: plane.keepMap === 1
-                            onTapped: { plane.tapped = true; plane.last = 1; plane.command(21, plane.keepMap ? 0 : 1) }
+                Rectangle { anchors.fill: parent; color: plane.c.surface }      // calm: the lights are for the main page
+                Key { objectName: "back"; x: 36; y: 18; width: 130; height: 64; size: 28; label: "Back"; onTapped: plane.settings = false }
+                Words { x: 190; y: 30; text: "Settings"; color: plane.c.text; font.pixelSize: 34; strong: true }
+                Choice {
+                    objectName: "tabs"
+                    x: 36; y: 98; width: parent.width - 72; height: 64; size: 26
+                    words: ["Map", "CarPlay", "Look", "Car"]; names: ["tabMap", "tabCarPlay", "tabLook", "tabCar"]; at: plane.tab
+                    onChosen: plane.tab = which
+                }
+                Column {                          // the driver map
+                    objectName: "tabPage0"
+                    visible: plane.tab === 0
+                    x: 36; y: 176; width: parent.width - 72
+                    Preview { objectName: "preview"; width: parent.width; height: 160 }
+                    Item { width: 1; height: 6 }
+                    Option {
+                        objectName: "mapKeep"
+                        width: parent.width; height: 66; title: "Keep driver map on"; sub: "Starts with Nordlys, comes back by itself"; on: plane.keepMap === 1; enabled: plane.calm
+                        onTapped: { plane.tapped = true; plane.last = 1; plane.command(21, plane.keepMap ? 0 : 1) }
+                    }
+                    Item {                        // pictures a second, view/rate.h. It goes down by itself if the unit cannot keep up: so the first one stands for 15, 20 and 25
+                        objectName: "speed"
+                        width: parent.width; height: 66; enabled: plane.calm; opacity: enabled ? 1 : 0.45
+                        Rectangle { width: parent.width; height: 1; anchors.bottom: parent.bottom; color: plane.c.edge; opacity: 0.7 }
+                        Column {
+                            x: 8; anchors.verticalCenter: parent.verticalCenter
+                            Words { text: "Map speed"; color: plane.c.text; font.pixelSize: 28 }
+                            Words { objectName: "speedSays"; text: plane.mapRate >= 60 ? "30 and extra ones" : "Up to " + plane.mapRate + " a second"; color: plane.c.text2; font.pixelSize: 20 }
                         }
-                        Option {
-                            objectName: "largeMap"
-                            width: parent.width; height: 68; title: "Large text"; sub: "On the driver map. Less work for the head unit"; on: plane.largeMap
-                            onTapped: { plane.largeMap = !plane.largeMap; plane.command(18, plane.largeMap ? 1 : 0) }
-                        }
-                        Rectangle {               // pictures a second, view/rate.h. It goes down by itself if the unit cannot keep up
-                            objectName: "speed"
-                            width: parent.width; height: 68; radius: 16; color: plane.c.card; border.width: 1; border.color: plane.c.edge
-                            opacity: enabled ? 1 : 0.4
-                            Column {
-                                x: 22; anchors.verticalCenter: parent.verticalCenter
-                                Words { text: "Map speed"; color: plane.c.text; font.pixelSize: 28 }
-                                Words { objectName: "speedSays"; text: plane.mapRate === 60 ? "Extra ones, trial" : plane.mapRate === 30 ? "By the video chip" : "Pictures a second"; color: plane.c.text2; font.pixelSize: 20 }
-                            }
-                            Row {
-                                anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-                                spacing: 8
-                                Key { objectName: "rate15"; width: 82; height: 56; size: 26; opacity: 1; label: "15"; strong: plane.mapRate === 15; onTapped: plane.command(23, 15) }
-                                Key { objectName: "rate20"; width: 82; height: 56; size: 26; opacity: 1; label: "20"; strong: plane.mapRate === 20; onTapped: plane.command(23, 20) }
-                                Key { objectName: "rate25"; width: 82; height: 56; size: 26; opacity: 1; label: "25"; strong: plane.mapRate === 25; onTapped: plane.command(23, 25) }
-                                Key { objectName: "rate30"; width: 82; height: 56; size: 26; opacity: 1; label: "30"; strong: plane.mapRate === 30; onTapped: plane.command(23, 30) }
-                                Key { objectName: "rate60"; width: 82; height: 56; size: 26; opacity: 1; label: "60"; strong: plane.mapRate === 60; onTapped: plane.command(23, 60) }
-                            }
-                        }
-                        Option {                  // view/direct.c. Solvind is the solar wind, which makes the northern lights. Mjolnir's name for it is Odinforce
-                            objectName: "direct"
-                            visible: plane.direct >= 0
-                            width: parent.width; height: 68; title: "Smoother CarPlay"; sub: plane.direct === 2 ? "Solvind. Your car went back to the usual way" : plane.mapRate >= 30 ? "Solvind. Rests at Map speed 30 and 60" : "Solvind"
-                            on: plane.direct === 1; value: plane.direct === 2 ? "Failed" : ""
-                            onTapped: plane.command(22, plane.direct === 1 ? 0 : 1)
-                        }
-                        Option {
-                            objectName: "dock"
-                            width: parent.width; height: 68; title: "CarPlay icon bar"; value: plane.dock === 0 ? "Auto" : plane.dock === 1 ? "Bottom" : "Side"
-                            onTapped: { plane.dock = (plane.dock + 1) % 3; plane.command(20, plane.dock) }
+                        Choice {
+                            objectName: "speeds"
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 440; height: 50; size: 22
+                            words: ["Smooth", "Smoother", "Smoothest"]; names: ["rate25", "rate30", "rate60"]; at: plane.mapRate >= 60 ? 2 : plane.mapRate >= 30 ? 1 : 0
+                            onChosen: plane.command(23, which === 2 ? 60 : which === 1 ? 30 : 25)
                         }
                     }
-                    Option {                      // these three count at once
+                    Option {                      // these four count at once
                         objectName: "view"
-                        width: parent.width; height: 68; title: "Driver map shows"; value: plane.view === 0 ? "Map and turn" : plane.view === 1 ? "Map only" : "Turn only"
+                        width: parent.width; height: 60; title: "Driver map shows"; value: plane.view === 0 ? "Map and turn" : plane.view === 1 ? "Map only" : "Turn only"
                         onTapped: { plane.view = (plane.view + 1) % 3; plane.command(15, plane.view) }
                     }
                     Option {
                         objectName: "arrival"
-                        width: parent.width; height: 68; title: "Arrival time"; on: plane.arrival
+                        width: parent.width; height: 60; title: "Arrival time"; on: plane.arrival
                         onTapped: { plane.arrival = !plane.arrival; plane.command(16, plane.arrival ? 1 : 0) }
                     }
                     Option {
                         objectName: "compass"
-                        width: parent.width; height: 68; title: "Compass"; on: plane.compass
+                        width: parent.width; height: 60; title: "Compass"; on: plane.compass
                         onTapped: { plane.compass = !plane.compass; plane.command(17, plane.compass ? 1 : 0) }
                     }
+                    Option {                      // view/player.c. It counts at once; the iPhone hears at its next connection to leave the place free
+                        objectName: "player"
+                        width: parent.width; height: 60; title: "Song line"; on: plane.player
+                        onTapped: plane.sing()
+                    }
                     Option {
-                        objectName: "night"
-                        width: parent.width; height: 68; title: "Light or dark"; sub: plane.night === 0 ? "Driver map and CarPlay follow your car" : "With Driver map or Size button on"
-                        value: plane.night === 0 ? "Auto" : plane.night === 1 ? "Light" : "Dark"
-                        onTapped: { plane.night = (plane.night + 1) % 3; plane.command(27, plane.night) }
+                        objectName: "largeMap"
+                        width: parent.width; height: 66; title: "Large text"; sub: "Also less work for the head unit"; on: plane.largeMap; enabled: plane.calm; lastOne: true
+                        onTapped: { plane.largeMap = !plane.largeMap; plane.command(18, plane.largeMap ? 1 : 0) }
                     }
                 }
-                Words {
-                    objectName: "note"
-                    x: 36; width: parent.width - 72
-                    anchors.bottom: parent.bottom; anchors.bottomMargin: 14
-                    horizontalAlignment: Text.AlignHCenter
-                    text: plane.mapOn ? "To change the gray ones, turn Driver map off first." : plane.sizeOn ? "To change the gray ones, turn Size button off first." : "After a change, connect your iPhone again."
-                    color: plane.c.text2; font.pixelSize: 22
-                }
-            }
-
-            // ---- and more: what goes with CarPlay as a whole, and how this page looks ----
-            Item {
-                objectName: "morePage"
-                anchors.fill: parent
-                visible: plane.inMore
-                Key { objectName: "moreBack"; x: 36; y: 20; width: 150; height: 68; label: "Back"; onTapped: plane.more = false }
-                Words { x: 212; y: 34; text: "More"; color: plane.c.text; font.pixelSize: 34; strong: true }
-                Column {
-                    x: 36; y: 100; width: parent.width - 72; spacing: 10
-                    Option {
-                        objectName: "boot"
-                        width: parent.width; height: 78; title: "Open with the car"; on: plane.boot === 1
-                        sub: plane.boot === -1 ? "Your car did not take this setting" : plane.boot === 2 ? "It did not go well and went off. Tap to try again" : "About 75 seconds after you start. Trial"
-                        onTapped: plane.command(31, plane.boot === 1 ? 0 : 1)
-                    }
+                Column {                          // CarPlay
+                    objectName: "tabPage1"
+                    visible: plane.tab === 1
+                    x: 36; y: 182; width: parent.width - 72
                     Option {
                         objectName: "high"
                         visible: plane.high >= 0
-                        width: parent.width; height: 78; title: "High resolution"; on: plane.high === 1; enabled: !plane.mapOn && !plane.sizeOn && !plane.tileOn && plane.live < 1
-                        sub: plane.high === 2 ? "It did not go well. Tap to try again" : !enabled ? "Turn the driver map and CarPlay off first" : "Finer, with more room, as in Mjolnir"
+                        width: parent.width; height: 80; title: "High resolution"; on: plane.high === 1; enabled: plane.calm
+                        sub: plane.high === 2 ? "It did not go well. Tap to try again" : "Finer, with more room"
                         onTapped: plane.command(32, plane.high === 1 ? 0 : 1)
+                    }
+                    Option {                      // view/direct.c, which is called Solvind: the solar wind, which makes the northern lights. Mjolnir's name for it is Odinforce
+                        objectName: "direct"
+                        visible: plane.direct >= 0
+                        width: parent.width; height: 80; title: "Smoother CarPlay"; sub: plane.direct === 2 ? "Your car went back to the usual way" : plane.mapRate >= 30 ? "Rests while the map is smoother" : "For scrolling"
+                        on: plane.direct === 1; value: plane.direct === 2 ? "Failed" : ""; enabled: plane.calm
+                        onTapped: plane.command(22, plane.direct === 1 ? 0 : 1)
                     }
                     Option {
                         objectName: "pinch"
-                        width: parent.width; height: 78; title: "Pinch to zoom"; on: plane.pinch; enabled: plane.live < 1
+                        width: parent.width; height: 80; title: "Pinch to zoom"; on: plane.pinch; enabled: plane.live < 1
                         sub: plane.pinching < 0 ? "It did not start. Restart your head unit" : "Two fingers in Apple Maps. Needs iOS 26"
                         onTapped: plane.command(25, plane.pinch ? 0 : 1)
                     }
                     Option {
                         objectName: "tile"
-                        width: parent.width; height: 78; title: "CarPlay on home screen"; on: plane.tileOn; enabled: plane.tileOn || (!plane.mapOn && !plane.sizeOn && plane.live < 1 && plane.high !== 1)
-                        sub: plane.mapOn ? "Turn Driver map off first" : plane.sizeOn ? "Turn Size button off first" : plane.high === 1 && !plane.tileOn ? "Turn High resolution off first" : plane.tileOn && plane.resizing < 0 ? "It did not start. Restart your head unit" : "CarPlay stays on in the open tile"
+                        width: parent.width; height: 80; title: "CarPlay on home screen"; on: plane.tileOn; enabled: plane.tileOn || (plane.calm && plane.high !== 1)
+                        sub: plane.mapOn ? "Turn Driver map off first" : plane.sizeOn ? "Turn Size button off first" : plane.high === 1 && !plane.tileOn ? "Turn High resolution off first" : plane.tileOn && plane.resizing < 0 ? "It did not start. Restart your head unit" : "It stays on in the open tile"
                         onTapped: plane.command(26, plane.tileOn ? 0 : 1)
                     }
-                    Option {                      // view/player.c. It counts at once; the iPhone hears at its next connection to leave the place free
-                        objectName: "player"
-                        width: parent.width; height: 78; title: "Song on driver map"; sub: "What CarPlay plays, below the map"; on: plane.player
-                        onTapped: { plane.player = !plane.player; plane.command(33, plane.player ? 1 : 0) }
+                    Option {
+                        objectName: "dock"
+                        width: parent.width; height: 80; title: "CarPlay icon bar"; value: plane.dock === 0 ? "Auto" : plane.dock === 1 ? "Bottom" : "Side"; enabled: plane.calm; lastOne: true
+                        onTapped: { plane.dock = (plane.dock + 1) % 3; plane.command(20, plane.dock) }
                     }
-                    Row {
-                        width: parent.width; height: 78; spacing: 10
-                        Option {
-                            objectName: "menuLight"
-                            width: (parent.width - parent.spacing) / 2; height: 78; title: "Menu"; value: plane.menu === 1 ? "Light" : "Dark"
-                            onTapped: { plane.menu = plane.menu === 1 ? 0 : 1; plane.command(28, plane.menu) }
-                        }
-                        Option {
-                            objectName: "accent"
-                            width: (parent.width - parent.spacing) / 2; height: 78; title: "Color"; value: T.names[plane.accent]
-                            onTapped: { plane.accent = (plane.accent + 1) % 4; plane.command(29, plane.accent) }
+                    Item { width: 1; height: 20; visible: readout.visible }
+                    Rectangle {                   // how it went the last time that CarPlay was open
+                        id: readout
+                        objectName: "readout"
+                        visible: plane.carBest > 0
+                        width: parent.width; height: 92; radius: 16; color: plane.c.card; border.width: 1; border.color: plane.c.edge
+                        Column {
+                            x: 22; anchors.verticalCenter: parent.verticalCenter
+                            Words { objectName: "carRate"; text: "Last time: up to " + plane.carBest + " pictures a second"; color: plane.c.text; font.pixelSize: 26 }
+                            Words { objectName: "carSmooth"; text: plane.smoothSays; color: plane.c.text2; font.pixelSize: 20 }
                         }
                     }
+                }
+                Column {                          // how it looks
+                    objectName: "tabPage2"
+                    visible: plane.tab === 2
+                    x: 36; y: 182; width: parent.width - 72
+                    Option {
+                        objectName: "night"
+                        width: parent.width; height: 80; title: "Map and CarPlay"; sub: plane.night === 0 ? "Light or dark, as your car is" : "While Driver map or Size button is on"
+                        value: plane.night === 0 ? "Auto" : plane.night === 1 ? "Light" : "Dark"
+                        onTapped: plane.turnNight()
+                    }
+                    Option {
+                        objectName: "menuLight"
+                        width: parent.width; height: 80; title: "This menu"; value: plane.menu === 1 ? "Light" : "Dark"
+                        onTapped: { plane.menu = plane.menu === 1 ? 0 : 1; plane.command(28, plane.menu) }
+                    }
+                    Option {
+                        objectName: "accent"
+                        width: parent.width; height: 80; title: "Color"; value: T.names[plane.accent]; lastOne: true
+                        onTapped: { plane.accent = (plane.accent + 1) % 4; plane.command(29, plane.accent) }
+                    }
+                    Row {                         // the four of them
+                        x: 8; spacing: 18
+                        Repeater {
+                            model: 4
+                            Rectangle {
+                                objectName: "color" + index
+                                width: 60; height: width; radius: 30; color: T.accents[index][0]
+                                border.width: plane.accent === index ? 5 : 0; border.color: plane.c.text
+                                MouseArea { anchors.fill: parent; onClicked: { plane.accent = index; plane.command(29, index) } }
+                            }
+                        }
+                    }
+                }
+                Column {                          // the car, and the logs
+                    objectName: "tabPage3"
+                    visible: plane.tab === 3
+                    x: 36; y: 182; width: parent.width - 72
+                    Option {
+                        objectName: "boot"
+                        width: parent.width; height: 80; title: "Open with the car"; on: plane.boot === 1; lastOne: true
+                        sub: plane.boot === -1 ? "Your car did not take this setting" : plane.boot === 2 ? "It did not go well. Tap to try again" : "About 75 seconds after you start"
+                        onTapped: plane.command(31, plane.boot === 1 ? 0 : 1)
+                    }
+                    Item { width: 1; height: 24 }
                     Key {
                         objectName: "saveLogs"
-                        width: parent.width; height: 80; label: plane.stick === 1 ? "Saving" : "Save logs to USB"; strong: true; enabled: plane.stick !== 1
+                        width: parent.width; height: 84; size: 30; label: plane.stick === 1 ? "Saving" : "Save logs to USB"; enabled: plane.stick !== 1
                         onTapped: plane.command(30, 1)
                     }
+                    Item { width: 1; height: 14 }
+                    Key {
+                        objectName: "clearLogs"
+                        width: parent.width; height: 84; size: 30; label: "Clear old logs"; enabled: plane.logs > 0 && plane.stick !== 1
+                        onTapped: plane.command(34, 1)
+                    }
+                    Item { width: 1; height: 14 }
+                    Words { objectName: "logsSay"; visible: plane.logs >= 0; text: "They take " + Math.floor(plane.logs / 10) + "." + plane.logs % 10 + " MB in your car."; color: plane.c.text2; font.pixelSize: 24 }
                     Words {
                         objectName: "stickSays"
                         width: parent.width; wrapMode: Text.WordWrap; color: plane.c.text2; font.pixelSize: 24
@@ -499,8 +556,13 @@ Item {
                     }
                 }
                 Words {
-                    x: 36; width: parent.width - 72; anchors.bottom: parent.bottom; anchors.bottomMargin: 14
-                    horizontalAlignment: Text.AlignHCenter; text: "After a change, connect your iPhone again."; color: plane.c.text2; font.pixelSize: 22
+                    objectName: "note"
+                    x: 36; width: parent.width - 72
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 12
+                    visible: plane.tab < 2
+                    horizontalAlignment: Text.AlignHCenter
+                    text: plane.mapOn ? "To change the pale ones, turn Driver map off first." : plane.sizeOn ? "To change the pale ones, turn Size button off first." : "After a change, connect your iPhone again."
+                    color: plane.c.text2; font.pixelSize: 22
                 }
             }
         }

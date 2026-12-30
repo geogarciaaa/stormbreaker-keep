@@ -17,9 +17,11 @@ function colours(light, accent) {
         primaryDown: a[1],
         onPrimary: "#0b0f1e",
         good: a[1],                               // the iPhone is there
+        knob: "#ffffff",                          // of a switch that is off
+        warn: "#c77700", bad: "#c4303a",          // what waits for something, and what went wrong
         sky: "day.png"
     } : {
         surface: "#0b0f1e", card: "#d91b2342", edge: "#33406e", line: "#3b4880", text: "#ffffff", text2: "#b8c1de",
-        primary: a[0], primaryDown: a[1], onPrimary: "#0b0f1e", good: a[0], sky: "night.png"
+        primary: a[0], primaryDown: a[1], onPrimary: "#0b0f1e", good: a[0], knob: "#b8c1de", warn: "#f2b84b", bad: "#ff6b6b", sky: "night.png"
     }
 }

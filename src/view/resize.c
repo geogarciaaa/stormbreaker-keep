@@ -76,7 +76,8 @@ volatile int map_rate = RATE_USUAL;                    /* what the next map test
 static int rate_now = RATE_USUAL, strikes, ask_known;  /* what this one has asked for; ask_known: none came with the usual one, so MAP_FPS_KNOWN */
 #define NO_FILL  L"size-black"                         /* the space below a small CarPlay is not to be ours */
 #define KEEP_ON  L"map-keep"                           /* the switch */
-#define KEEP_TRY L"map-keep-try"                       /* if the next start finds this, the app or the unit went down with the map: it does not begin by itself then */
+#define KEEP_TRY L"map-keep-try"                       /* if the next start finds this, the app or the unit went down with the map: it does not begin by itself then, if that was so twice in a row */
+#define KEEP_TRY_2 L"map-keep-try-2"                   /* once is nothing: whoever drives for less than a minute switches the car off just then */
 static volatile int wish = NO_AREA;                    /* the area that was tapped for */
 
 static wishes want[] = { [SIZE_TEST] = { .small = { 0, 0, FULL_W, SMALL_H }, .resize_on = 1 },
@@ -305,7 +306,7 @@ static void ask_for(int area, u32 t)
 
 /* ---- the end of the test ---- */
 static void go_on_drawing(void);
-static void risk(int is) { if (is != risky) { risky = is; risky_since = GetTickCount(); carplay_mark(KEEP_TRY, is); } }
+static void risk(int is) { if (is != risky) { risky = is; risky_since = GetTickCount(); carplay_mark(KEEP_TRY, is); if (!is) carplay_mark(KEEP_TRY_2, 0); } }
 static void leave(int why, u32 t)
 {
   risk(0);
@@ -603,12 +604,14 @@ static void want_whole(u32 t) { map.whole_at = t | 1; gauge_ask_now = 0; tell_ou
 static struct { u32 hidden_at, back_at, pictures; int on, never, asks; } pause;      /* on: the iPhone has been told to stop drawing its map; never: that ended its stream; asks: nothing came after the pause */
 static u32 look_told;                                  /* which of the owner's choices our code in DiPO.exe has; counted from 1 */
 static int no_wide;                     /* no map has come from an iPhone that was told of the large picture, or of so many: the next test asks in another way */
+static u32 seen_high(void) { return look_is(LOOK_PLAYER) ? PLAYER_Y - MAP_Y - 4 : MAP_SEEN_H; }      /* the song has its line below it */
+static u32 safe_high;                                  /* what the map that is on has of that */
 static void size_map(void)
 {
   int quarters = look_is(LOOK_LARGE) ? 3 : 4, wide = !no_wide && second_may(), fine = carplay_high == HIGH_ON;      /* 3: of the dots each way, see smooth.c */
   u32 w = (u32)(MAP_W * quarters / 4), h = (u32)(MAP_H * quarters / 4), all_w = fine ? HIGH_W : FULL_W, all_h = fine ? HIGH_H : FULL_H;
   u32 x = wide ? (fine ? HIGH_MIDDLE_X : MAP_MIDDLE_X) - w / 2 : 0, y = wide ? (fine ? HIGH_MIDDLE_Y : MAP_MIDDLE_Y) - h / 2 : 0;
-  u32 seen_h = look_is(LOOK_PLAYER) ? PLAYER_Y - MAP_Y - 4 : MAP_SEEN_H;      /* the song has its line below it */
+  u32 seen_h = safe_high = seen_high();
   const u32 area[4] = { x, y, w, h }, safe[4] = { x + (u32)(MAP_X * quarters / 4), y + (u32)(MAP_Y * quarters / 4), (u32)(MAP_SEEN_W * quarters / 4), seen_h * (u32)quarters / 4 & ~1u }, none[4] = { 0 };
   wishes *to = &want[MAP_TEST];
   memcpy(to->map_area, area, sizeof area); memcpy(to->map_safe, safe, sizeof safe);
@@ -770,6 +773,7 @@ static void map_failed(int why, u32 t)
   if (!map_keeps || why == GAUGE_LEFT || gauge_state == GAUGE_LEFT || keep_failed(&keeps, why == GAUGE_NO_PLACE ? KEEP_NO_PLACE : KEEP_PLAIN, t) == KEEP_ENDS) { leave(gauge_state == GAUGE_LEFT ? GAUGE_LEFT : why, t); return; }
   LOG("[keep] the map has ended (%d); it is tried again in %u ms. %d in a row, %d in all", why, keeps.pause, keeps.row, keeps.all);
   risk(0); proven = 0;
+  if (keeps.row >= 2 && dim_quick) { dim_quick = 0; LOG("[map] without a third picture and without ones of our own from now on: it may be those"); }
   gauge_end(); go_on_drawing();
   pause.hidden_at = pause.back_at = 0; pause.asks = 0;
 }
@@ -785,7 +789,7 @@ static void map_waits(const inside *n, int offered, u32 t)      /* nothing is re
   if (map.no_settings && (!map.whole_at || since(map.whole_at, t) >= WHOLE_AGAIN_MS)) want_whole(t);
 }
 static int is_wide(void) { return want[MAP_TEST].map_width > MAP_W; }
-static int too_large(void) { return want[MAP_TEST].map_width == HIGH_W && carplay_high != HIGH_ON; }      /* the finer picture was given up, or turned off: the two would not fit together any more */
+static int other_size(void) { return is_wide() && (want[MAP_TEST].map_width == HIGH_W) != (carplay_high == HIGH_ON); }      /* High resolution was turned on, turned off or given up meanwhile: the decoder has one stream for both, so the two have to be of one size. Until 0.7.0 turning it on was forgotten here, and the map was lost */
 int map_wide(void) { return phase == ON && mode == MAP_TEST ? is_wide() : wanted == MAP_TEST && !no_wide; }
 static int dropped(const inside *n, u32 t)             /* 1: that was one too many, and the test is over */
 {
@@ -883,7 +887,8 @@ void resize_look(const resize_car *c)
   }
   if (alone_since && (int)(t - alone_since) >= alone_least && (car.library || t - alone_since >= ALONE_MS)) { alone_since = 0; alone_least = 0; }
   if (phase == OFF && wanted && !alone_since) begin(t);
-  if (phase == ON && mode == MAP_TEST && wanted == mode && too_large()) { LOG("[map] CarPlay's picture is of the usual size again: the map begins anew with it"); leave(RESIZE_OFF, t); }      /* it is wanted still, so it begins again at once */
+  if (phase == ON && mode == MAP_TEST && wanted == mode && other_size()) { LOG("[map] CarPlay's picture is of another size now: the map begins anew with it"); leave(RESIZE_OFF, t); }      /* it is wanted still, so it begins again at once */
+  if (phase == ON && mode == MAP_TEST && wanted == mode && !other_size() && safe_high != seen_high()) { LOG("[map] the song's line comes or goes: the map begins anew, and an iPhone hears at its next connection what is free"); leave(RESIZE_OFF, t); }      /* until 0.7.0 only a map that was turned on later knew of it, and the line lay over the arrival time */
   if (phase == ON && wanted != mode) {
     if (mode == MAP_TEST && map.pictures) log_map(t, "at the end");
     leave(mode == MAP_TEST && gauge_shown ? MAP_DONE : mode == BUTTON_TEST && shown ? RESIZE_DONE : RESIZE_OFF, t);
@@ -903,7 +908,7 @@ void resize_glance(u32 pictures, u32 keys)
 }
 int resize_stuck(void) { int is = begin_anew && phase == ON; begin_anew = 0; return is; }
 int resize_quick(void) { return wanted || phase != OFF; }
-int resize_placed(void) { return phase == OFF ? !wanted : phase != ON || placed; }
+int resize_placed(void) { return phase == OFF ? !wanted : phase == LEAVING ? wanted != MAP_TEST : placed && !(mode == MAP_TEST && other_size()); }
 int resize_due(void) { return !checked || resize_quick(); }
 void resize_gone(void)
 {
@@ -964,13 +969,15 @@ void map_keep(int on)                                  /* the switch */
 }
 void map_first(int careful)                            /* once, before carplay.c's thread is there */
 {
-  int died = carplay_marked(KEEP_TRY);
+  int once = carplay_marked(KEEP_TRY), died = once && carplay_marked(KEEP_TRY_2);
+  if (once && !died) { LOG("[keep] the last run ended soon after the map had begun: once more"); if (!carplay_mark(KEEP_TRY_2, 1)) died = 1; }
   resize_fills = !carplay_marked(NO_FILL);
   rate_is(carplay_marked(RATE_60) ? RATE_FULL : carplay_marked(RATE_30) ? RATE_CHIPS : carplay_marked(RATE_25) ? RATE_MOST : carplay_marked(RATE_20) ? RATE_MORE : RATE_USUAL);
   if (carplay_marked(LARGE_ON)) look_choose(LOOK_LARGE, 1);
   if (died && map_rate != RATE_USUAL) { LOGE("[map] and back to %d pictures a second", RATE_USUAL); keep_rate(RATE_USUAL); }
   map_keeps = carplay_marked(KEEP_ON);
-  if (died) carplay_mark(KEEP_TRY, 0);
+  if (once) carplay_mark(KEEP_TRY, 0);
+  if (died) carplay_mark(KEEP_TRY_2, 0);
   if (!map_keeps) return;
   if (died || careful) { LOGE("[keep] the last run ended soon after %s, so the map does not begin by itself this time", died ? "the map had begun" : "its start"); return; }
   LOG("[keep] the map begins with the app");

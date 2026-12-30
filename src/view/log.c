@@ -8,7 +8,7 @@
 #include "../ihu/applog.h"
 
 #define ROOM (512 * 1024u)
-#define FILE_MOST (6u * 1024 * 1024)                   /* then only what matters, and nothing after twice that */
+#define FILE_MOST (1024u * 1024)                       /* then only what matters, and nothing after twice that. Until 0.7.0 it was six times as much, and three runs could take 36 MB */
 #define RUNS 3
 enum { LOG_PRIORITY = 245, SLOW_MS = 500 };            /* more urgent than our decoder's threads (246), which would hold the lines back */
 const wchar_t *g_data;
@@ -123,7 +123,8 @@ void log_start(void)
     do {
       int n = number_of(r.cFileName);
       if (n > last) last = n;
-      if (pass && (n < 0 || n <= last - RUNS) && !(r.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {      /* old logs */
+      if (pass && (n < 0 || n <= last - RUNS) && r.cFileName[0] != L's' &&      /* start.log is NordlysStart.exe's */
+          !(r.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {      /* old logs */
         wsprintfW(file, L"%s\\%s", g_out, r.cFileName);
         DeleteFileW(file);
       }
@@ -143,6 +144,16 @@ void log_start(void)
   GetLocalTime(t);
   applog_start(L"\\HDD3", L"Nordlys", L"view");         /* the shared folder; nothing here if \\HDD3 is not there */
   LOG("[log] run %d, %04d-%02d-%02d %02d:%02d:%02d by the unit's clock; the numbers in front are seconds since the unit started", last, t[0], t[1], t[3], t[4], t[5], t[6]);
+}
+int log_is_open(const wchar_t *name)                   /* this run's own, here or in the shared folder */
+{
+  const wchar_t *end = file;
+  for (const wchar_t *p = file; *p; p++) if (*p == L'\\') end = p + 1;
+  int i = 0;
+  while (name[i] && name[i] == end[i]) i++;
+  if (!name[i] && !end[i]) return 1;
+  for (i = 0; L"view.log"[i]; i++) if (name[i] != L"view.log"[i]) return 0;
+  return !name[i];
 }
 void log_run(void) { wake = CreateEventW(0, 0, 0, 0); thread_start("log", log_thread, 0, 0, LOG_PRIORITY); }
 

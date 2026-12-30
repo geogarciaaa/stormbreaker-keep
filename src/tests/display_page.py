@@ -2,11 +2,15 @@
 ON, OFF, RESTART = "Driver map: on", "Driver map: off", "Restart your head unit before you use CarPlay again."
 seen = lambda name: bool(part(name)) and part(name).isVisible()
 edge = lambda name: part(name).mapRectToScene(part(name).boundingRect())
-labels = lambda: [part(n).property("label") for n in ("mapTest", "carplay") if part(n).isVisible()]
+labels = lambda: [part(n).property("label").replace("Back to CarPlay", "Open CarPlay") for n in ("mapTest", "carplay") if part(n).isVisible()]
 def options():
     """on the page behind Settings, if one can get there"""
     if not seen("settings"): return []
-    tap("settings"); there = [part(n).property("label") for n in ("largeMap", "dock") if part(n).isVisible() and part(n).isEnabled()]; tap("back"); return there
+    tap("settings"); there = []
+    for n in ("largeMap", "dock"):
+        turn_to(n)
+        if part(n).isVisible() and part(n).isEnabled(): there.append(part(n).property("label"))
+    tap("back"); return there
 
 
 def within(*names):
@@ -14,7 +18,8 @@ def within(*names):
     tap("settings"); [tap(n) for n in names]; tap("back")
 
 
-says = lambda: part("says").property("text") if part("says").isVisible() else None
+said = lambda: part("says").property("text") if part("says").isVisible() else None
+says = lambda: part("says").property("text") if root.property("full") else None      # also what is only there after a tap on the line above it
 
 place(3); tell(car=1, live=0, size=2, mapping=0, pictureHeight=0, dim=0, planeMode=0); check("on the home screen there is nothing of it", labels() == [] and options() == [] and says() is None)
 place(4); commands.clear(); look("menu"); check("the menu without an iPhone: the driver display and its two settings", labels() == [OFF] and options() == ["Large text: off", "CarPlay icon bar: Auto"], (labels(), options())); check("the page says what it is for, and when", says() == "Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.", says())
@@ -44,7 +49,7 @@ tell(mapping=3, mapPictures=12); check("it comes, and is not to be seen yet", st
 tell(live=0, pictureHeight=0); commands.clear(); label_of = lambda n: part(n).property("label"); look("map, options"); check("the page: what one sees, the keys for it, its end, and CarPlay", says() == "Your iPhone is on the driver display." and ours() == ["optionKeys"] and labels() == [ON, "Open CarPlay"], (says(), ours(), labels()))
 below = edge("says").bottom(); rows = [edge(n) for n in ("carplay", "mapTest", "zoomIn")]; check("nothing lies over anything else", below <= rows[0].top() and all(a.bottom() < b.top() for a, b in zip(rows, rows[1:])) and rows[-1].bottom() < edge("box").bottom() and edge("zoomIn").right() < edge("zoomOut").left()  , (below, rows))
 tell(damaged=True); check("nor with the longest thing that can be said there", edge("says").bottom() <= rows[0].top(), (edge("says"), rows[0])); tell(damaged=False); tap("zoomIn"); did("larger", (14, 1)); tap("zoomOut"); did("smaller", (14, 0))
-tap("settings"); look("settings, map on"); check("what the iPhone only hears when it connects cannot be changed now", not part("before").isEnabled() and "turn Driver map off first" in part("note").property("text")); commands.clear(); [tap(n) for n in ("mapKeep", "largeMap", "rate20", "dock")]; did("and a tap there does nothing")
+tap("settings"); look("settings, map on"); check("what the iPhone only hears when it connects cannot be changed now", not any(part(n).isEnabled() for n in ("mapKeep", "largeMap", "speed", "dock", "direct", "high")) and "turn Driver map off first" in part("note").property("text")); commands.clear(); [tap(n) for n in ("mapKeep", "largeMap", "rate25", "dock")]; did("and a tap there does nothing")
 for n, what, steps in (("view", 15, ((1, "Driver map shows: Map only"), (2, "Driver map shows: Turn only"), (0, "Driver map shows: Map and turn"))), ("arrival", 16, ((0, "Arrival time: off"), (1, "Arrival time: on"))), ("compass", 17, ((1, "Compass: on"), (0, "Compass: off")))):
     for v, words in steps: tap(n); did("%s: %s" % (n, words), (what, v)); check("and the key says so", label_of(n) == words, label_of(n))
 tap("back"); tap("mapTest"); did("a tap ends it", (11, 0)); tell(live=2, pictureHeight=856); commands.clear(); tell(mapping=5); did("over: the label goes, and CarPlay goes by itself", (2, 0), (19, 0)); check("nothing is over the picture any more", state() is None and ours() == [], (state(), ours())); tell(live=0, pictureHeight=0)
@@ -67,7 +72,7 @@ commands.clear(); tell(mapping=2, live=2, pictureHeight=856, planeMode=1); label
 
 # our icon in CarPlay
 tell(car=2, mapping=4, live=2, pictureHeight=856, planeMode=1); commands.clear(); tell(homeTaps=1); did("our icon in CarPlay was tapped: CarPlay goes", (2, 0)); tell(live=0, pictureHeight=0, planeMode=0); look("icon, tapped")
-check("and the page has the keys for the display, its end and the way back", all(seen(n) for n in ("optionKeys", "zoomIn", "mapTest", "carplay")) and part("carplay").property("label") == "Open CarPlay"); commands.clear(); tap("carplay"); did("the way back", (2, 1)); tell(live=2, pictureHeight=856, planeMode=1); commands.clear(); tell(homeTaps=2); did("the next tap", (2, 0))
+check("and the page has the keys for the display, its end and the way back", all(seen(n) for n in ("optionKeys", "zoomIn", "mapTest", "carplay")) and part("carplay").property("label") == "Back to CarPlay"); commands.clear(); tap("carplay"); did("the way back", (2, 1)); tell(live=2, pictureHeight=856, planeMode=1); commands.clear(); tell(homeTaps=2); did("the next tap", (2, 0))
 tell(live=0, pictureHeight=0, planeMode=0); commands.clear(); tell(homeTaps=3); did("a tap that is heard late, when the page is there already: nothing"); place(3); commands.clear(); tell(homeTaps=4); did("nor on the home screen"); place(4); tell(mapping=0); commands.clear()
 
 # the settings close by themselves

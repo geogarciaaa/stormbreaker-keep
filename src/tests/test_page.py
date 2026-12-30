@@ -93,7 +93,18 @@ def look(name):
         view.grabWindow().save(os.path.join(SHOTS, name + ".png"))
 
 
+TABS = {"high": 1, "direct": 1, "pinch": 1, "tile": 1, "dock": 1, "readout": 1, "night": 2, "menuLight": 2, "accent": 2, "boot": 3, "clearLogs": 3, "saveLogs": 3, "stickSays": 3}
+TABS.update({n: 0 for n in ("mapKeep", "rate25", "rate30", "rate60", "view", "arrival", "compass", "player", "largeMap")})
+
+
+def turn_to(name):
+    """the tab of the settings on which it is"""
+    if name in TABS and part("settingsPage").isVisible() and root.property("tab") != TABS[name]:
+        tap(("tabMap", "tabCarPlay", "tabLook", "tabCar")[TABS[name]]); QTest.qWait(200)
+
+
 def tap(name):
+    turn_to(name)
     item = part(name)
     QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, item.mapToScene(QPoint(int(item.width() / 2), int(item.height() / 2))).toPoint())
     QTest.qWait(30)
@@ -101,7 +112,7 @@ def tap(name):
 
 
 stands = lambda: part("stands").property("text")
-key = lambda: part("carplay").property("label") if part("carplay").isVisible() else ""
+key = lambda: part("carplay").property("label").replace("Back to CarPlay", "Open CarPlay") if part("carplay").isVisible() else ""      # which of the two: keep_page.py
 page = lambda: part("page").isVisible()
 def did(what, *expected):
     """the commands since the last time"""

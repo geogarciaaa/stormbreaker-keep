@@ -15,9 +15,10 @@ Nordlys (Norwegian for *northern lights*, called Storm Keep before 0.2.0) is a c
 | Driver map | Maps from your iPhone between the gauges | Yes |
 | Keep driver map on | The map starts with the app, and comes back by itself if it stops. Called "Start map with the car" before 0.6.0 | Not confirmed |
 | Open with the car | Since 0.6.0. The head unit opens Nordlys about 75 seconds after you start the car, with CarPlay and the driver map. Off at first | Not yet on a 3.0. The same way works in another app on a 3.2 |
-| Song on driver map | Since 0.7.0. Song, artist and time below the driver map | Not yet |
+| Page | Since 0.8.0. Four large tiles, one button for CarPlay, one status line, and settings in four tabs | Not yet |
+| Song on driver map | Since 0.7.0. Song, artist and time below the driver map | Yes |
 | Settings are kept | View, arrival time, compass, icon bar and light or dark stay as you left them after a restart. Since 0.4.0 | Not confirmed |
-| High resolution | Since 0.6.0. CarPlay sends 940 × 1080 pixels, with smaller writing and more room, as in Mjolnir. With Map speed 30 and 60 since 0.7.0 | Not here. Yes in the Mjolnir author's car |
+| High resolution | Since 0.6.0. CarPlay sends 940 × 1080 pixels, with smaller writing and more room, as in Mjolnir. Together with the driver map since 0.8.0 | Not here with the driver map. CarPlay alone: yes in the Mjolnir author's car |
 | Map speed | 15 to 25 by the processor, 30 and 60 by the video chip | **31 a second seen** with 0.4.0 at 60: all that the iPhone sent |
 | Smoother CarPlay | Called Solvind here: the "Odinforce" drawing of Mjolnir. It is off at first | Not confirmed here. In the Mjolnir author's car: about 55 pictures a second while scrolling, not 30 |
 | Size button | Your iPhone's own two-arrow button for a smaller or larger CarPlay. It cannot be on together with the driver map | Yes |
@@ -44,7 +45,15 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
-**0.7.0** (on the branch `mini-player` only, no car has run it)
+**0.8.0** (on the branch `clean-look` only, no car has run it)
+- **Correction: the driver map was lost with High resolution.** The video chip takes CarPlay and the map in one size only. When High resolution was turned on while the map was on, the map kept the smaller size, and the chip refused both. Now the map begins anew in the new size.
+- **Correction: the driver map did not come back after a short drive.** Turning the car off within a minute of the map's start was taken for a crash, so the next start left it off and went back to 15 pictures a second. Now that takes two in a row.
+- **Correction: the song line lay over the arrival time and the miles.** It is slimmer and at the very bottom now, and the map begins anew when the line is turned on or off, so that the iPhone hears at its next connection which room is free.
+- If the map at 60 fails again and again, it goes on without the extra pictures of Nordlys.
+- **New page**: four tiles, which open their settings when you hold them, one button that says what comes next, and a status line that you can tap for the reason. The settings are in four tabs: Map, CarPlay, Look and Car. The Map tab shows a drawing of the driver display. The speeds are called Smooth, Smoother and Smoothest.
+- **Less storage**: the installed app is 2.4 MB, not 3.8 MB. Logs take 6 MB at most in the app's own folder, not 36 MB. **Clear old logs** in the tab **Car** deletes all but those of this run.
+
+**0.7.0** (on the branch `mini-player` only. Seen in a car: the driver map, the turn and the song line work. Not with High resolution, see 0.8.0)
 - **Song on driver map**, on the page **More**, off at first. A line below the driver map shows the song, the artist and how long it has played. The title and artist are read where the car's own CarPlay program keeps them for the car's media page, and nothing is written there. That program is not told the time, so Nordlys counts it: it shows from the first song that begins while Nordlys is open, and does not notice a jump within a song. Letters of European languages only.
 - **High resolution and Map speed 30 or 60 together.** The video chip now takes both pictures in the finer size. CarPlay itself is then asked for 30 pictures a second, so that the chip can keep up. If it cannot, the processor draws the map with 15, as in 0.6.0.
 - Everything in 0.6.0.

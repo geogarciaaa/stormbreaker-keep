@@ -69,3 +69,11 @@ def bootsong():
     connected(); plays(0, "Blinding Lights", "The Weeknd"); advance(2000); check("off: nobody looks", "[song]" not in the_log()); n = len(Car.written)
     press(33, 1); advance(4000); log = the_log(); check("on: how names begin is found out, and there is a song", "names begin in way 2" in log and "there is one" in log, [l for l in log.splitlines() if "song" in l]); check("and its name is not in the log", "Blinding" not in log)
     check("nothing is written for it", not any(Car.CALLS <= a < Car.CALLS + 0x400 for a, _ in Car.written[n:])); Car.unplug(); advance(2000); check("the iPhone is gone, and so is the song", "there is none now" in the_log() or the_log().count("there is one") == 1)
+
+
+def bootlogs():
+    """how much the logs take, and a tap clears all but this run's"""
+    for n, size in (("view-0001.log", 300000), ("view-0002.log", 1200000)): put(HOME + "data\\out\\" + n, b"x" * size)
+    put(HOME + "data\\out\\start.log", b"y" * 1000); start(); advance(1500); mine = lambda n: os.path.exists(real(HOME + "data\\out\\" + n))
+    check("the page knows how much they take", 14 <= props["logs"] <= 16, props["logs"]); check("that of the small program is not taken for an old one", mine("start.log"))
+    press(34, 1); advance(1500); check("cleared: only this run's is there", not mine("view-0001.log") and not mine("view-0002.log") and not mine("start.log") and mine("view-0003.log") and props["logs"] <= 1, (props["logs"], os.listdir(real(HOME + "data\\out"))))

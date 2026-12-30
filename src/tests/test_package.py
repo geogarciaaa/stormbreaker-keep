@@ -11,7 +11,7 @@ PKG = os.path.join(ROOT, "build", "pkg")
 sys.path.insert(0, os.path.join(ROOT, "tests", "desk"))
 import car as desk  # noqa: E402
 
-FILES = ["ManifestFile.ini", "Nordlys.exe", "app_pane.png", "carplay-120.png", "carplay-180.png", "carplay-256.png", "chip-both.bin", "chip-main.bin", "chip-map.bin", "driver.bin", "icon.png", "licenses/AndroidAuto-GPL-3.0.txt", "licenses/AndroidAuto-THIRD-PARTY.md", "licenses/FFmpeg-LGPL-2.1.txt", "licenses/GPL-2.0.txt", "licenses/NOTICE.txt",
+FILES = ["ManifestFile.ini", "Nordlys.exe", "app_pane.png", "carplay-120.png", "carplay-180.png", "carplay-256.png", "icon.png", "licenses/AndroidAuto-GPL-3.0.txt", "licenses/AndroidAuto-THIRD-PARTY.md", "licenses/FFmpeg-LGPL-2.1.txt", "licenses/GPL-2.0.txt", "licenses/NOTICE.txt",
          "licenses/openihu.txt", "mini.png", "qml/Key.qml", "qml/Option.qml", "qml/Theme.js", "qml/Words.qml", "qml/axe.png", "qml/day.png", "qml/glow0.png", "qml/glow1.png", "qml/glow2.png", "qml/glow3.png", "qml/main.qml", "qml/night.png", "tile_icon.png"]
 THUMB, ALIGN, LEAST_CODE = 0x1C2, 16, 5000
 MAY_SAY_NEMOPLAY = {"nemoplay.exe", "\\Temp\\Nemoplay-decoder.open"}      # that Mjolnir runs already; and the mark the two share, see view/graph30.c
@@ -77,7 +77,6 @@ check("the display driver is asked for its version, for registers, and in one pl
 sources = {f: open(os.path.join(ROOT, "view", f), encoding="utf-8").read() for f in sorted(os.listdir(os.path.join(ROOT, "view")))}
 check("the decoder's two drivers are opened in one file, and asked only what the unit's own filter asks", [f for f, x in sources.items() if re.search(r'L"(CPM1|VDP1):"', x)] == ["chip.c"]
       and set(re.findall(r"\b0x(?:13D|41)\w*", sources["chip.c"])) == {"0x13D7", "0x13D8", "0x13DC", "0x13DE", "0x41", "0x4104", "0x4105", "0x4107", "0x4108"}, set(re.findall(r"\b0x(?:13D|41)\w*", sources["chip.c"])))
-check("the test picture is as large as the picture between the gauges, and nothing in it can be seen through", len(read("driver.bin")) == 640 * 480 * 4 and set(read("driver.bin")[3::4]) == {255})
 check("in the program, too, there is one way to it", text.count("DeviceIoControl") == text.count("DTD1:") == 1, (text.count("DeviceIoControl"), text.count("DTD1:")))
 icons = {side: read("carplay-%d.png" % side) for side in (120, 180, 256)}
 check("the pictures for the icon in CarPlay have the sizes that the iPhone is told of", all(x[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">2I", x[16:24]) == (side, side) for side, x in icons.items()) and [int(n) for n in re.findall(r"carplay-(\d+)\.png\", (\d+)", sources["resize.c"]) for n in n] == [120, 120, 180, 180, 256, 256])

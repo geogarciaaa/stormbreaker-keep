@@ -166,6 +166,7 @@ public:
     else if (what == 21) map_keep(v);
     else if (what == 31) { boot_turn(v); if (v && !map_keeps) map_keep(1); }      /* the map is what it is for */
     else if (what == 32) carplay_choose_high(v);
+    else if (what == 34) logs_look(1);
     else if (what == 33) { look_choose(LOOK_PLAYER, v); choices_save(); }
     else if (what == 22) carplay_choose_direct(v);     /* 5 and 6 in Mjolnir */
     else if (what == 25) pinch_turn(v);
@@ -319,6 +320,7 @@ private:
   void onBeat()
   {
     SEEN(SEEN_VIEW);
+    { static bool counted; if (!counted) { counted = true; logs_look(0); } }
     boot_open();                                       /* the first time: Qt's loop runs, and the page is there */
     tell_tile();
     plane();
@@ -332,7 +334,7 @@ private:
 #ifdef EMULATED
     set("again", carplay_again);
 #endif
-    set("high", carplay_high); set("boot", boot_state); set("own", second_own());
+    set("high", carplay_high); set("boot", boot_state); set("own", second_own()); set("logs", logs_size);
     set("tileOn", tile_on());                          /* first: the two sizes are the tile's then, and not the size button's */
     set("resizing", resize_state); set("stick", stick_state); set("fills", resize_fills);
     set("mapPictures", map_pictures); set("keepMap", map_keeps); set("mapRate", map_rate); set("mapTold", map_told); set("mapNow", map_now); set("mapBest", map_best); set("smooth", carplay_smooth); set("carBest", carplay_best); set("largeMap", look_is(LOOK_LARGE)); set("mapping", map_says()); set("dimWay", dim_way); set("dim", dim_says());
