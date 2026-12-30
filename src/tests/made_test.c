@@ -31,7 +31,7 @@ static int checks, fails;
 static void check(const char *what, int ok) { checks++; if (!ok) fails++; printf("%s %s\n", ok ? "ok   " : "FAIL ", what); }
 
 /* ---- the map: streets each way, a card at the top and an arrow. `at`: how far it has gone, in dots at BET_ROW ---- */
-static int tilted;
+static int tilted; static float heading;              /* heading: the map turns around the car by so much, as it does in a curve */
 static const bet_box CARD = { 96, 16, 449, 65 }, ARROW = { 302, 226, 37, 42 };
 static u32 colour(int x, int y, float at)
 {
@@ -39,6 +39,7 @@ static u32 colour(int x, int y, float at)
   if (x >= ARROW.x && x < ARROW.x + ARROW.w && y >= ARROW.y && y < ARROW.y + ARROW.h && abs(x - 320) * 2 <= y - ARROW.y) return 0xFF1478E6;
   float gx = (float)x, gy = (float)y - at;
   if (tilted) { float u = (float)y + 200, z = 450.f * 450.f / u; gx = ((float)x - 320) * 450 / u; gy = -z - at; }
+  if (heading != 0) { float c = cosf(heading), s = sinf(heading), ox = gx - 320, oy = tilted ? -(450.f * 450.f / ((float)y + 200)) + 450.f * 450.f / 450.f : (float)y - 250, k = tilted ? 200050.f : 250.f; gx = 320 + ox * c - oy * s; gy = (tilted ? -450.f : k) + ox * s + oy * c - at; }
   int kx = (int)floorf(gx), ky = (int)floorf(gy);
   int street = ((kx % 130) + 130) % 130 < 9 || ((ky % 97) + 97) % 97 < 8, avenue = ((kx % 390) + 390) % 390 < 17, water = ((kx / 130 * 7 + (ky - 100000) / 97 * 5) % 6 + 6) % 6 == 0;
   return street || avenue ? 0xFFFFFFFF : water ? 0xFFEFDCBD : 0xFFE0EBEF;
@@ -78,21 +79,28 @@ int scaler_draw(void *r, int (*readable)(const u8 *, u32), void *about)
   scaler_job *j = about; (void)r; (void)readable;
   int part = j->w != BET_W || j->h != BET_H; u32 to = j->to / 4, n = to / (BET_W * BET_H), off = to % (BET_W * BET_H), ty = off / BET_W, tx = off % BET_W;
   orders++; bad_orders += (j->x | j->y) & 1 || (j->w | j->h | j->to_w | j->to_h) & 3 || j->x + j->w > FULL_W || j->y + j->h > FULL_H || tx + j->to_w > BET_W || ty + j->to_h > BET_H || !j->w || !j->h || j->to_line != BET_W || (int)n == shown;
+#ifdef SCALER_TAKES
+  j->ms = SCALER_TAKES; now_ms += j->ms;
+#else
   j->ms = part ? 0 : 3; now_ms += j->ms;
+#endif
   if (part && scaler_is == 1) { j->error = 31; return SCALER_REFUSED; }
   if (part && scaler_is == 2) tx = tx > 8 ? tx - 8 : 0;
   for (u32 y = 0; y < j->to_h; y++) for (u32 x = 0; x < j->to_w && tx + x < BET_W; x++) screen[n][(ty + y * 1) * BET_W + tx + x] = film[j->from][(j->y + y * j->h / j->to_h) * FULL_W + j->x + x * j->w / j->to_w];
   return SCALER_DONE;
 }
 const volatile u32 *dim_live_dots(int next) { if (next == 0 && scaler_is == 3) now_ms += 25; return screen[next ? (shown + 1) % 3 : shown]; }
+#include "../view/pace.h"
+static pace paced;
+u32 dim_live_due(void) { return pace_due(&paced); }
 int dim_live_scaled(dim_writer *write, void *about, int solid)
 {
-  static unsigned last;
   int n = (shown + 1) % 3; (void)solid;
   if (!write((u32)(n * BET_W * BET_H * 4), about)) return DRAW_SAME;
-  if (now_ms - last < 17) now_ms = last + 17;
+  { int early = (int)(pace_due(&paced) - now_ms); if (early > 0 && early <= 18) now_ms += (unsigned)early + (rand() % 3 == 0); }      /* a sleep may end 1 ms late */
+  pace_shown(&paced, now_ms);
   if (has_line) for (int y = 0; y < PLAYER_H; y++) for (int x = 0; x < PLAYER_W; x++) screen[n][(PLAYER_Y + y) * BET_W + PLAYER_X + x] = x > 380 && (x / 4 + y / 5 + now_ms / 1000) % 3 ? 0xFFFFFFFF : x < 300 && (x / 6 + y / 9) % 2 ? 0xFFA9B4D6 : 0xFF101626;
-  shown = n; last = now_ms; now_ms += 1;
+  shown = n; now_ms += 1;
   if (flips < 4096) flip_at[flips++] = now_ms;
   return DRAW_DONE;
 }

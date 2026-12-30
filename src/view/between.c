@@ -135,7 +135,7 @@ static bet_move refined(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS
   else for (int dy = -12; dy <= 12; dy += 4) { bet_move m = { from.tilt, 0, from.y16 + dy }; if (m.y16 <= 0) continue; int e = error_of(a, b, &m, 2, *least); if (e < *least) { *least = e; best = m; } }
   return best;
 }
-enum { NOISE_OF_ALL = 600 };
+enum { NOISE_OF_ALL = 600, FLATTER = 85 };
 static int movement(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS][STRIP], bet_move *is)      /* from a to b. 1: it is sure; 0: there is none; -1: something else has happened */
 {
   enum { ANY = 0x7FFFFFFF, FINE = 2, ROUGH = 4 };
@@ -156,6 +156,12 @@ static int movement(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS][ST
   }
   bet_move no = { 0, 0, 0 };
   int none = error_of(a, b, &no, FINE, ANY);
+  if (best.tilt) {                                     /* a flat map that goes by a part of a dot is nearly as well explained by a far horizon, and then it is stretched for nothing: flat, unless a horizon is clearly better */
+    int rough = ANY, flat = ANY; bet_move guess = { 0, 0, 0 };
+    for (int dy = -UP + 1; dy < UP; dy++) for (int dx = -2; dx <= 2; dx += 2) { bet_move m = { 0, dx, dy * 16 }; int e = error_of(a, b, &m, ROUGH, rough); if (e < rough) { rough = e; guess = m; } }
+    other = refined(a, b, guess, &flat);
+    if (flat != ANY && flat / 100 * FLATTER <= least) { best = other; least = flat; }
+  }
   if (least > none / 100 * SURE_OF_100) return -1;
   *is = best;
   return !between_none(best);
@@ -164,6 +170,8 @@ static int movement(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS][ST
 /* ---- what stands still ---- */
 /* By its edges: one that is at the same place in both pictures, and would not be there if it went with the map, belongs to something that stands still. What is beside it may move, so the dots themselves say little */
 enum { EDGE = 26, LIKE = 12, VOTES = 3, STRONG = 7, ENOUGH = 5, PATIENCE = 24, MOST_STILL = 8 };      /* ENOUGH: dots that the map has to have moved between two pictures of a band, however many came in between; so many at most */
+enum { DOUBTS = 4 };
+static u8 doubts[DOWN][ACROSS];
 static void look_at_band(const u8 a[BAND_ROWS][BET_W], const u8 b[BAND_ROWS][BET_W], int at, const bet_move *now, const bet_move *shown, const bet_move *shown_before)
 {
   for (int r = 0; r < BAND; r++) for (int c = 0; c < ACROSS; c++) {
@@ -187,7 +195,7 @@ static void look_at_band(const u8 a[BAND_ROWS][BET_W], const u8 b[BAND_ROWS][BET
     signed char *is = &still[at * BAND + r][c];
     if (stays >= VOTES && stays > 2 * moves) { *is = (signed char)at_most(*is + (stays >= STRONG ? 2 : 1), MOST_STILL); }
     else if (moves > 2 * stays + VOTES && !stays) *is = (signed char)(*is > 3 ? *is - 3 : 0);      /* not at the first word: a part of a card's edge can be hidden by what moves behind it */
-    else if (*is > 0) --*is;
+    else if (*is > 0 && (*is < LONE || moves > stays || ++doubts[at * BAND + r][c] >= DOUBTS)) { --*is; doubts[at * BAND + r][c] = 0; }      /* nothing is seen of it just now: an edge before a street of its colour. That alone does not make it go, or the card's edge is carried off with the map */
   }
 }
 static int touch(const bet_box *a, const bet_box *b)       /* or nearly: the middle of a card has no edges */
@@ -252,6 +260,7 @@ static void find_boxes(void)
   for (int i = 0; i < n; i++) box[nbox++] = all[i];
 }
 
+enum { GRACE = 2 };
 static int turning;                                    /* how many of the last pictures had no single movement */
 static void keep_going(void) { have = 1; npast = 0; band_have = 0; }
 void between_saw(const dot *dots, bet_move drawn, unsigned came)
@@ -265,7 +274,11 @@ void between_saw(const dot *dots, bet_move drawn, unsigned came)
   if (!have || ms > GAP_MS || !ms) { keep_going(); return; }
   int how = movement((const u8 (*)[ROWS][STRIP])strip[!cur], (const u8 (*)[ROWS][STRIP])strip[cur], &is);
   turning = how < 0 ? at_most(turning + 1, 8) : turning > 0 ? turning - 1 : 0;
-  if (how < 0) { sums.lost++; keep_going(); return; }
+  if (how < 0) {
+    sums.lost++;
+    if (npast >= 3 && turning <= GRACE) { band_have = 0; return; }      /* one that is not sure, or two: what was known a moment ago still is. A curve or a turn has more of them */
+    keep_going(); return;
+  }
   sums.moved += (unsigned)how;
   if (how > 0 && npast && past[0].m.tilt != is.tilt && !between_none(past[0].m)) npast = 0;      /* another view */
   for (int i = SMOOTH - 1; i > 0; i--) past[i] = past[i - 1];

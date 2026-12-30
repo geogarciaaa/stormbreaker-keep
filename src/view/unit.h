@@ -14,6 +14,7 @@ void log_run(void);                                    /* the thread that writes
 int log_is_open(const wchar_t *name);
 void log_sync(void);                                   /* waits until everything is on the disk: before a step that may end badly */
 void log_line(int level, const char *f, ...);          /* from any thread, never waits for the disk */
+int log_report(char *to, int room);                    /* log.c: what matters of the log, the newest first, for the page */
 #define LOGE(...) log_line(LOG_ERROR, __VA_ARGS__)
 #define LOG(...) log_line(LOG_INFO, __VA_ARGS__)
 #define LOGD(...) log_line(LOG_DETAIL, __VA_ARGS__)
@@ -215,6 +216,7 @@ typedef int dim_writer(u32 to, void *about);           /* draws GAUGE_W x GAUGE_
 const volatile u32 *dim_live_dots(int next);           /* what is between the gauges now, or what is being drawn */
 extern volatile int dim_quick;                         /* 1: the shorter rest between two pictures, see dim.c */
 int dim_live_scaled(dim_writer *write, void *about, int solid);      /* gives DRAW_; SAME: `write` has not drawn. solid: the fourth byte of each dot is set afterwards */
+u32 dim_live_due(void);                                 /* when the display takes the next one: a refresh after the last */
 typedef struct { int squares, wrong, lively, lively_wrong, coloured, coloured_wrong, clear, untouched, off[3]; } dim_check;      /* clear: so many of the dots looked at have another fourth byte than 255; untouched: nobody has drawn there; off: how much brighter it is than ours, on average, in blue, green and red */
 int dim_live_fades(void);                              /* the scaler's last picture is much darker or lighter than the one before, and a soft change goes on */
 int dim_live_fade(void);                               /* its next step. Gives DRAW_; SAME: it is not due yet */

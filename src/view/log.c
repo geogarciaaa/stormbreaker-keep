@@ -6,6 +6,7 @@
 #include "chip.h"
 #include "../ihu/thread.h"
 #include "../ihu/applog.h"
+#include "report.h"
 
 #define ROOM (512 * 1024u)
 #define FILE_MOST (1024u * 1024)                       /* then only what matters, and nothing after twice that. Until 0.7.0 it was six times as much, and three runs could take 36 MB */
@@ -22,6 +23,7 @@ static HANDLE out = INVALID_HANDLE_VALUE;
 static int started;
 static HANDLE wake;
 
+int log_report(char *to, int room) { lock_in(&lk); int n = report_all(to, room); lock_out(&lk); return n; }
 void log_line(int level, const char *f, ...)
 {
   char t[1100];
@@ -34,6 +36,7 @@ void log_line(int level, const char *f, ...)
   va_end(ap);
   t[n] = 0;
   lock_in(&lk);
+  { int at = 0, words = 0; while (t[at] == ' ') at++; const char *when = t + at; while (t[at] && t[at] != '[') at++; (void)words; if (t[at]) report_take(t + at, when, level == LOG_ERROR); }
   if ((level != LOG_DETAIL || written < FILE_MOST) && written < 2 * FILE_MOST) {
     t[n++] = '\r'; t[n++] = '\n';
     if (ROOM - (put_at - got_at) < (u32)n) lost++;

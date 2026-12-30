@@ -105,6 +105,17 @@ public:
   }
 
   QObject *root() { return reinterpret_cast<QObject *>(view->rootObject()); }
+  void show_report()
+  {
+    static char t[5200]; static wchar_t w[5200];
+    int n = fmt(t, sizeof t, "Nordlys %s | High %d, middle %d, apart %d | CarPlay size %d, best %d | map: asked %d, told %d, now %d, best %d, ours %d (%d), chips %d, state %d | keep %d, again %d\n", APP_VERSION, carplay_high, fine_middle, fine_apart,
+      carplay_size, carplay_best, map_rate, map_told, map_now, map_best, map_made, second_own(), map_chips, resize_state, map_keeps, carplay_again);
+    n += log_report(t + n, (int)sizeof t - n);
+    int i = 0;
+    for (; i < n; i++) w[i] = (unsigned char)t[i];
+    w[i] = 0;
+    if (root()) root()->setProperty("report", QVariant(QString::fromWCharArray((const ushort_t *)w, i)));
+  }
   void set(const char *name, int v) { if (root()) root()->setProperty(name, QVariant(v)); }
   /* The HMI is about to change this app's place, or the user has begun to swipe to another pane: say "go
    * ahead" and stay on the screen, as Volvo's own apps do. onDid says how it ended. */
@@ -174,6 +185,7 @@ public:
     else if (what == 34) logs_look(1);
     else if (what == 35) door_turn(v);
     else if (what == 40) carplay_anew();
+    else if (what == 41) show_report();
     else if (what >= 37 && what <= 39) { sound_choose(LOOK_TONE + what - 37, v); choices_save(); }
     else if (what == 36) { look_choose(LOOK_PLACE, v); choices_save(); }
     else if (what == 33) { look_choose(LOOK_PLAYER, v); choices_save(); }

@@ -9,7 +9,7 @@
 
 enum { STORE = 0, WHICH = 0xC, PLAYS = 0x20, FROM_PHONE = 0x2F, ENTRIES = 44, EACH = 48, ENTRIES_MOST = 5 };      /* FROM_PHONE: a byte, the car's sound is CarPlay's */
 enum { KIND = 4, TITLE = 8, ARTIST = 16, TEXT_AT = 4, IS_MUSIC = 1 };
-enum { LOOK_MS = 500, SURE = 2, NOT_YET = -1, LEAST = 2 };
+enum { LOOK_MS = 250, SURE = 2, NOT_YET = -1, LEAST = 2 };
 enum { FAR = 5, AFTER_POINTER = 3, WAYS_ALL = FAR + AFTER_POINTER };      /* the text begins 0, 4, ... 16 bytes behind that place, or where one of the first three numbers there leads to */
 
 static int way = NOT_YET, sure, tried;
@@ -43,6 +43,15 @@ static void learn(u32 title, u32 artist)               /* the way by which both 
   if (best == way) sure++; else { way = best; sure = 1; }
   if (sure == SURE) LOG("[song] names begin in way %d of %d", way, WAYS_ALL);      /* and not what it says: that is nobody's business */
 }
+/* A name by the known way; if that gives none, by another one. The car uses each of its five places again after five songs, some 20 minutes, and nobody has looked at how its texts lie when they are written over */
+static int name_at(u32 at, u16 *to)
+{
+  int n = text_by(way, at, to);
+  if (n > 0) return n;
+  for (int i = 0; i < WAYS_ALL; i++) { int k; if (i != way && (k = text_by(i, at, to)) >= LEAST && player_readable(to)) return k; }
+  to[0] = 0;
+  return n;
+}
 /* What the iPhone does: 0 stopped, 1 plays, 2 paused, 3 and 4 it is wound. READ at 2E094 (requestStartAudioSource), where 1, 3 and 4 are one case */
 static int goes_on(u32 state) { return state == 1 || state == 3 || state == 4; }
 static int read_song(song *s, int *plays)              /* 0: there is none now, or it cannot be read; plays: the iPhone plays something, whatever is known of it */
@@ -58,8 +67,7 @@ static int read_song(song *s, int *plays)              /* 0: there is none now, 
   u32 title = entry[(TITLE + TEXT_AT) / 4], artist = entry[(ARTIST + TEXT_AT) / 4];
   if (sure < SURE) { learn(title, artist); if (sure < SURE) return 0; }
   memset(s, 0, sizeof *s);
-  if (text_by(way, title, s->title) < 0) s->title[0] = 0;
-  if (text_by(way, artist, s->artist) < 0) s->artist[0] = 0;
+  name_at(title, s->title); name_at(artist, s->artist);
   s->plays = *plays;
   return s->title[0] || s->artist[0];
 }
@@ -74,6 +82,16 @@ static void read_letters(void)
   int ok = room && ReadFile(h, room, MOST, &got, 0) && player_letters(room, got);
   if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
   if (!ok) LOGE("[song] the letters cannot be read, %u bytes", got);
+}
+/* The place is read while DiPO.exe may be writing it: half of a name, the one before with the next one's artist. So another song counts once it is read twice the same, and one that has lost its title only after a while */
+enum { NO_TITLE_MS = 3000 };
+static int same_names(const song *a, const song *b) { return !memcmp(a->title, b->title, sizeof a->title) && !memcmp(a->artist, b->artist, sizeof a->artist); }
+static int settled(const song *s, const song *shown, u32 now)
+{
+  static song seen; static u32 since;
+  if (shown && same_names(s, shown)) { seen = *s; since = now; return 1; }
+  if (!same_names(s, &seen)) { seen = *s; since = now; return 0; }
+  return s->title[0] || now - since >= NO_TITLE_MS;
 }
 /* DiPO.exe empties a song's place in the middle of it: when its picture does not come over whole (NotifyFileTransferGetSize, 2C074, and GetData, 2C450), or a state cannot be read (2AFF0). And its note that the sound is CarPlay's goes
  * with each change of the source (2DF58). In a car the line was gone after some minutes, 29 December 2026. So the last song stays while the iPhone plays, until another one is there, and a little longer if it does not */
@@ -91,7 +109,8 @@ void song_look(u32 now, int phone)                     /* on the thread of carpl
   if (!look_is(LOOK_PLAYER) || !phone) { player_song(0, now); was = kept = 0; return; }
   if (!letters_read) { letters_read = 1; read_letters(); }
   int is = read_song(&s, &plays);
-  if (is) { last = s; kept = 1; held = 0; }
+  if (is && !settled(&s, kept ? &last : 0, now)) { if (!kept) return; s = last; s.plays = plays; held = 0; }      /* what was there stays until then */
+  else if (is) { last = s; kept = 1; held = 0; }
   else if (kept) {
     if (!held || plays) lost_at = now;
     if (!held) { held = 1; LOG("[song] its place is empty, and the iPhone %s: the last one stays", plays ? "plays" : "does not play"); }

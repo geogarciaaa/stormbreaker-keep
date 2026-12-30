@@ -29,7 +29,7 @@ static const u32 ORDERS[] = { 0xC, 0xF };              /* of the bytes: the rend
 static volatile int wanted, refused, trial, looked;    /* trial: a mark is on the disk */
 static volatile u32 trial_since;
 static u32 cut[4];
-static struct { int state, proofs, lean; bet_move at; u32 made; } own;      /* state: 0 not looked yet, 1 may, -1 not in this version, -2 not in this run; at: how far the last picture was moved */
+static struct { int state, proofs, lean, takes; bet_move at; u32 made; } own;      /* state: 0 not looked yet, 1 may, -1 not in this version, -2 not in this run; at: how far the last picture was moved */
 static HANDLE tell;
 static struct {
   int state, feeding, solid, proven;
@@ -117,6 +117,7 @@ unsigned second_give(const u8 *sets, u32 nsets, const u8 *p, u32 n, int is_whole
 
 /* ---- pictures of our own between those of the iPhone, see between.c. Only with the highest speed, and only while the scaler draws ---- */
 #define MADE_REFUSED L"made-no-" APP_VERSION
+enum { AHEAD_MS = 17, SPARE_MS = 4, PROOF_WRONG = 8 };
 enum { PROOFS = 6, PROOF_DOTS = 900, PROOF_NEAR = 12, PROOF_LEAST = 24, PROOF_BESIDE = 4, LOOKS_JUDGED = 40, LOOK_LEAN_MS = 12, LOOK_MOST_MS = 18 };      /* so many of them are compared with what was on the display before, at so many places */
 static int may_make(void)
 {
@@ -124,10 +125,12 @@ static int may_make(void)
   return own.state > 0 && dim_quick && !is.solid;
 }
 static u32 came_of(unsigned number) { return is.came[number % TIMES].number == number ? is.came[number % TIMES].came : GetTickCount(); }
-static bet_move moved_now(unsigned number)
+static bet_move moved_now(unsigned number)      /* where the map is when the picture is shown, not when it is drawn: so it moves by the same from each to the next */
 {
   bet_move none = { 0, 0, 0 };
-  return may_make() && between_moves() ? between_shift(GetTickCount() - came_of(number)) : none;
+  u32 t = GetTickCount(), due = dim_live_due();
+  if ((int)(due - t) < 0 || due - t > 2 * AHEAD_MS) due = t;
+  return may_make() && between_moves() ? between_shift(due - came_of(number)) : none;
 }
 static int is_same(bet_move a, bet_move b) { return a.tilt == b.tilt && a.x == b.x && a.y16 == b.y16; }
 static int in_still(const bet_part *p, int map, int n, int x, int y) { for (int i = map; i < n; i++) if (x >= p[i].to_x && x < p[i].to_x + p[i].w && y >= p[i].to_y && y < p[i].to_y + p[i].h) return 1; return 0; }
@@ -156,7 +159,7 @@ static int is_right(const bet_part *p, int map, int n, bet_move is_at, bet_move 
     if (!differs(b, before[from_y * GAUGE_W + from_x - PROOF_BESIDE]) && !differs(b, before[(from_y - PROOF_BESIDE) * GAUGE_W + from_x])) continue;
     all[still]++; wrong[still] += differs(now[to_y * GAUGE_W + to_x], b);
   }
-  if (wrong[0] * 4 <= all[0] && wrong[1] * 4 <= all[1]) return all[0] >= PROOF_LEAST && all[1] >= PROOF_LEAST;
+  if (wrong[0] * PROOF_WRONG <= all[0] && wrong[1] * PROOF_WRONG <= all[1]) return all[0] >= PROOF_LEAST && all[1] >= PROOF_LEAST;
   if (all[0] + all[1] < PROOF_LEAST) return 0;
   LOGE("[second] a picture of our own is not as it should be: %d of %d dots of the map, %d of %d of what stands still", wrong[0], all[0], wrong[1], all[1]);
   return -1;
@@ -201,6 +204,7 @@ static int draws(u32 to, void *about)                  /* a dim_writer */
   }
   if (d->result != SCALER_DONE) { sum.not_now++; return 0; }
   sum.ms += d->j.ms;
+  own.takes = (int)(own.takes * 3 + (int)d->j.ms + 3) / 4;
   if (d->j.ms > sum.most) sum.most = d->j.ms;
   if (second_alive() && graph30_second_done((unsigned)d->was, &again) == d->was && again == at) return 1;
   sum.replaced++;                                      /* the decoder may have used its place for a newer one meanwhile, or was closed */
@@ -265,6 +269,7 @@ int second_moved(void)
 {
   if (is.state != SECOND_RUNS || !is.seen || !second_alive() || !may_make() || !between_moves()) return 0;
   if (own.proofs < PROOFS && !between_none(own.at)) return 0;
+  if ((int)(dim_live_due() - GetTickCount()) > own.takes + SPARE_MS) return 0;      /* not before it is needed: a newer one of the iPhone may come until then */
   return !is_same(moved_now(is.seen), own.at);
 }
 int second_soon(void) { return is.state == SECOND_RUNS && may_make() && between_moves(); }
