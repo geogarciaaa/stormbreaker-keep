@@ -46,6 +46,14 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.11.0** (on the branch `top-speed` only, no car has run it)
+- **High resolution with the driver map has one more step.** First both videos have 940 × 1080. If no map comes within 25 seconds, or the chip cannot keep up, both get **880 × 1008**: whole blocks for the chip, and 15 % less memory for each picture. After that the processor draws the map beside the full High resolution, and only then High resolution goes off. What works is remembered. Choose a **Map speed** to try all of it again.
+- **CarPlay's pictures are timed right while the map is on.** The map's pictures were counted as CarPlay's. The correction is mazzarin's, from Stormbreaker 0.1.14.
+- **No smeared map.** On a fast road, when the iPhone sends few pictures, Nordlys makes none in between.
+- If the chip uses the place of a picture that still waits, the newest one is shown (Stormbreaker 0.1.14). A log line that is full does not stop the app any more (found by alew3, CarPlay Core). After two crashes in a row with CarPlay up, Smoother CarPlay goes off (Stormbreaker 0.1.14). Head units with the CarPlay program of July 2018 are known, too (Stormbreaker 0.1.16).
+- **Sound** needs less of the processor: next to nothing while it is off.
+- Measured on a PC: with the iPhone's 31 pictures a second, 51 to 58 are shown, with all settings on. The iPhone's Maps draws 30 a second at most, and the display shows 60 at most.
+
 **0.10.0** (on the branch `sound` only, no car has run it)
 - **Sound**, a new tab in the settings, for CarPlay's music only. **Tone**: Flat, Bass, Warm, Voice or Bright. **Width**: Off, Wide or Extra wide, which spreads what differs between left and right and adds a little room; voices in the middle and mono stay as they are. It is not real surround sound: CarPlay hands over two channels. **Even volume** brings loud and quiet parts closer.
 - All of it is off at first, and then nothing is changed. A limiter keeps it from clipping. Measured on a PC: noise and distortion at -93 dB, which is what 16 bits with dither can have.

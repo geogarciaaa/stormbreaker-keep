@@ -58,12 +58,17 @@ HERE static void chunk(insound *p)                     /* from in[] to out[], wh
   const sound_set *s = &p->set[p->now & 1];
   s32 top = 0;
   int works = s->on && s->rate == (s32)p->rate;
+  if (!works && !p->mix && p->now == p->wanted) {      /* off: only kept back for as long as always, so that turning it on is not heard */
+    for (int i = 0; i < CHUNK; i++) for (int c = 0; c < 2; c++) { p->out[i][c] = (s16)(p->late_dry[i][c] >> WORK_BITS); p->late_dry[i][c] = p->late_wet[i][c] = p->in[i][c]; }
+    p->gain = p->need = ONE;
+    return;
+  }
   for (int i = 0; i < CHUNK; i++) {
     s32 l = p->in[i][0], r = p->in[i][1];
     p->dry[i][0] = l; p->dry[i][1] = r;
     if (!works) { p->wet[i][0] = l; p->wet[i][1] = r; continue; }
     s32 v[2] = { share(l, s->before), share(r, s->before) };
-    for (int c = 0; c < 2; c++) for (int b = 0; b < BANDS; b++) {
+    for (int c = 0; c < 2; c++) for (int b = 0; b < s->bands; b++) {
       const s32 *k = s->filter[b];
       sound_past *o = &p->past[b][c];
       s64 y = (s64)k[0] * v[c] + (s64)k[1] * o->x1 + (s64)k[2] * o->x2 - (s64)k[3] * o->y1 - (s64)k[4] * o->y2 + o->rest;

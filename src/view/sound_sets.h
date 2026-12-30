@@ -3,6 +3,7 @@ enum { TONES = 5, SOUND_RATES = 2, WIDES = 3 };
 static const int SOUND_RATE[SOUND_RATES] = { 44100, 48000 };
 /* half of what a tone raises is taken away before, the limiter has the rest */
 static const int BEFORE[TONES] = { 32768, 21900, 26029, 26029, 24573 };
+static const int TONE_BANDS[TONES] = { 0, 2, 3, 3, 2 };
 static const int FILTERS[SOUND_RATES][TONES][5][5] = {
   {
     { { 268435456, 0, 0, 0, 0 }, { 268435456, 0, 0, 0, 0 }, { 268435456, 0, 0, 0, 0 }, { 268435456, 0, 0, 0, 0 }, { 268435456, 0, 0, 0, 0 } },      /* Flat */

@@ -308,7 +308,10 @@ int between_says(void)
   if (!m.tilt) for (int i = 0; i < BANDS; i++) if (!known[i]) return BET_LEARNS;
   return BET_MOVES;
 }
-int between_moves(void) { int is = between_says(); sums.wide += is == BET_WIDE; return is == BET_MOVES; }
+/* So far from one picture of the iPhone to the next that the small arrow of the car is not told from the map any more, and would be smeared (tests/speed_test.c: right at 9.2 dots, wrong at 10.4). It is so on a fast road while the iPhone sends few */
+enum { FAR16 = 154 };
+static int too_far(void) { unsigned ms; bet_move m = sum_of(&ms); return npast > 0 && (m.y16 > FAR16 * npast || m.y16 < -FAR16 * npast || m.x * 16 > FAR16 * npast || m.x * 16 < -FAR16 * npast); }
+int between_moves(void) { int is = between_says(); sums.wide += is == BET_WIDE; return is == BET_MOVES && !too_far(); }
 static int part_of(int all, unsigned age, unsigned ms) { int v = all * (int)age, half = (int)ms / 2; return v < 0 ? -((-v + half) / (int)ms) : (v + half) / (int)ms; }
 static int within(int v, int most) { return v > most ? most : v < -most ? -most : v; }
 bet_move between_shift(unsigned age)

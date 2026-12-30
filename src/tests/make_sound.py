@@ -15,7 +15,7 @@ def share(f, rate): return round(32768 * (1 - math.exp(-2 * math.pi * f / rate))
 def text():
     out = ["/* made by tests/make_sound.py: do not change by hand */", "enum { TONES = %d, SOUND_RATES = %d, WIDES = 3 };" % (len(TONES), len(RATES)), "static const int SOUND_RATE[SOUND_RATES] = { %s };" % ", ".join(map(str, RATES)),
            "/* half of what a tone raises is taken away before, the limiter has the rest */", "static const int BEFORE[TONES] = { %s };" % ", ".join(str(round(32768 * 10 ** (-0.5 * max([0] + [b[2] for b in t]) / 20))) for _, t in TONES),
-           "static const int FILTERS[SOUND_RATES][TONES][5][5] = {"]
+           "static const int TONE_BANDS[TONES] = { %s };" % ", ".join(str(len(t)) for _, t in TONES), "static const int FILTERS[SOUND_RATES][TONES][5][5] = {"]
     for r in RATES:
         out.append("  {")
         for name, t in TONES: out.append("    { " + ", ".join("{ %s }" % ", ".join(str(round(v * (1 << 28))) for v in one(*b, r)) for b in (list(t) + [FLAT] * 5)[:5]) + " },      /* %s */" % name)

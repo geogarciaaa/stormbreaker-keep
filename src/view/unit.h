@@ -87,7 +87,7 @@ void touch_stack(int pages);                           /* before a function with
 
 /* ---- carplay.c ---- */
 enum { FULL_X = 10, FULL_Y = 56, FULL_W = 748, FULL_H = 856 };       /* the place an app gets in full view */
-enum { HIGH_W = 940, HIGH_H = 1080 };                  /* more points for the same place, see high_size in carplay.c */
+enum { HIGH_W = 940, HIGH_H = 1080, MID_W = 880, MID_H = 1008 };      /* more points for the same place, see high_size in carplay.c */
 enum { LINK_RIVAL = -3, LINK_OTHER, LINK_CLOSED, LINK_NONE, LINK_READY, LINK_PHONE };
 enum { LIVE_NOT_BACK = -5, LIVE_NO_DECODER, LIVE_NO_PICTURE, LIVE_NO_ANSWER, LIVE_NO_RING, LIVE_NO, LIVE_ASKED, LIVE_YES, LIVE_REJOIN };      /* REJOIN: the iPhone connects once more, for the full size; NOT_BACK: it did not */
 enum { SHOW_NOT, SHOW, SHOW_UNASKED };                 /* UNASKED: the page wants it by itself, without a tap */
@@ -98,7 +98,9 @@ extern volatile int carplay_high;                      /* HIGH_: whether the iPh
 enum { HIGH_NOT = -1, HIGH_OFF, HIGH_ON, HIGH_FAILED, HIGH_NO_MAP };      /* NO_MAP: off, as the driver map did not come with it */
 void carplay_high_no_map(const char *why);             /* these two from resize_look */
 void carplay_rejoin(void);                             /* a connected iPhone is to connect once more, if that goes without the cable */
-extern volatile int fine_apart;                        /* 1: with High resolution the processor draws the driver map, see resize.c */
+int map_middle(void);                                  /* 1: with High resolution and the driver map both are to have the size in the middle, see resize.c */
+void map_piles_up(void);                               /* the pictures pile up before the decoder, which has both videos in the larger size */
+extern volatile int fine_middle, fine_apart;                        /* 1: with High resolution the processor draws the driver map, see resize.c */
 enum { SMOOTH_OFF, SMOOTH_WAITS, SMOOTH_NOT_YET, SMOOTH_ON, SMOOTH_HALF };      /* WAITS: another trial came first, so it begins the next time that CarPlay opens; NOT_YET: it was to begin, and has not; HALF: only each second picture */
 extern volatile int carplay_smooth, carplay_best;      /* for the page: how direct drawing went since CarPlay was opened last, and the most pictures on the screen within a second */
 extern volatile int carplay_direct;                    /* CHOICE_: the pictures go into the display directly, see direct.c. NOT: not on this unit; FAILED: off again, as it did not go well */

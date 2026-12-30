@@ -58,9 +58,13 @@ typedef struct rejoin_desc {
 } rejoin_desc;
 static const rejoin_desc rejoin_30 = { 0xB8120, 0xC9280, 0x3B644, 0x3B480, 0x3E950, 0x40254, 0x32C, 0xE0D2F859u, 0x2EC, 0x72482408u, 0x5A0D4, 0xC9134, 0xC9100, 0xC91B8 };
 
+/* A 3.0 has one of two that we know, of 1 July 2018 and of 4 September 2019. The older one was compared with the newer one function by function: 2211 in each, in the same order; each use of each of these places is at the same
+ * word of the same function; and the imports, and DipoClient.dll itself, are the same (tests/test_versions.py). The driver display, the tile and two fingers use places in DipoClient.dll only. What all this rests on is that comparison. */
+#define PLACES_30 0xBBA60, 0xC9150, 0xC9154, 0xC915C, 0xC916C, 0xC9170, 0xC917D, 0xC9180, 0xC91B1, 0x24, 0x34, 4, 2, 8, 0xB810C, 0x1E8E8, &rejoin_30      /* it knows only 0 to 4, and drops the rest */
 static const unit_desc units[] = {
   { "IHU 3.2", 0x4971FD1Fu, 0xC2ADC, 0xD038C, 0xD0390, 0xD0398, 0xD03A8, 0xD03AC, 0xD03B9, 0xD03BC, 0xD03ED, 0x2C, 0x3C, 6, 3, 0, 0, 0, 0 },
-  { "IHU 3.0", 0xD9E75D0Du, 0xBBA60, 0xC9150, 0xC9154, 0xC915C, 0xC916C, 0xC9170, 0xC917D, 0xC9180, 0xC91B1, 0x24, 0x34, 4, 2, 8, 0xB810C, 0x1E8E8, &rejoin_30 },      /* it knows only 0 to 4, and drops the rest */
+  { "IHU 3.0", 0xD9E75D0Du, PLACES_30 },
+  { "IHU 3.0 of 2018", 0x08B3C81Fu, PLACES_30 },
 };
 static const unit_desc *unit;                          /* the row that matched this unit's DiPO.exe; set by known() */
 #define STATUS   (unit->status)
@@ -374,6 +378,10 @@ static u32 usual_size[] = { FULL_W, FULL_H, 134, 153, 8, FPS_SAFE };      /* the
  * with 30 a second asked for 26 come and are shown while something is scrolled, as in the usual size. With 60 some 52 come and 28 are shown, and none piles up (0.1.20). */
 /* Since 0.6.0 it is told as larger, too, as Mjolnir does since 0.1.26: an iPhone takes 2 or 3 pixels for a point, by how close they are, so that there is more room and smaller writing, and not only finer lines */
 static u32 high_size[] = { HIGH_W, HIGH_H, 177, 203, 8, FPS_WANTED };
+/* One size between the two, for CarPlay and the driver map in the one decoder: whole blocks of 16 both ways, so that nothing of them is cut off; 3465 of them, where level 3.1 allows for 3600 and 940 x 1080 needs 4080; and 15 % less memory for each
+ * kept picture. resize.c says when, see fine_ends() there. Not seen in a car yet */
+static const u32 fine_sizes[2][4] = { { HIGH_W, HIGH_H, 177, 203 }, { MID_W, MID_H, 158, 180 } };
+static int is_fine(const u32 *v) { return !memcmp(v, fine_sizes[0], sizeof *fine_sizes) || !memcmp(v, fine_sizes[1], sizeof *fine_sizes); }
 enum { SIZE_WORDS = sizeof unit_size / sizeof *unit_size };
 enum { AS_UNKNOWN = -1, AS_UNIT, AS_USUAL, AS_HIGH };
 static const u32 *size_as(int as) { return as == AS_HIGH ? high_size : as == AS_USUAL ? usual_size : unit_size; }
@@ -395,7 +403,7 @@ static int sent_as(void)                               /* the same by its pictur
 static int size_in(const u32 *v, int n)                /* with 30 or 60 a second: another version of this app may have written it */
 {
   for (int as = AS_HIGH; as > AS_UNIT; as--)
-    if (!memcmp(v, size_as(as), 4u * (u32)(n < FPS ? n : FPS)) && (n <= FPS || v[FPS] == FPS_WANTED || v[FPS] == FPS_SAFE)) return as;
+    if ((as == AS_HIGH ? is_fine(v) && (n <= 4 || v[4] == high_size[4]) : !memcmp(v, size_as(as), 4u * (u32)(n < FPS ? n : FPS))) && (n <= FPS || v[FPS] == FPS_WANTED || v[FPS] == FPS_SAFE)) return as;
   return !memcmp(v, unit_size, 4u * (u32)n) ? AS_UNIT : AS_UNKNOWN;
 }
 static int set_settings(int as)
@@ -433,11 +441,12 @@ static int sizes(void)                                 /* does what the page has
     return -1;
   }
   /* the unit's decoder has the driver map as well, in the same size: 26 to 30 of each a second are about what it did with the usual size (31 of the map in a car, 29 December 2026), and more of the finer one would be too many */
+  if (wish) memcpy(high_size, fine_sizes[map_middle()], sizeof *fine_sizes);
   if (wish) high_size[FPS] = look_is(LOOK_SMOOTH) && map_wide() ? FPS_SAFE : FPS_WANTED;
   if (wish) {
     int as = wish > 0 ? chosen_as : AS_UNIT;
     if (is.told || is.session <= 1) new_size = 0;      /* or the first iPhone is just connecting: once more when it is noted down */
-    if (is.told && (next != as || word(is.told + TOLD_FPS) != size_as(as)[FPS]) && !set_told(as)) return -1;
+    if (is.told && (next != as || t[0] != size_as(as)[0] || word(is.told + TOLD_FPS) != size_as(as)[FPS]) && !set_told(as)) return -1;
     next = as;
   }
   int comes = is.session > 1 && !between ? resize_both ? AS_USUAL : sent_as() : AS_UNKNOWN;      /* resize_both: an iPhone that knows both sizes may begin a new stream for the small one */
@@ -450,7 +459,7 @@ static int sizes(void)                                 /* does what the page has
   /* there before the app was opened. If that is after a crash, the settings may be there for touches: then it was most likely told what is noted */
   else if (phone_as == AS_UNKNOWN) phone_as = has == AS_USUAL && noted == AS_HIGH ? AS_HIGH : has;
   int to = comes != AS_UNKNOWN ? comes ? AS_USUAL : AS_UNIT : alone ? next : has;
-  if ((to != has || v[FPS] != size_as(to)[FPS]) && !set_settings(to)) return -1;
+  if ((to != has || v[0] != size_as(to)[0] || v[FPS] != size_as(to)[FPS]) && !set_settings(to)) return -1;
   return !next ? phone_as ? 3 : 0 : phone_as == next ? 2 : 1;
 }
 
@@ -978,10 +987,11 @@ static void log_speed(u32 now)
  * ended in it. Another mark says that it has gone well, so that none is needed any more. Only one thing is tried at a time, so that it is known what was to blame. ---- */
 enum { PROVEN_MS = 20000, PROVEN = 100 };              /* for so long, and with so many pictures since the filters were joined */
 typedef struct { const wchar_t *mark, *well; const char *what; int on; } trial;
+static int blamed;                                     /* a trial was found to have ended the last run */
 static int trial_died(const trial *t)                  /* at the start. 1: the last run ended in it, and the mark is still there */
 {
   if (!there(t->mark)) return 0;
-  if (!there(t->well)) return 1;
+  if (!there(t->well)) return blamed = 1;
   DeleteFileW(kept(t->mark));                          /* both: it had gone well, and the power went before the first one was deleted for good */
   return 0;
 }
@@ -1059,14 +1069,21 @@ static void high_first(void)                           /* like draw_first() */
     LOGE("[car] an earlier run ended while the finer picture was up for the first time: the usual one again");
     DeleteFileW(kept(HIGH)); DeleteFileW(kept(high.mark));
   }
+#ifdef STABLE
+  if (there(HIGH)) DeleteFileW(kept(HIGH));            /* the driver map did not come with it in a car (29 December 2026) */
+#endif
   chosen_as = there(HIGH) ? AS_HIGH : AS_USUAL;
   carplay_high = died ? HIGH_FAILED : chosen_as == AS_HIGH ? HIGH_ON : HIGH_OFF;
-  if (chosen_as == AS_HIGH) LOG("[car] the finer picture is chosen: %dx%d", HIGH_W, HIGH_H);
+  if (chosen_as == AS_HIGH) LOG("[car] the finer picture is chosen: up to %dx%d", HIGH_W, HIGH_H);
 }
 static int tapped;                                     /* the driver has chosen in this run, and so wants this iPhone to be tried, whatever a note says */
 static void high_choose(void)                          /* the page has asked for it, or for the usual one */
 {
+#ifdef STABLE
+  int on = 0;
+#else
   int on = high_asked > 0;
+#endif
   high_asked = 0;
   if (carplay_high == HIGH_NOT) return;
   tapped = 1;
@@ -1162,6 +1179,20 @@ static void direct_goes_on(u32 now)                    /* each time round while 
   ways_change(usual_way());
 }
 
+/* What has gone well once has no mark any more, and may still end the app, or the unit with it, on another day. box.c knows how the last run ended. Two bad ends in a row with CarPlay's picture up are no
+ * chance: Odinforce is left out then, until the driver chooses it again on the page. */
+#define CRASHED L"crashed"
+static void crash_first(void)                          /* after the others: if one of them was on trial, it has paid for it already */
+{
+  static int looked;
+  if (!unit->dll || looked++) return;
+  int before = there(CRASHED);
+  if (box_end_was == BOX_WELL) { if (before) DeleteFileW(kept(CRASHED)); return; }
+  if (box_end_was != BOX_IN_PICTURE || blamed) return;
+  if (!before) { leave_mark(CRASHED); LOGE("[car] an earlier run broke off while CarPlay was up: if that happens once more, direct drawing is left out"); return; }
+  DeleteFileW(kept(CRASHED));
+  if (carplay_direct == CHOICE_ON) direct_off("two runs in a row broke off while CarPlay was up");
+}
 static void new_way(void)                              /* right before the decoder is opened */
 {
   if (sent_as() == AS_HIGH) {
@@ -1199,6 +1230,7 @@ static void watch_drawing(u32 now, u32 since)
   if (!is_high && graph30_in_turn()) { draw_as_before("the decoder has to wait for each picture"); return; }
   if (!video_plane() || carplay_unseen || now - since < RATE_AFTER_MS) { piled = at = 0; return; }
   if (graph30_waiting() < PILE) piled = 0;
+  else if (piled && (int)(now - piled) >= PILE_MS && is_high && graph30_second_run()) { piled = 0; map_piles_up(); }      /* two videos may be too much for the decoder: a smaller size for both, or the map by the processor */
   else if (!piled) piled = now | 1;
   else if ((int)(now - piled) >= PILE_MS && direct_state >= DIRECT_ON) { piled = 0; direct_off("the pictures pile up"); }
   else if ((int)(now - piled) >= PILE_MS && ways_now() == WAY_SECOND) {      /* the last thing that is new, so it goes first */
@@ -1617,7 +1649,7 @@ static DWORD worker(void *unused)
         LOG("[car] DiPO.exe is process %x, handle %x, error %u", dipo_id, (u32)dipo, dipo ? 0 : GetLastError());
         carplay_link = dipo ? known() : LINK_CLOSED;
         ready = carplay_link > 0;
-        if (ready) { mend_key(); high_first(); draw_first(); direct_first(); }
+        if (ready) { mend_key(); high_first(); draw_first(); direct_first(); crash_first(); }
         continue;
       }
       if (!look()) {

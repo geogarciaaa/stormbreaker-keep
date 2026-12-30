@@ -138,6 +138,11 @@ public:
   }
 
   /* command(int what, int value) of main.qml */
+#ifdef STABLE
+  enum { IS_STABLE = 1 };
+#else
+  enum { IS_STABLE = 0 };
+#endif
   enum { LOOK_AT = 15 };                               /* and the ones after it: LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_LARGE */
   void onCommand(void **a)
   {
@@ -337,8 +342,8 @@ private:
 #ifdef EMULATED
     set("again", carplay_again);
 #endif
-    set("high", carplay_high); set("highApart", fine_apart > 0); set("boot", boot_state); set("own", second_own()); set("logs", logs_size);
-    set("sound", sound_state); set("door", door_state); set("doorHits", door_hits); set("doorSpeed", door_speed);
+    set("high", carplay_high); set("highApart", fine_apart > 0); set("highMiddle", fine_middle > 0); set("boot", boot_state); set("own", second_own()); set("logs", logs_size);
+    set("sound", sound_state); set("stable", IS_STABLE); set("door", door_state); set("doorHits", door_hits); set("doorSpeed", door_speed);
     { static const char *const AT[DOORS] = { "doorAt0", "doorAt1", "doorAt2", "doorAt3" }; for (int i = 0; i < DOORS; i++) set(AT[i], door_at[i]); }
     set("tileOn", tile_on());                          /* first: the two sizes are the tile's then, and not the size button's */
     set("resizing", resize_state); set("stick", stick_state); set("fills", resize_fills);

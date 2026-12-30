@@ -47,7 +47,7 @@ static void tell(const resize_car *c, int what, u32 rate)      /* into the set t
   int r = rate == (u32)SOUND_RATE[1], tone = what & 15, wide = what >> 4 & 15, even = what >> 8;
   if (!c->peek(AT(there, now), now, 4) || !c->peek(AT(there, wanted), &wanted, 4) || now[0] != wanted) return;      /* the last change is not through yet */
   memset(&s, 0, sizeof s);
-  s.on = what != 0; s.rate = SOUND_RATE[r]; s.before = BEFORE[tone]; memcpy(s.filter, FILTERS[r][tone], sizeof s.filter);
+  s.on = what != 0; s.bands = TONE_BANDS[tone]; s.rate = SOUND_RATE[r]; s.before = BEFORE[tone]; memcpy(s.filter, FILTERS[r][tone], sizeof s.filter);
   s.wide = WIDTH[wide].wide; s.room = WIDTH[wide].room; s.room_by = (s32)(WIDTH[wide].ms10 * (SOUND_RATE[r] / 100) / 100); s.low = LOW[r]; s.high = HIGH[r];
   s.even = even; s.even_from = EVEN_FROM; s.even_up = EVEN_UP;
   wanted++;

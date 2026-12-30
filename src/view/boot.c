@@ -103,6 +103,9 @@ static HANDLE sign;                                    /* start/service.c looks 
 static DWORD open_thread(void *unused)
 {
   (void)unused;
+#ifdef STABLE
+  if (boot_marked(BOOT_ON)) { boot_set(0); return 0; }      /* left on by another version, and the stable one has no switch for it on its page */
+#endif
   if (!boot_marked(BOOT_ON)) { boot_line(0); return 0; }
   /* The app opens, and the last starts were bad: that program did not live to see it, or it was in the way */
   if (!boot_marked(BOOT_WELL) && boot_marked(BOOT_TRY) > BOOT_BAD_MOST) {

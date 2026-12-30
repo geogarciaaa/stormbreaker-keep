@@ -11,7 +11,7 @@ typedef unsigned long long u64;
 enum { SOUND_MAGIC = 0x4E534F55, SOUND_ALIGN = 16, BANDS = 5, TERMS = 5, CHUNK = 32, SIDE_ROOM = 1024, COEF_BITS = 28, WORK_BITS = 12, ONE = 1 << 15 };      /* CHUNK: so many at a time, and as many are kept back, 0.7 ms: that is how the limiter knows what comes. ONE: 1.0 of all shares */
 enum { SOUND_OUT, SOUND_FILL, SOUND_HOOKS };
 typedef struct {                                       /* how it is to sound */
-  s32 on, rate;                                        /* the filters are for this many a second; with another number the music is left alone */
+  s32 on, bands, rate;                                        /* the filters are for this many a second; with another number the music is left alone */
   s32 before;                                          /* ONE: as it came. Less makes room for what is raised */
   s32 filter[BANDS][TERMS];                            /* b0 b1 b2 a1 a2, with COEF_BITS behind the point; y = b0 x + b1 x1 + b2 x2 - a1 y1 - a2 y2 */
   s32 wide, room, room_by, low, high;                  /* what is added of the difference between left and right; of it once more, room_by later; the shares of two simple filters: below `low` nothing is widened, above `high` the later one is soft */

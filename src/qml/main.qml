@@ -45,6 +45,7 @@ Item {
     // How the map from the iPhone is to be, view/look.c. view: 0 the map with the next turn, 1 the map, 2 the next turn. largeMap and dock count from the next time that the map is turned on
     property int view: 0
     property bool arrival: true
+    property int highMiddle: 0                   // with the driver map both have a size in between
     property int highApart: 0                    // with High resolution the processor draws the driver map
     property int cardAt: 0                       // where the iPhone puts the next turn and the arrival time: 0 it finds a place, 1 top, 2 left, 3 right
     property bool compass: false
@@ -68,6 +69,7 @@ Item {
     property int accent: 0                        // which colours, see Theme.js
     property var c: T.colours(menu === 1, accent)
     property int stick: 0                         // the logs, view/stick.c. 0: nothing, 1: they are being saved, 2: they are on the stick, -1: there is none, -2: it did not go well
+    property int stable: 0                       // 1: the version with only what has been seen in a car
     property int tone: 0                         // the sound of CarPlay's music, view/sound.c: 0 flat, 1 bass, 2 warm, 3 clear voice, 4 bright
     property int wide: 0                         // 0 off, 1 wide, 2 extra wide
     property int even: 0
@@ -402,8 +404,8 @@ Item {
                 Choice {
                     objectName: "tabs"
                     x: 36; y: 98; width: parent.width - 72; height: 64; size: 26
-                    words: ["Map", "CarPlay", "Sound", "Look", "Car"]; names: ["tabMap", "tabCarPlay", "tabSound", "tabLook", "tabCar"]; at: [0, 1, 3, 4, 2][plane.tab]             // the Sound came last, so it has the last number
-                    onChosen: plane.tab = [0, 1, 4, 2, 3][which]
+                    words: plane.stable ? ["Map", "CarPlay", "Look", "Car"] : ["Map", "CarPlay", "Sound", "Look", "Car"]; names: plane.stable ? ["tabMap", "tabCarPlay", "tabLook", "tabCar"] : ["tabMap", "tabCarPlay", "tabSound", "tabLook", "tabCar"]; at: plane.stable ? plane.tab : [0, 1, 3, 4, 2][plane.tab]             // the Sound came last, so it has the last number
+                    onChosen: plane.tab = plane.stable ? which : [0, 1, 4, 2, 3][which]
                 }
                 Column {                          // the driver map
                     objectName: "tabPage0"
@@ -428,7 +430,7 @@ Item {
                         Choice {
                             objectName: "speeds"
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 440; height: 50; size: 22
-                            words: ["Smooth", "Smoother", "Smoothest"]; names: ["rate25", "rate30", "rate60"]; at: plane.mapRate >= 60 ? 2 : plane.mapRate >= 30 ? 1 : 0
+                            words: plane.stable ? ["Smooth", "Smoother"] : ["Smooth", "Smoother", "Smoothest"]; names: ["rate25", "rate30", "rate60"]; at: plane.mapRate >= 60 ? 2 : plane.mapRate >= 30 ? 1 : 0
                             onChosen: plane.command(23, which === 2 ? 60 : which === 1 ? 30 : 25)
                         }
                     }
@@ -469,9 +471,9 @@ Item {
                     x: 36; y: 182; width: parent.width - 72
                     Option {
                         objectName: "high"
-                        visible: plane.high >= 0
+                        visible: plane.high >= 0 && !plane.stable
                         width: parent.width; height: 80; title: "High resolution"; on: plane.high === 1; enabled: plane.calm
-                        sub: plane.high === 3 ? "Off: your driver map did not come with it" : plane.high === 2 ? "It did not go well. Tap to try again" : plane.highApart ? "Finer. Your driver map is less smooth with it" : "Finer, with more room"
+                        sub: plane.high === 3 ? "Off: your driver map did not come with it" : plane.high === 2 ? "It did not go well. Tap to try again" : plane.highApart ? "Finer. Your driver map is less smooth with it" : plane.highMiddle ? "A little less fine, so that your driver map fits too" : "Finer, with more room"
                         onTapped: plane.command(32, plane.high === 1 ? 0 : 1)
                     }
                     Option {                      // view/direct.c, which is called Solvind: the solar wind, which makes the northern lights. Mjolnir's name for it is Odinforce
@@ -585,7 +587,7 @@ Item {
                     visible: plane.tab === 3
                     x: 36; y: 182; width: parent.width - 72
                     Option {
-                        objectName: "boot"
+                        objectName: "boot"; visible: !plane.stable
                         width: parent.width; height: 80; title: "Open with the car"; on: plane.boot === 1; lastOne: true
                         sub: plane.boot === -1 ? "Your car did not take this setting" : plane.boot === 2 ? "It did not go well. Tap to try again" : "About 75 seconds after you start"
                         onTapped: plane.command(31, plane.boot === 1 ? 0 : 1)
@@ -612,13 +614,13 @@ Item {
                     }
                     Item { width: 1; height: 24 }
                     Key {
-                        objectName: "wireless"
+                        objectName: "wireless"; visible: !plane.stable
                         width: parent.width; height: 84; size: 30; label: plane.door === 1 || plane.door === 2 ? "Stop wireless check" : "Wireless check"
                         onTapped: plane.command(35, plane.door === 1 || plane.door === 2 ? 0 : 1)
                     }
                     Item { width: 1; height: 14 }
                     Words {
-                        objectName: "doorSays"
+                        objectName: "doorSays"; visible: !plane.stable
                         width: parent.width; wrapMode: Text.WordWrap; color: plane.doorHits > 0 ? plane.c.text : plane.c.text2; font.pixelSize: 24
                         text: plane.door > 0 && plane.doorHits > 0 ? "Your iPhone reached the head unit" + (plane.doorSpeed > 0 ? " at " + Math.floor(plane.doorSpeed / 10) + "." + plane.doorSpeed % 10 + " Mbit/s." : ".") + " Now save your logs."
                             : plane.door === 2 ? "Connect your iPhone to the car's Wi-Fi hotspot. Then open each of these in Safari:" : plane.door === 1 ? "Looking for the car's network"

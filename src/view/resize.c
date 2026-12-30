@@ -51,7 +51,7 @@ enum { MAP_W = GAUGE_W, MAP_H = GAUGE_H, MAP_WIDE_MM = 115, MAP_HIGH_MM = 69, MA
 enum { MAP_FPS_KNOWN = 30 };             /* pictures a second, at most; else those of rate.h. With 30 it sent 22 on average, the head unit drew 16 of them, and in the end it could not keep up (in the car, 28 December 2026). If no map comes with 15, the next test asks for 30 */
 /* The unit's decoder can have the map, too (second.c), and then 30 are asked for. It has one stream for both videos, so the map's picture has to be as large as CarPlay's: the iPhone is told to draw in a part of it. That is in the middle,
  * near enough: an iPhone that does not know of such a part would draw in all of it, and the car's place on the map would still be in what is shown */
-enum { MAP_MIDDLE_X = 368, MAP_MIDDLE_Y = 432, HIGH_MIDDLE_X = 464, HIGH_MIDDLE_Y = 544 };      /* HIGH_: with High resolution, for which both videos are larger */
+enum { MAP_MIDDLE_X = 368, MAP_MIDDLE_Y = 432, HIGH_MIDDLE_X = 464, HIGH_MIDDLE_Y = 544, MIDDLE_MIDDLE_X = 432, MIDDLE_MIDDLE_Y = 496 };      /* HIGH_: with High resolution, for which both videos are larger */
 enum { MAP_COMES_MS = 60000, MAP_SAYS_MS = 5000 };     /* so long the iPhone may take for its first map after CarPlay is on show, and gauge.c for the first picture between the gauges after that; how often the log says how many came */
 enum { HIDDEN_MS = 3000, BACK_WITHIN_MS = 2000 };      /* so long the car has not shown its map when the iPhone is told to stop drawing its own; a whole picture is asked for if none has come so long after it was told to go on */
 enum { MAP_EACH = 16, WHOLE_AGAIN_MS = 10000, HEX_LINE = 32 };       /* pictures at each look; an iPhone is asked for a whole picture no more often than that: in Sensus-CarPlay-Core's cars it sometimes ended CarPlay's own picture then */
@@ -608,18 +608,21 @@ static int no_wide;                     /* no map has come from an iPhone that w
 static u32 seen_high(void) { return look_is(LOOK_PLAYER) ? PLAYER_Y - MAP_Y : MAP_SEEN_H; }      /* the song has its line below it */
 static u32 safe_high;                                  /* what the map that is on has of that */
 #define FINE_APART L"map-high-apart"
+#define FINE_MIDDLE L"map-high-middle"
+volatile int fine_middle = -1;                         /* as fine_apart */
 volatile int fine_apart = -1;                          /* see fine_ends; -1: not looked yet */
 #define APART_20 L"map-apart-20"
 #define APART_15 L"map-apart-15"
 static int apart_rate(void) { return carplay_marked(APART_15) ? RATE_USUAL : carplay_marked(APART_20) ? RATE_MORE : RATE_MOST; }
 static int begun_apart;                                /* the map that is on is small because of it */
 static int is_apart(void) { if (fine_apart < 0) fine_apart = carplay_marked(FINE_APART) != 0; return fine_apart; }
+static int is_middle(void) { if (fine_middle < 0) fine_middle = carplay_marked(FINE_MIDDLE) != 0; return fine_middle; }
 static void size_map(void)
 {
-  int fine = carplay_high == HIGH_ON, quarters = look_is(LOOK_LARGE) ? 3 : 4, may = !no_wide && second_may(), wide = may && !(fine && is_apart());      /* 3: of the dots each way, see smooth.c */
+  int fine = carplay_high == HIGH_ON, middle = is_middle(), quarters = look_is(LOOK_LARGE) ? 3 : 4, may = !no_wide && second_may(), wide = may && !(fine && is_apart());      /* 3: of the dots each way, see smooth.c */
   begun_apart = may && !wide;
-  u32 w = (u32)(MAP_W * quarters / 4), h = (u32)(MAP_H * quarters / 4), all_w = fine ? HIGH_W : FULL_W, all_h = fine ? HIGH_H : FULL_H;
-  u32 x = wide ? (fine ? HIGH_MIDDLE_X : MAP_MIDDLE_X) - w / 2 : 0, y = wide ? (fine ? HIGH_MIDDLE_Y : MAP_MIDDLE_Y) - h / 2 : 0;
+  u32 w = (u32)(MAP_W * quarters / 4), h = (u32)(MAP_H * quarters / 4), all_w = !fine ? FULL_W : middle ? MID_W : HIGH_W, all_h = !fine ? FULL_H : middle ? MID_H : HIGH_H;
+  u32 x = wide ? (!fine ? MAP_MIDDLE_X : middle ? MIDDLE_MIDDLE_X : HIGH_MIDDLE_X) - w / 2 : 0, y = wide ? (!fine ? MAP_MIDDLE_Y : middle ? MIDDLE_MIDDLE_Y : HIGH_MIDDLE_Y) - h / 2 : 0;
   u32 seen_h = safe_high = seen_high();
   const u32 area[4] = { x, y, w, h }, safe[4] = { x + (u32)(MAP_X * quarters / 4), y + (u32)(MAP_Y * quarters / 4), (u32)(MAP_SEEN_W * quarters / 4), seen_h * (u32)quarters / 4 & ~1u }, none[4] = { 0 };
   wishes *to = &want[MAP_TEST];
@@ -640,10 +643,11 @@ static void size_map(void)
  * soon as they hear of a second screen, and come back, again and again (the same, 78). Then CarPlay would never be there. So after some that ended early, without a picture of the map, it is not offered any more */
 enum { DROPS_MOST = 3, DROPPED_MS = 25000 };
 static struct { u32 sessions, since; int running, drops; } link;
-static struct { u32 dark_since; int well; } finer;                 /* see fine_ends */
+static struct { u32 dark_since, from; int well, seen; } finer;      /* see fine_ends. from: how many connections there had been when it began */
+static void fine_anew(void) { memset(&finer, 0, sizeof finer); }
 static void map_begin(void)
 {
-  memset(&finer, 0, sizeof finer);
+  fine_anew();
   memset(&map, 0, sizeof map); memset(&pause, 0, sizeof pause); memset(&link, 0, sizeof link); link.running = was.session != 0; link.sessions = was.sessions; link.since = GetTickCount() - DROPPED_MS;
   look_told = 0;
   keep_begin(&keeps); proven = 0;
@@ -802,9 +806,12 @@ static void map_waits(const inside *n, int offered, u32 t)      /* nothing is re
   if (map.no_settings && (!map.whole_at || since(map.whole_at, t) >= WHOLE_AGAIN_MS)) want_whole(t);
 }
 static int is_wide(void) { return want[MAP_TEST].map_width > MAP_W; }
-static int fits_high(void) { return !is_wide() || want[MAP_TEST].map_width == HIGH_W; }
+static int fits_high(void) { return !is_wide() || want[MAP_TEST].map_width == (is_middle() ? MID_W : HIGH_W); }
 static int other_size(void) { return is_wide() ? !fits_high() != (carplay_high != HIGH_ON) : begun_apart && carplay_high != HIGH_ON; }      /* High resolution was turned on, turned off or given up meanwhile: the decoder has one stream for both, so the two have to be of one size. Until 0.7.0 turning it on was forgotten here, and the map was lost */
 int map_wide(void) { return phase == ON && mode == MAP_TEST ? is_wide() : wanted == MAP_TEST && !no_wide && !(carplay_high == HIGH_ON && is_apart()); }
+int map_middle(void) { return map_wide() && is_middle(); }
+static volatile int piles;
+void map_piles_up(void) { piles = 1; }
 static int dropped(const inside *n, u32 t)             /* 1: that was one too many, and the test is over */
 {
   int runs = n->session != 0;
@@ -830,23 +837,27 @@ static void show_map(const inside *n, int offered, u32 t)      /* what gauge.c s
   if (map.pictures && !gauge_shown && since(map.first_at, t) >= MAP_COMES_MS && gauge_state >= 0) { LOGE("[map] a minute of pictures, and none could be shown"); map_failed(GAUGE_NO_DECODER, t); }
   else if (gauge_state < 0) map_failed(gauge_state, t);
 }
-/* The map was lost with High resolution in a car, with 0.7.0 and with 0.9.0 (29 December 2026), each time with both videos in the one decoder. Why is not known. So there is another way beside it: the unit's chips have CarPlay's finer
+/* The map was lost with High resolution in a car, with 0.7.0 and with 0.9.0 (29 December 2026), each time with both videos in the one decoder. Why is not known. So a smaller size is next, 880 x 1008, see carplay.c; and there is another way beside it: the unit's chips have CarPlay's finer
  * picture for themselves, as without a map, and the processor draws the small one, as it did in that car before 0.4.0. FINE_APART says that this unit needs it, until a speed is chosen anew. If that brings no map either, the finer picture is given up */
 enum { FINE_MS = 25000, FINE_APART_MS = 40000 };
 static int fine_ends(int offered, u32 t)               /* 1: something was given up just now */
 {
   const char *why = 0;
   int both = is_wide();
-  if (carplay_high != HIGH_ON || !fits_high()) { memset(&finer, 0, sizeof finer); return 0; }
-  if (both && !second_may()) why = "the unit's decoder does not take both videos";
-  else if (gauge_state == GAUGE_SHOWS && !pause.on) { finer.well = 1; finer.dark_since = 0; }
-  else if (finer.well || !offered || !map.shown_at || pause.on || gauge_hidden || carplay_live != LIVE_YES) finer.dark_since = 0;
+  if (carplay_high != HIGH_ON || !fits_high()) { fine_anew(); piles = 0; return 0; }
+  if (!finer.seen) { finer.seen = 1; finer.from = was.sessions; }
+  int never = both && !second_may();
+  if (never) why = "the unit's decoder does not take both videos";
+  else if (piles) { piles = 0; if (both) why = "both are too much for the decoder"; }
+  if (why) ;
+  else if (was.sessions != finer.from && gauge_state == GAUGE_SHOWS && !pause.on) { finer.well = 1; finer.dark_since = 0; }      /* only what a connection shows that began with High resolution: one from before says nothing (tests/soak_test.c) */
+  else if (finer.well || was.sessions == finer.from || !offered || !map.shown_at || pause.on || gauge_hidden || carplay_live != LIVE_YES) finer.dark_since = 0;
   else if (!finer.dark_since) finer.dark_since = t | 1;
   else if (since(finer.dark_since, t) >= (both ? FINE_MS : FINE_APART_MS)) why = "CarPlay is there, and the driver map does not come beside it";
   if (!why) return 0;
   LOGE("[map] High resolution, %s: %s. The map: offered %u times, asked for %u times, came %u, ended %u; %u pictures, gauge %d, chips %d", both ? "both in one decoder" : "the map by the processor", why, was.maps_offered, was.asked, was.came, was.ended, map.pictures, gauge_state, second_state());
-  memset(&finer, 0, sizeof finer);
-  if (both) { fine_apart = 1; carplay_mark(FINE_APART, 1); leave(RESIZE_OFF, t); carplay_rejoin(); }      /* the map is wanted still: it begins anew, in the small picture, and High resolution stays */
+  fine_anew();
+  if (both) { int middle = !never && !is_middle(); fine_middle = middle; carplay_mark(FINE_MIDDLE, middle); fine_apart = !middle; carplay_mark(FINE_APART, !middle); LOG("[map] %s", middle ? "both are to have a size in between now" : "the processor is to draw the map now"); leave(RESIZE_OFF, t); carplay_rejoin(); }      /* the map is wanted still: it begins anew, in another size, and High resolution stays */
   else carplay_high_no_map(why);
   return 1;
 }
@@ -972,13 +983,18 @@ void resize_turn(int which)
 }
 void map_turn(int on) { map_refused = 0; LOG("[map] the button: %s", on ? "on" : "off"); alone_since = 0; wanted = on ? MAP_TEST : without_it(); }
 void map_zoom(int in) { zoom = in ? ZOOM_IN : ZOOM_OUT; }
-static void rate_is(int rate) { map_rate = rate_known(rate); if (look_is(LOOK_SMOOTH) != (map_rate >= RATE_CHIPS)) look_choose(LOOK_SMOOTH, map_rate >= RATE_CHIPS); }      /* those are for the unit's video chips */
+#ifdef STABLE
+enum { RATE_TOP = RATE_CHIPS };                        /* a car has had 30, and not yet those in between */
+#else
+enum { RATE_TOP = RATE_FULL };
+#endif
+static void rate_is(int rate) { map_rate = rate_known(rate < RATE_TOP ? rate : RATE_TOP); if (look_is(LOOK_SMOOTH) != (map_rate >= RATE_CHIPS)) look_choose(LOOK_SMOOTH, map_rate >= RATE_CHIPS); }      /* those are for the unit's video chips */
 static void keep_rate(int rate)
 {
   rate_is(rate);
   carplay_mark(RATE_20, map_rate == RATE_MORE); carplay_mark(RATE_25, map_rate == RATE_MOST); carplay_mark(RATE_30, map_rate == RATE_CHIPS); carplay_mark(RATE_60, map_rate == RATE_FULL);
 }
-void map_choose_rate(int rate) { ask_known = no_wide = 0; fine_apart = 0; carplay_mark(FINE_APART, 0); carplay_mark(APART_20, 0); carplay_mark(APART_15, 0); keep_rate(rate); LOG("[map] chosen: %d pictures a second, from the next time that the map is turned on", map_rate); }
+void map_choose_rate(int rate) { ask_known = no_wide = 0; fine_apart = fine_middle = 0; carplay_mark(FINE_APART, 0); carplay_mark(FINE_MIDDLE, 0); carplay_mark(APART_20, 0); carplay_mark(APART_15, 0); keep_rate(rate); LOG("[map] chosen: %d pictures a second, from the next time that the map is turned on", map_rate); }
 void map_large(int on) { carplay_mark(LARGE_ON, on != 0); look_choose(LOOK_LARGE, on != 0); }
 void map_live(const rate_look *l)
 {

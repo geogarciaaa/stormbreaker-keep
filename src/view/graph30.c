@@ -70,8 +70,8 @@ static struct {
 /* The decoder does not start with every width: a stream 748 wide stays black unless its firmware is told 960 (sls13n's finding, seen in cars;
  * OpenIHU's docs/carplay-fullscreen, DEC-1 and DEC-2, do it inside the filter). Here the stream's type says it. NOT seen in a car this way, so after a
  * try that fed the decoder and got nothing out, the next one tells the true width. The same for the finer picture, 940 wide (kaamo5's Lysview; NOT seen in our car). */
-enum { ODD_WIDTH = 748, HIGH_WIDTH = 940, TOLD_WIDTH = 960 };
-static int odd_width(int w) { return w == ODD_WIDTH || w == HIGH_WIDTH; }
+enum { ODD_WIDTH = 748, HIGH_WIDTH = 940, MIDDLE_WIDTH = 880, TOLD_WIDTH = 960 };
+static int odd_width(int w) { return w == ODD_WIDTH || w == HIGH_WIDTH || w == MIDDLE_WIDTH; }
 static int other_width;                                /* see graph30_other_width() */
 int graph30_other_width(void) { int r = other_width; other_width = 0; return r; }      /* once: the next opening may fail before it gets to the width */
 static int tell_true;                                  /* the width that is told as it is, after such a try; 0: none */
@@ -595,15 +595,31 @@ static int skipped(void) { return whole > BEHIND && I.decoded % BEHIND_DRAWN != 
 static volatile u32 last_at;                           /* where the picture lies that the renderer took last; 0: none since the filters were joined */
 static hr give_on(void *sample);
 /* A sample has no number of its own. Written by the decoder's thread while nobody else knows the sample, read by the one that draws. */
-static struct { void *volatile sample; volatile u32 no; } number[8];
+static struct { void *volatile sample; volatile u32 no, at; } number[8];      /* at: where the picture lies; 0: not known */
 static u32 number_of(void *sample) { for (int i = 0; i < 8; i++) if (number[i].sample == sample) return number[i].no; return 0; }
 static void number_is(void *sample, u32 no)
 {
   int free = 0;
   for (int i = 7; i >= 0; i--) if (!number[i].sample) free = i;
   for (int i = 0; i < 8; i++) if (number[i].sample == sample) free = i;
-  number[free].no = no; FENCE(); number[free].sample = sample;
+  number[free].no = no; number[free].at = 0; FENCE(); number[free].sample = sample;
 }
+/* A picture's place in the decoder's memory is its own only while a later one needs that picture; then the decoder may use it for any new one, also for one of the driver display's video, however long it still waits here.
+ * How soon it does is up to its chip. In Mjolnir nothing of that kind was seen with CarPlay's video alone. So each new place is compared with those of the pictures that wait or are being drawn: if one is among them, only
+ * the newest picture is drawn from then on, as that waits for the shortest time. */
+static void *volatile in_hand;                         /* the one that drawer() draws just now */
+static volatile int crowded;                           /* that has come about, so often since the filters were joined */
+static void lies_at(u32 at, void *sample)              /* the decoder's thread, for each picture of either video that comes out */
+{
+  for (int i = 0; i < 8; i++) {
+    void *x = number[i].sample;
+    if (!x || x == sample || number[i].at != at || (x != waiting && x != older && x != in_hand)) continue;
+    if (!ADD(crowded, 0)) LOG("[graph] the decoder has used the place of a picture that was still to be drawn: from now on the newest one is drawn");
+    ADD(crowded, 1);
+  }
+}
+static u32 place_of(void *sample) { u32 *d = 0; return M(sample, 11)(sample) == 4 && M(sample, 3, u32 **)(sample, &d) >= 0 && d && !((u32)d & 3) ? *d : 0; }      /* 0: it holds the picture itself */
+static void has_place(void *sample) { u32 at = place_of(sample); if (at) lies_at(at, sample); for (int i = 0; i < 8; i++) if (number[i].sample == sample) number[i].at = at; }
 static struct { volatile u32 n, sum, most, quick, steps[G30_STEPS]; } hold;     /* written by the thread that draws alone; a number lost now and then does not matter */
 unsigned graph30_hold(unsigned *most, unsigned *quick, unsigned steps[G30_STEPS])
 {
@@ -672,7 +688,7 @@ static void drop_waiting(void)                         /* any thread */
  * 15 or 50 ms apart. direct.c knows how long; for the renderer it is SECOND_MS: so long after the last one a draw can still begin and be seen after two refreshes, 33 ms. */
 enum { SECOND_MS = 27 };
 static u32 drawn_no;                                   /* the last one that drawer() took */
-static int further(void) { int w = ways_now(); return w == WAY_NEWEST || cfg_refs <= LEAST_REFS || loose ? 0 : w == WAY_SECOND ? 2 : 1; }      /* so many after the last one is the next one; 0: the newest */
+static int further(void) { int w = ways_now(); return w == WAY_NEWEST || cfg_refs <= LEAST_REFS || loose || crowded ? 0 : w == WAY_SECOND ? 2 : 1; }      /* so many after the last one is the next one; 0: the newest */
 static void skip_one(void *x) { if (x) { trace(PATH_SKIPPED); M(x, 2)(x); } }
 /* 0: none is there, or, with *wait, not yet. Whatever comes out belongs to the caller. *newer: a newer one is left */
 static void *next_picture(int *wait, int *newer)
@@ -703,7 +719,9 @@ static DWORD drawer(void *number)
     void *x = next_picture(&wait, &newer);
     int none = !x;
     on_way = 0;
+    in_hand = x;
     if (x && gate && mine == draw_run) { drawn_no = number_of(x); draw(x, newer); }
+    in_hand = 0;
     if (x) M(x, 2)(x);
     if (on_way) { u32 at = direct_seen(plane_is_ours); if (at) seen(direct_no, at); }      /* the decoder has its sample back meanwhile */
     ADD(drawing, -1); ADD(inside, -1);
@@ -792,17 +810,18 @@ static void places_left(u32 number)                    /* two.oldest is new */
 /* A picture comes out of the decoder. 1: it is not CarPlay's, or nobody knows whose it is; the renderer must not have it */
 static int two_took(void *sample)
 {
-  u32 a[2] = { 0, 0 }, b[2] = { 0, 0 }, *d = 0;
+  u32 a[2] = { 0, 0 }, b[2] = { 0, 0 };
   hr r = M(sample, 5, u32 *, u32 *)(sample, a, b);
   M(sample, 6, u32 *, u32 *)(sample, 0, 0);
   if (r < 0 || a[1] || !a[0] || a[0] - two.out - 1 >= two.in - two.out) { two_break("a picture has come out of the decoder without its number"); return two.given != 0; }
   u32 i = a[0] % TWO_SLOTS;
   two.out = a[0];
-  int has_place = M(sample, 11)(sample) == 4 && M(sample, 3, u32 **)(sample, &d) >= 0 && d;
-  if (has_place) places_seen(*d, a[0], (int)two.slot[i].second);
+  u32 at = place_of(sample);
+  if (at) places_seen(at, a[0], (int)two.slot[i].second);
   if (!two.slot[i].second) { if ((int)(a[0] - two.anew) > 0) ADD(two.proven, 1); return 0; }
-  if (!has_place) { two_break("a picture of the second video has no address"); return 1; }
-  two.done[two.came % TWO_SLOTS].number = two.slot[i].number; two.done[two.came % TWO_SLOTS].at = *d; FENCE();
+  if (!at) { two_break("a picture of the second video has no address"); return 1; }
+  two.done[two.came % TWO_SLOTS].number = two.slot[i].number; two.done[two.came % TWO_SLOTS].at = at; FENCE();
+  lies_at(at, sample);
   two.oldest = two.came + 1 - two.slot[i].kept;        /* those before that are needed no more, and their places are free from now on: after a whole one all of them */
   FENCE();
   places_left(a[0]);
@@ -813,6 +832,7 @@ static int two_took(void *sample)
 unsigned graph30_second_run(void) { return two.on && !two.broken && !two.never && gate && state == G30_PICTURE && two.proven >= TWO_PROVEN ? two.run : 0; }
 void graph30_second_tell(void *event) { two.tell = event; }
 static void two_drop(void) { frame *x = 0; if (qm && take(qm, 100)) { x = two.head; two.head = two.tail = 0; two.waits = 0; ReleaseMutex(qm); } drop_list(x); }
+static void ways_fresh(void) { memset((void *)number, 0, sizeof number); crowded = 0; ways_anew(); }      /* for new filters: what was on its way does not come any more */
 static void two_fresh(void)                            /* for new filters: what was on its way does not come any more, and where the last ones lay is not theirs */
 {
   two_drop();
@@ -898,7 +918,7 @@ static frame *turned(const frame *x)                   /* graph thread */
     if (two.in != two.out) { ihu_free(y); if (gate && !quit) two_break("the decoder has not given a picture back"); return 0; }
     two.level = two.in;
   }
-  y->vt = frame_vt; y->refs = 1; y->n = n; y->no = y->time = two.in + 1; y->key = both.n == 1; y->first = x->first;
+  y->vt = frame_vt; y->refs = 1; y->n = n; y->no = y->time = two.in + 1; y->key = both.n == 1; y->first = x->first; y->more = 0; y->came = x->came; y->due = x->due;
   two.slot[y->time % TWO_SLOTS].second = x->second; two.slot[y->time % TWO_SLOTS].number = x->no; two.slot[y->time % TWO_SLOTS].kept = (u32)both.video[TURNS_SECOND].recent; FENCE();
   two.in = y->time; two.given += x->second;
   return y;
@@ -911,6 +931,7 @@ static hr give_on(void *sample)
   trace(PATH_OUT);
   I.decoded++;
   number_is(sample, ways_out(GetTickCount()) + 1);     /* from 1 on: 0 is none */
+  has_place(sample);
   if (!I.bytes) { I.bytes = (u32)M(sample, 11)(sample); LOG("[graph] the first picture has come out of the decoder: it holds %u bytes", I.bytes); }
   if (!gate) return 0;
   if (capture) {                                       /* no renderer: copy the picture out for the GL path instead of passing it on */
@@ -1307,7 +1328,7 @@ static void renew(void)                                /* graph thread; the plan
   enter(); down(); started = 0; leave();
   if (left_behind != before) { fail("the filters before these do not go", 0); return; }
   if (quit || ended) return;
-  two_fresh();
+  two_fresh(); ways_fresh();
   last_at = 0; I.fails = 0; I.renewed++; I.renewed_at = I.decoded;
   enter(); int joined = build(); leave();
   if (joined && capture) { capture = 0; fail("the renderer does not join a second time", 0); }      /* video.c goes by what there was at the opening */
@@ -1439,11 +1460,10 @@ static DWORD run(void *unused)
     int whose = x->second;
     if (two.on) { frame *y = turned(x); drop(x); if (!(x = y)) continue; }
     if (!I.fed) STEP("the first picture goes into the decoder: %u bytes", x->n);
-    if (!x->more) ways_in(x->came, x->due);
-    trace(PATH_IN);
+    int counts = !whose && !x->more;                   /* ways.c numbers CarPlay's own pictures alone, as they come out again */
+    if (counts) { ways_in(x->came, x->due); trace(PATH_IN); }
     enter(); hr r = M(G.dmem, 6, void *)(G.dmem, x); leave();
-    trace(PATH_BACK);
-    if (r && !x->more) ways_refused();
+    if (counts) { trace(PATH_BACK); if (r) ways_refused(); }
     drop(x); I.fed += !whose;
     if (r) bad++; else bad = 0;
     if (r && bad == 1) LOGE("[graph] the decoder refuses a picture: %x", (unsigned)r);
@@ -1456,6 +1476,7 @@ static DWORD run(void *unused)
   LOG("[graph] the filters are let go: %u pictures went in, %u came out, %u were taken by the renderer; %u whole ones, %u unreadable, queue full %u times, %u in parts",
       I.fed, I.decoded, I.drawn, I.key, I.odd, I.overflow, I.pieces);
   if (two.on) LOG("[two] one stream for two videos: %u pictures went in, number %u came out last; %u of the second video went in, %u came out; it had to begin %u times; held up %u times, to see that none is missing; breaks so far %u%s", two.in, two.out, two.given, two.came, two.run, two.held, two.breaks, two.alone ? ", so CarPlay stays alone from now on" : "");
+  if (crowded) LOG("[graph] %d pictures lost their place while they were still to be drawn", crowded);
   if (two.on && two.came) LOG("[two] the decoder has %d places for its pictures. One that was free was used again after %u pictures at the soonest (0: never); one that was still needed %u times", two.places, two.soonest, two.robbed);
   SetEvent(gone);
   return 0;
@@ -1483,7 +1504,6 @@ int graph30_open(int w, int h, int from, int wide, int pw, int ph)
   why[0] = 0; state = G30_NONE;
   if (inside) { fail("a picture of the last run has never come back from the filters", 0); ReleaseMutex(cm); return 0; }      /* the next one would be waited for without an end */
   apart = laid = other_width = 0;
-  memset((void *)number, 0, sizeof number); ways_anew();
   m = plane_mode();
   LOG("[graph] %dx%d, columns %d to %d, for a place of %dx%d; the display's mode is %d", w, h, from, from + wide, pw, ph, m);
   if (others(m)) { ReleaseMutex(cm); LOG("[graph] so the car itself has a picture up: its decoder is left alone"); return -1; }
@@ -1509,7 +1529,7 @@ int graph30_open(int w, int h, int from, int wide, int pw, int ph)
   shape(wide);
   memset(&I, 0, sizeof I); I.sw = cfg_w; I.sh = cfg_h;
   tables();
-  last_at = 0;
+  last_at = 0; ways_fresh();
   two.broken = two.never = 0; two_fresh();
   two.on = graph30_two && !two.alone;
   if (two.on) LOG("[two] the decoder is to take a second video as well, in turns with CarPlay's");

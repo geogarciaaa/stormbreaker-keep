@@ -61,7 +61,7 @@ def program():
     view, objdir = os.path.join(HERE, "view"), os.path.join(OUT, "view")
     tc.imports("coredll", [os.path.join(SDK, "spec", "coredll.spec"), os.path.join(view, "coredll_more.spec")])
     tc.cxx_imports("qt", os.path.join(view, "qt.imports"))
-    flags = tc.cflags + ["-Wall", "-Wextra", "-Wframe-larger-than=3900", "-I" + os.path.join(HERE, "ihu", "libc"), "-I" + os.path.join(HERE, "resize"), "-ffile-prefix-map=%s=." % HERE, '-DAPP_VERSION="%s"' % CONF["VersionName"]]
+    flags = tc.cflags + ["-Wall", "-Wextra", "-Wframe-larger-than=3900", "-I" + os.path.join(HERE, "ihu", "libc"), "-I" + os.path.join(HERE, "resize"), "-ffile-prefix-map=%s=." % HERE, '-DAPP_VERSION="%s"' % CONF["VersionName"]] + (["-DSTABLE"] if CONF.get("Stable") == "1" else [])
     shutil.rmtree(objdir, ignore_errors=True)
     os.makedirs(objdir)
     sources = sorted(glob.glob(view + "/*.c") + glob.glob(os.path.join(HERE, "resize", "*.c")))      # resize/: what the resize test puts into DiPO.exe, and what puts it there. tests/desk tests these two with the car's own library
