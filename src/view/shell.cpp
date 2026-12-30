@@ -7,6 +7,7 @@
  * meta-object written out by hand below (what moc would generate for a class with six slots). */
 #include "boot.h"
 extern "C" int second_own(void);
+extern "C" { void second_test(void); int second_tested(void); }
 #include "view.h"
 
 /* ---- meta-object of ViewShell ------------------------------------------------ */
@@ -108,8 +109,8 @@ public:
   void show_report()
   {
     static char t[5200]; static wchar_t w[5200];
-    int n = fmt(t, sizeof t, "Nordlys %s | High %d, middle %d, apart %d | CarPlay size %d, best %d | map: asked %d, told %d, now %d, best %d, ours %d (%d), chips %d, state %d | keep %d, again %d\n", APP_VERSION, carplay_high, fine_middle, fine_apart,
-      carplay_size, carplay_best, map_rate, map_told, map_now, map_best, map_made, second_own(), map_chips, resize_state, map_keeps, carplay_again);
+    int n = fmt(t, sizeof t, "Nordlys %s | High %d, middle %d, apart %d | CarPlay size %d, best %d | map: asked %d, told %d, now %d, best %d, ours %d (%d), extra on %d, test %d, solid %d ms, chips %d, state %d | keep %d, again %d\n", APP_VERSION, carplay_high, fine_middle, fine_apart,
+      carplay_size, carplay_best, map_rate, map_told, map_now, map_best, map_made, second_own(), dim_quick, second_tested(), dim_solid_ms(), map_chips, resize_state, map_keeps, carplay_again);
     n += log_report(t + n, (int)sizeof t - n);
     int i = 0;
     for (; i < n; i++) w[i] = (unsigned char)t[i];
@@ -186,6 +187,7 @@ public:
     else if (what == 35) door_turn(v);
     else if (what == 40) carplay_anew();
     else if (what == 41) show_report();
+    else if (what == 44) second_test();
     else if (what >= 37 && what <= 39) { sound_choose(LOOK_TONE + what - 37, v); choices_save(); }
     else if (what == 36) { look_choose(LOOK_PLACE, v); choices_save(); }
     else if (what == 33) { look_choose(LOOK_PLAYER, v); choices_save(); }
@@ -362,7 +364,7 @@ private:
     set("tileOn", tile_on());                          /* first: the two sizes are the tile's then, and not the size button's */
     set("resizing", resize_state); set("stick", stick_state); set("fills", resize_fills);
     set("mapPictures", map_pictures); set("keepMap", map_keeps); set("mapRate", map_rate); set("mapTold", map_told); set("mapNow", map_now); set("mapBest", map_best); set("smooth", carplay_smooth); set("carBest", carplay_best); set("largeMap", look_is(LOOK_LARGE)); set("mapping", map_says()); set("dimWay", dim_way); set("dim", dim_says());
-    set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home); set("fullTaps", resize_full); set("pinching", pinch_state); set("pinch", pinch_on()); set("chips", map_chips); set("mapMade", map_made); set("refused", map_refused);
+    set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home); set("fullTaps", resize_full); set("pinching", pinch_state); set("pinch", pinch_on()); set("chips", map_chips); set("mapMade", map_made); set("quick", dim_quick); set("tested", second_tested()); set("refused", map_refused);
   }
 
   void watch()

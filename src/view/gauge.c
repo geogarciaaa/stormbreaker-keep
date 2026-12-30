@@ -408,6 +408,7 @@ static DWORD gauge_thread(void *unused)
         lock_in(&lk); out++; lock_out(&lk);
         if ((blind && waiting > 1) || newer) continue;      /* what is not shown goes at once, without a look at the display in between */
       } else if (rest) give_display_back();
+      second_test_tick();
       soft_picture step;
       u32 t = GetTickCount();
       int drawn_all = 1;

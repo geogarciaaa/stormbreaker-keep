@@ -93,10 +93,13 @@ const volatile u32 *dim_live_dots(int next) { if (next == 0 && scaler_is == 3) n
 #include "../view/pace.h"
 static pace paced;
 u32 dim_live_due(void) { return pace_due(&paced); }
+static int solid_takes;                                /* the fourth bytes, set by the processor: so many ms */
+int dim_solid_ms(void) { return solid_takes; }
 int dim_live_scaled(dim_writer *write, void *about, int solid)
 {
-  int n = (shown + 1) % 3; (void)solid;
+  int n = (shown + 1) % 3;
   if (!write((u32)(n * BET_W * BET_H * 4), about)) return DRAW_SAME;
+  if (solid) now_ms += solid_takes;
   { int early = (int)(pace_due(&paced) - now_ms); if (early > 0 && early <= 18) now_ms += (unsigned)early + (rand() % 3 == 0); }      /* a sleep may end 1 ms late */
   pace_shown(&paced, now_ms);
   if (has_line) for (int y = 0; y < PLAYER_H; y++) for (int x = 0; x < PLAYER_W; x++) screen[n][(PLAYER_Y + y) * BET_W + PLAYER_X + x] = x > 380 && (x / 4 + y / 5 + now_ms / 1000) % 3 ? 0xFFFFFFFF : x < 300 && (x / 6 + y / 9) % 2 ? 0xFFA9B4D6 : 0xFF101626;
@@ -114,6 +117,7 @@ static int broken(void)                                /* dots of the card and t
   return n;
 }
 typedef struct { int shown, made, wrong; } result;
+static int make_it_solid;
 static result drive(int quick, int scaler, int is_tilted, float speed, int secs)      /* what the last ten seconds were like */
 {
   static unsigned number;
@@ -121,7 +125,7 @@ static result drive(int quick, int scaler, int is_tilted, float speed, int secs)
   float at = 0; unsigned next, begin = now_ms, end = now_ms + (unsigned)secs * 1000, from = end - 10000; result r = { 0, 0, 0 }; unsigned made = 0;
   srand(5); scaler_is = scaler; tilted = is_tilted; dim_quick = quick;
   memset(&sum, 0, sizeof sum); memset(&own, 0, sizeof own); memset(&is, 0, sizeof is); memset(film_no, 0, sizeof film_no); newest = 0; number = 0; flips = 0; orders = bad_orders = 0;
-  second_begin(part); is.state = SECOND_RUNS; is.proven = 1; trial = 0; (void)begin;
+  second_begin(part); is.state = SECOND_RUNS; is.proven = 1; trial = 0; (void)begin; is.solid = make_it_solid;
   for (next = now_ms; now_ms < end;) {
     if (now_ms >= next) {
       at = speed * (float)(next - begin) / 1000; draw_film(++number, at);
@@ -134,6 +138,7 @@ static result drive(int quick, int scaler, int is_tilted, float speed, int secs)
   r.shown /= 10; r.made = (int)(second_made() + 1 - made) / 10;
   return r;
 }
+static result drive_solid(float speed, int secs) { make_it_solid = 1; result r = drive(1, 0, 0, speed, secs); make_it_solid = 0; return r; }
 int main(void)
 {
   result r;
@@ -149,6 +154,31 @@ int main(void)
   r = drive(1, 2, 0, 170, 20); SAY("the scaler puts parts somewhere else"); check("made: a scaler that does something else with them: seen before anybody else does, and nothing is made", !r.made && r.shown >= 24 && !r.wrong && own.state == -1 && !refused);
   r = drive(1, 2, 1, 170, 25); SAY("the same, tilted"); check("made: also with a tilted map", !r.made && !r.wrong && own.state == -1);
   r = drive(1, 3, 0, 170, 20); SAY("the memory is slow to read"); check("made: looking takes too long: given up for this run", !r.made && r.shown >= 15 && own.state == -2);
+  { unsigned n = 0, t0; u32 came; result r;               /* 0.14.1: what kept it at 30 */
+    r = drive(1, 0, 0, 90, 20); int plain = r.shown; int was = is.solid;
+    solid_takes = 5; memset(&own, 0, sizeof own); r = drive_solid(90, 20); printf("      the fourth bytes by the processor, 5 ms: %d a second, %d ours (without: %d)\n", r.shown, r.made, plain); check("made: a see-through picture does not turn ours off", r.shown >= 50 && !r.wrong);
+    solid_takes = 14; r = drive_solid(90, 20); check("made: only if that takes too long", !r.made); solid_takes = 0; is.solid = was; (void)n; (void)t0; (void)came; }
+  { u32 came; unsigned stop; drive(1, 0, 0, 90, 20); between_anew(); bet_move at0 = own.at; for (stop = now_ms + 3000; now_ms < stop;) if (second_new() || second_moved()) second_draw(&came); else now_ms++;      /* parked: the iPhone sends nothing */
+    second_test(); check("test: it runs", second_tested() == TEST_RUNS); unsigned from = (unsigned)flips; for (stop = now_ms + 9500; now_ms < stop;) { second_test_tick(); if (second_new() || second_moved()) second_draw(&came); else now_ms++; }
+    printf("      the display's own test, parked: %d a second\n", second_tested()); check("test: 55 and more a second in a parked car, and the map is back in its place", second_tested() >= 55 && between_none(own.at)); (void)at0; (void)from;
+    unsigned drawn = sum.drawn; for (stop = now_ms + 2000; now_ms < stop;) { second_test_tick(); if (second_new() || second_moved()) second_draw(&came); else now_ms++; } check("test: then it is quiet", sum.drawn == drawn);
+    dim_quick = 0; second_test(); second_test_tick(); check("test: without Smoothest it says so", second_tested() == TEST_NOT_QUICK); dim_quick = 1; is.state = SECOND_OFF; second_test(); second_test_tick(); check("test: and without the chips", second_tested() == TEST_NO_CHIPS); }
+  { int tests = 0, ends = 0, wrong = 0, back = 0; u32 came; is.state = SECOND_RUNS; srand(77);      /* anything, in any order */
+    for (int q = 0; q < 20; q++) {
+      unsigned stop; u32 part[4] = { 48, 240, BET_W, BET_H }; tilted = rand() % 2; dim_quick = rand() % 8 != 0; solid_takes = rand() % 14; scaler_is = 0; has_line = rand() % 2; memset(&own, 0, sizeof own); memset(&is, 0, sizeof is); is.proven = 1; memset(film_no, 0, sizeof film_no); newest = 0;
+      second_begin(part); is.state = SECOND_RUNS; is.solid = rand() % 2; float speed = (float)(rand() % 160), at = 0; unsigned number = 0, next = now_ms, gap = 28 + (unsigned)rand() % 30; int sends = 1, lost_at = rand() % 5 ? 0 : rand() % 9000, asked = 0; unsigned t0 = now_ms;
+      for (stop = now_ms + 13000; now_ms < stop;) {
+        if (sends && now_ms >= next) { at = speed * (float)(next - t0) / 1000; draw_film(++number, at); second_give((const u8 *)"", 0, (const u8 *)"", 1, number == 1, next); next += gap; }
+        if (!asked && now_ms - t0 > 1500) { asked = 1; tests++; second_test(); if (rand() % 2) sends = 0; }
+        if (lost_at && now_ms - t0 > (unsigned)lost_at) { second_lost(); lost_at = 0; }
+        second_test_tick();
+        if (second_new() || second_moved()) { second_draw(&came); } else now_ms++;
+        (void)second_tested();
+      }
+      int says = second_tested(); ends += says != TEST_RUNS; if (!second_soon() || is.state != SECOND_RUNS || sends) back++; else back += between_none(own.at) || between_moves(); wrong += says > 62; if (is.state == SECOND_RUNS && !tilted && sends) wrong += broken() > 60;
+    }
+    has_line = 0; tilted = 0; dim_quick = 1; solid_takes = 0; printf("      %d runs with anything: %d tests ended, %d wrong, %d orders that must not be\n", tests, ends, wrong, bad_orders);
+    check("test: it ends, whatever happens meanwhile, and leaves nothing wrong behind", ends == tests && !wrong && back == tests && !bad_orders); }
   marks_there = 1; memset(&own, 0, sizeof own); check("made: what an earlier run has found does not count for ever", may_make() && own.state == 1); marks_there = 0;
   printf("%d checks, %d failed\n", checks, fails);
   return fails != 0;

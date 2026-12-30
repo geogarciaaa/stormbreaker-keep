@@ -30,7 +30,7 @@ static volatile int wanted, refused, trial, looked;    /* trial: a mark is on th
 static volatile u32 trial_since;
 static u32 cut[4];
 enum { WRONGS_MOST = 3 };
-static struct { int state, proofs, wrongs, lean, takes; bet_move at; u32 made; } own;      /* state: 0 not looked yet, 1 may, -1 not in this version, -2 not in this run; at: how far the last picture was moved */
+static struct { int state, proofs, wrongs, lean, takes, slows; bet_move at; u32 made, slow_at; } own;      /* state: 0 not looked yet, 1 may, -1 not in this version, -2 not in this run; at: how far the last picture was moved */
 static HANDLE tell;
 static struct {
   int state, feeding, solid, proven;
@@ -119,10 +119,55 @@ unsigned second_give(const u8 *sets, u32 nsets, const u8 *p, u32 n, int is_whole
 /* ---- pictures of our own between those of the iPhone, see between.c. Only with the highest speed, and only while the scaler draws ---- */
 enum { AHEAD_MS = 17, SPARE_MS = 4, PROOF_WRONG = 8 };
 enum { PROOFS = 6, PROOF_DOTS = 900, PROOF_NEAR = 12, PROOF_LEAST = 24, PROOF_BESIDE = 4, LOOKS_JUDGED = 40, LOOK_LEAN_MS = 12, LOOK_MOST_MS = 18 };      /* so many of them are compared with what was on the display before, at so many places */
+enum { SOLID_MOST_MS = 9, SLOW_AGAIN_MS = 30000, SLOWS_MOST = 4 };      /* setting the fourth bytes may take so long; the unit was too slow: tried again after so long, and so often. It is slow while CarPlay begins */
+enum { TEST_MS = 8000, TEST_UP = 12, TEST_ENDS_MS = 500 };      /* so long, so many dots up and down; and then the map goes back to its place */
+static volatile u32 test_wanted; static volatile int test_says;
+static struct { u32 since, shown, own_ones, ms, most, last, long_ones; } test;
+static int testing(void) { return test.since && GetTickCount() - test.since < TEST_MS; }
+static bet_move test_at(u32 due)                       /* one dot for each refresh */
+{
+  u32 n = (due - test.since) * 3 / 50 % (2 * TEST_UP);
+  return (bet_move){ 0, 0, (int)(n < TEST_UP ? n : 2 * TEST_UP - n) * 16 };
+}
+static volatile u32 test_asked;
+int second_tested(void)                                /* it always ends, also if the map goes meanwhile */
+{
+  if (test_says == TEST_RUNS && GetTickCount() - test_asked > TEST_MS + 4 * TEST_ENDS_MS) { test_wanted = 0; test_says = TEST_FAILED; }
+  return test_says;
+}
+void second_test(void)
+{
+  if (second_tested() == TEST_RUNS) return;
+  if (is.state != SECOND_RUNS) { test_says = TEST_NO_CHIPS; LOG("[test] the display's test did not begin: the chips do not draw the map"); return; }
+  test_asked = GetTickCount(); test_says = TEST_RUNS; test_wanted = 1;
+  if (tell) SetEvent(tell);
+}
+static void test_ends(int says)
+{
+  test_says = says;
+  if (test.since) LOG("[test] the display's test: %u pictures in %u ms, %u of them came more than 25 ms after the one before, at most %u; the scaler took %u ms each; the fourth bytes: %s, %d ms", test.shown, (u32)TEST_MS, test.long_ones, test.most, test.shown ? test.ms / test.shown : 0, is.solid ? "set by the processor" : "right", dim_solid_ms());
+  else LOG("[test] the display's test did not begin: %d (-2 the chips do not draw the map, -3 the map speed is not Smoothest)", says);
+  memset(&test, 0, sizeof test);
+}
+void second_test_tick(void)                            /* gauge.c's thread, often */
+{
+  if (test_wanted) {
+    test_wanted = 0;
+    if (is.state != SECOND_RUNS || !is.seen) { test_ends(TEST_NO_CHIPS); return; }
+    if (!dim_quick) { test_ends(TEST_NOT_QUICK); return; }
+    memset(&test, 0, sizeof test); test.since = (GetTickCount() - 1) | 1;            /* never later than now */
+    LOG("[test] the display's test begins");
+  }
+  if (!test.since || testing()) return;
+  if (is.state == SECOND_RUNS && !between_none(own.at) && GetTickCount() - test.since < TEST_MS + TEST_ENDS_MS) return;      /* back to its place first */
+  int rate = (int)((test.shown * 1000 + TEST_MS / 2) / TEST_MS);
+  test_ends(rate ? rate : TEST_FAILED); between_anew();
+}
 static int may_make(void)
 {
+  if (own.state == -2 && own.slows < SLOWS_MOST && GetTickCount() - own.slow_at > SLOW_AGAIN_MS) { own.state = 1; sum.look = sum.looks = 0; }
   if (!own.state) own.state = 1;                       /* until 0.13.0 one "no" counted for this version for good. But the decoder may have used the picture's place again meanwhile, which says nothing about the scaler */
-  return own.state > 0 && dim_quick && !is.solid;
+  return own.state > 0 && dim_quick && (!is.solid || dim_solid_ms() <= SOLID_MOST_MS);
 }
 static u32 came_of(unsigned number) { return is.came[number % TIMES].number == number ? is.came[number % TIMES].came : GetTickCount(); }
 static bet_move moved_now(unsigned number)      /* where the map is when the picture is shown, not when it is drawn: so it moves by the same from each to the next */
@@ -130,6 +175,8 @@ static bet_move moved_now(unsigned number)      /* where the map is when the pic
   bet_move none = { 0, 0, 0 };
   u32 t = GetTickCount(), due = dim_live_due();
   if ((int)(due - t) < 0 || due - t > 2 * AHEAD_MS) due = t;
+  if (testing()) return test_at(due);
+  if (test.since) return none;
   return may_make() && between_moves() ? between_shift(due - came_of(number)) : none;
 }
 static int is_same(bet_move a, bet_move b) { return a.tilt == b.tilt && a.x == b.x && a.y16 == b.y16; }
@@ -175,7 +222,7 @@ static int draws(u32 to, void *about)                  /* a dim_writer */
   int parts = 1, map = 1;
   d->at = (bet_move){ 0, 0, 0 };
   if (!d->number && cut[2] == GAUGE_W && cut[3] == GAUGE_H) {
-    if (own.proofs >= PROOFS || (unsigned)d->was == is.seen) d->at = moved_now((unsigned)d->was);      /* until it is proven, a new picture of the iPhone is drawn whole and where it belongs: with that one ours are compared */
+    if (testing() || own.proofs >= PROOFS || (unsigned)d->was == is.seen) d->at = moved_now((unsigned)d->was);      /* until it is proven, a new picture of the iPhone is drawn whole and where it belongs: with that one ours are compared */
     if (!between_none(d->at)) parts = between_parts(d->at, part, &map);
   }
   u32 all_ms = 0;
@@ -197,7 +244,7 @@ static int draws(u32 to, void *about)                  /* a dim_writer */
     d->result = -1;
     return 0;
   }
-  if (d->result == SCALER_DONE && parts > 1 && own.proofs < PROOFS && (unsigned)d->was == is.seen && between_none(own.at)) {
+  if (!test.since && d->result == SCALER_DONE && parts > 1 && own.proofs < PROOFS && (unsigned)d->was == is.seen && between_none(own.at)) {
     int is_so = is_right(part, map, parts, d->at, own.at);
     if (is_so < 0) { own.proofs = 0; if (++own.wrongs >= WRONGS_MOST) { own.state = -1; LOGE("[second] %d times wrong: no pictures of our own in this run", WRONGS_MOST); d->result = -1; return 0; } }
     if (is_so && ++own.proofs == PROOFS) LOG("[second] pictures of our own are right: %d of them were compared, dot by dot", PROOFS);
@@ -267,12 +314,14 @@ void second_check(const soft_picture *p, unsigned number)
 /* With the newest picture on the display already: is it time to show it moved on? */
 int second_moved(void)
 {
-  if (is.state != SECOND_RUNS || !is.seen || !second_alive() || !may_make() || !between_moves()) return 0;
-  if (own.proofs < PROOFS && !between_none(own.at)) return 0;
-  if ((int)(dim_live_due() - GetTickCount()) > own.takes + SPARE_MS) return 0;      /* not before it is needed: a newer one of the iPhone may come until then */
+  if (is.state != SECOND_RUNS || !is.seen || !second_alive()) return 0;
+  if (test.since && !testing()) return !between_none(own.at);
+  if (!testing() && (!may_make() || !between_moves())) return 0;
+  if (!testing() && own.proofs < PROOFS && !between_none(own.at)) return 0;
+  if ((int)(dim_live_due() - GetTickCount()) > own.takes + (is.solid ? dim_solid_ms() : 0) + SPARE_MS) return 0;      /* not before it is needed: a newer one of the iPhone may come until then */
   return !is_same(moved_now(is.seen), own.at);
 }
-int second_soon(void) { return is.state == SECOND_RUNS && may_make() && between_moves(); }
+int second_soon(void) { return test.since || test_wanted ? 1 : is.state == SECOND_RUNS && may_make() && between_moves(); }
 int second_new(void)
 {
   unsigned at, newest = is.state == SECOND_RUNS ? (unsigned)graph30_second_done(0, &at) : 0;
@@ -286,13 +335,17 @@ int second_draw(u32 *came)
   int again = is.seen == (unsigned)d.was;
   own.at = d.at;
   is.seen = (unsigned)d.was; sum.drawn++;
+  if (testing()) {
+    u32 at = GetTickCount(), gap = test.last ? at - test.last : 0;
+    test.shown++; test.ms += d.j.ms; test.last = at; test.long_ones += gap > 25; if (gap > test.most) test.most = gap;
+  }
   if (again) { own.made++; sum.made++; } else {
     is.undrawn = 0;
     u32 t = GetTickCount();
-    const volatile u32 *dots = may_make() ? dim_live_dots(0) : 0;
+    const volatile u32 *dots = may_make() && !test.since ? dim_live_dots(0) : 0;
     if (dots) { between_cover((bet_box){ PLAYER_X, PLAYER_Y, PLAYER_W, player_strip() ? PLAYER_H : 0 }); between_saw((const volatile unsigned *)dots, d.at, came_of(is.seen)); sum.look += GetTickCount() - t; sum.looks++; }
     if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_LEAN_MS && !own.lean) { LOG("[second] looking at a picture takes %u ms: from now on at half of it", sum.look / sum.looks); own.lean = 1; between_lean(1); sum.look = sum.looks = 0; }
-    if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_MOST_MS) { LOGE("[second] looking at a picture takes %u ms: too long here, so there are no pictures of our own in this run", sum.look / sum.looks); own.state = -2; }
+    if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_MOST_MS) { LOGE("[second] looking at a picture takes %u ms: too long here, so there are no pictures of our own in this run", sum.look / sum.looks); own.state = -2; own.slow_at = GetTickCount(); own.slows++; }
   }
   *came = again ? GetTickCount() : came_of(is.seen);
   return how;
@@ -308,7 +361,7 @@ void second_log(void)
 {
   if (sum.given || sum.drawn) LOG("[second] %u pictures went into the unit's decoder, %u were drawn by its scaler, %u ms each, at most %u; %u times it could not be had, %u pictures were replaced meanwhile", sum.given, sum.drawn, sum.drawn ? sum.ms / sum.drawn : 0, sum.most, sum.not_now, sum.replaced);
   bet_sums b = between_sums();
-  if (dim_quick) LOG("[made] pictures of our own: state %d (1 on, 2 the map stands still, 3 it learns, 4 too much stands still, 5 the map turns, 6 this unit is too slow, 7 they were wrong, 8 the fourth bytes)%s", second_own(), own.lean ? ", with half of the strips" : "");
+  if (dim_quick) LOG("[made] pictures of our own: state %d (1 on, 2 the map stands still, 3 it learns, 4 too much stands still, 5 the map turns, 6 this unit is too slow, 7 they were wrong, 8 the fourth bytes take too long)%s", second_own(), own.lean ? ", with half of the strips" : "");
   if (sum.looks) LOG("[made] %u of those were our own, the last one moved by %d,%d with tilt %d; of %u of the iPhone's %u had a movement that was sure, %u had none that explains them; much of it stood still %u times; looking at one took %u ms", sum.made, own.at.x, own.at.y16 / 16, own.at.tilt, b.seen, b.moved, b.lost, b.wide, sum.look / sum.looks);
   memset(&sum, 0, sizeof sum);
 }
@@ -317,5 +370,5 @@ int second_own(void)
 {
   static const int SAYS[] = { [BET_MOVES] = OWN_GO, [BET_STILL] = OWN_STILL, [BET_LEARNS] = OWN_LEARNS, [BET_WIDE] = OWN_WIDE, [BET_TURNS] = OWN_TURNS };
   if (is.state != SECOND_RUNS || !dim_quick) return OWN_NOT;
-  return own.state == -1 ? OWN_REFUSED : own.state == -2 ? OWN_SLOW : is.solid ? OWN_SOLID : SAYS[between_says()];
+  return own.state == -1 ? OWN_REFUSED : own.state == -2 ? OWN_SLOW : is.solid && dim_solid_ms() > SOLID_MOST_MS ? OWN_SOLID : SAYS[between_says()];
 }

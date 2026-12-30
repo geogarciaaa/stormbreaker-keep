@@ -88,12 +88,15 @@ Item {
     property int logs: -1                         // how much the logs take in the car, in tenths of a MB
     property int own: 0                           // why there are none, view/second.h. 1: there are, 2: the map stands still, 3: it learns, 4: too much stands still, 5: the map turns, 6, 7, 8: not on this unit
     property string ownSays: own === 2 ? "Extra ones come when you drive" : own === 3 ? "Extra ones come soon" : own === 4 ? "Too much on it for extra ones" : own === 5 ? "No extra ones in a turn"
-                           : own === 6 ? "Unit is too slow for extra ones" : own === 7 || own === 8 ? "No extra ones on this unit" : ""
+                           : own === 6 ? "Unit is too slow for extra ones" : own === 7 ? "Extra ones did not look right, so they are off" : own === 8 ? "No extra ones on this unit" : own === 0 ? "The video chip does not draw it yet" : ""
     property bool calls: false                    // who calls, in the song's place, view/song.c
     property bool pops: false                     // a new song stands out for a moment
     property bool player: false                   // the song below the driver map, view/player.c
     property int high: -1                         // the finer picture, as in Mjolnir. -1: not on this unit, 0: off, 1: on, 2: off again, as it did not go well
     property int boot: 0                          // the unit opens the app by itself, view/boot.h. -1: that cannot be changed, 0: off, 1: on, 2: it has gone off by itself
+    property bool quick: false                    // pictures of our own are asked for, view/resize.c
+    onTestedChanged: if (reporting) command(41, 1)
+    property int tested: 0                        // the display's own test, view/second.h: more than 0: so many a second
     property int mapMade: 0                       // of mapNow, so many a second are made by the app, view/between.c
     // Two fingers in CarPlay, from the iPhone's next connection on: with the map, the size button and the tile, and by itself. pinching: how it is by itself, as resizing
     property bool pinch: false
@@ -154,7 +157,7 @@ Item {
     property string mapSays: mapping === 1 ? reconnect + " Then look at the driver display. To change it, tap the Nordlys icon in CarPlay. If there is no icon, push the home button."
                            : mapping === 2 ? "The driver display waits for your iPhone."
                            : mapping === 3 ? "Your iPhone sent " + mapPictures + " pictures. The app prepares the driver display."
-                           : mapping === 4 ? "Your iPhone is on the driver display." + (mapTold < 60 ? "" : mapMade > 0 ? " " + mapMade + " of " + mapNow + " pictures a second are extra ones." : ownSays !== "" ? " " + ownSays + "." : "")
+                           : mapping === 4 ? "Your iPhone is on the driver display." + (!quick ? (mapRate < 60 ? "" : chips ? " Extra ones are paused." : " The video chip does not draw it, so there are no extra ones.") : mapMade > 0 ? " " + mapMade + " of " + mapNow + " pictures a second are extra ones." : ownSays !== "" ? " " + ownSays + "." : "")
                            : mapping === 5 ? "The map of your car is on the driver display again."
                            : mapping === 6 && refused === 1 ? "The connection stopped each time that the app asked for the map. Some wireless adapters cannot send it. CarPlay works without it. For the driver map, use a cable."
                            : mapping === 6 ? "Your iPhone did not send a picture for the driver display. Open Maps in CarPlay." + (largeMap ? " Set Large text to off." : "") + " Then turn on Driver map again." : ended(mapping)
@@ -413,7 +416,14 @@ Item {
                 anchors.fill: parent; visible: plane.inSettings && plane.reporting; color: plane.c.surface
                 MouseArea { anchors.fill: parent }
                 Key { objectName: "reportBack"; x: 24; y: 18; width: 130; height: 64; size: 28; label: "Back"; onTapped: plane.reporting = false }
-                Words { x: 176; y: 34; text: "Take a photo of this page"; color: plane.c.text; font.pixelSize: 28; strong: true }
+                Key {                             // the map that is there goes up and down for 8 seconds: what the display takes, also in a parked car. Its result is in the report then
+                    objectName: "test60"; visible: !plane.stable
+                    x: 170; y: 18; width: parent.width - 194; height: 64; size: 26; enabled: plane.tested !== -1
+                    label: plane.tested === -1 ? "Look at your driver map" : plane.tested > 0 ? "Your display: " + plane.tested + " a second" : plane.tested === -2 ? "Show the map first, then tap again"
+                        : plane.tested === -3 ? "Choose Smoothest first" : plane.tested === -4 ? "It failed. Take a photo" : "Test 60 pictures a second"
+                    onTapped: plane.command(44, 1)
+                }
+                Words { visible: plane.stable; x: 176; y: 34; text: "Take a photo of this page"; color: plane.c.text; font.pixelSize: 28; strong: true }
                 Item {
                     x: 24; y: 94; width: parent.width - 48; height: parent.height - 104; clip: true
                     Words { objectName: "reportText"; width: parent.width; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; maximumLineCount: Math.floor(parent.height / Math.max(1, lineHigh)); property real lineHigh: 24; text: plane.report; color: plane.c.text; font.pixelSize: 17 }

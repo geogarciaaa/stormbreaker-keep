@@ -30,3 +30,8 @@ unsigned second_made(void);                            /* pictures of our own so
 int second_draw(u32 *came);                            /* gives DRAW_ */
 int second_stalls(void);                               /* RUNS: many pictures went in, and none was drawn */
 void second_log(void);
+/* the display's own test, any thread: for some seconds the map that is there goes up and down by itself, one dot for each refresh, also in a parked car. So it shows what this display takes, whatever the iPhone sends */
+void second_test(void);
+enum { TEST_NONE = 0, TEST_RUNS = -1, TEST_NO_CHIPS = -2, TEST_NOT_QUICK = -3, TEST_FAILED = -4 };      /* more than 0: so many pictures a second were shown */
+int second_tested(void);
+void second_test_tick(void);                           /* gauge.c's thread */

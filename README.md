@@ -46,6 +46,14 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.15.0** (on the branch `more-fps` only. 0.14.0 still showed 30 a second in a car)
+- **More that could hold the driver map at 30, without a word about it:**
+  - If the video chip leaves the fourth byte of each dot empty (the car's own map would show through), Nordlys made no pictures of its own at all. Now it sets those bytes itself, in the quicker of two ways, which it measures in your car.
+  - **Smoothest** counts at once, and not from the next connection, as long as the map was already at 30 or 60.
+  - If the unit is too slow for a moment, or the map fails twice, the extra pictures pause and come back. Before, they stayed off, or the map speed went back to 30 for good.
+  - The page says why there are no extra ones also with High resolution.
+- **Test 60 pictures a second**, in Settings, Car, Show report. For 8 seconds the map moves up and down by itself, in a parked car too. It shows how many pictures a second your display gets, whatever the iPhone sends. The report below it is for a photo.
+
 **0.14.0** (on the branch `more-fps` only, no car has run it)
 - **Why the driver map stayed at 30, and what is different.** Nordlys draws pictures of its own between the 30 a second that the iPhone sends. On a tilted (3D) map that came through video compression it could not tell how the map moves, and drew few or none. The way it looks for the movement is new: it keeps the horizon it has found, remembers the car's speed, and goes on where there is little to see.
   - On a PC, with drives that were drawn for this and compressed as an iPhone does it: 60 a second on a fast road, 59 on a winding one, 57 with a poor picture, 54 around a corner, 47 with a stop at a light. 0.13.0 had 57, 49, 43, 35 and 43. It is still less in very slow driving, about 38, as the map moves by less than a dot for each refresh.

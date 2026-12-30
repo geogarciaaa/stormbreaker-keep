@@ -617,6 +617,13 @@ static int apart_rate(void) { return carplay_marked(APART_15) ? RATE_USUAL : car
 static int begun_apart;                                /* the map that is on is small because of it */
 static int is_apart(void) { if (fine_apart < 0) fine_apart = carplay_marked(FINE_APART) != 0; return fine_apart; }
 static int is_middle(void) { if (fine_middle < 0) fine_middle = carplay_marked(FINE_MIDDLE) != 0; return fine_middle; }
+static int quick_may; static u32 quick_off;            /* the chips may draw; since when there are none of our own because of failures, or 0 */
+enum { QUICK_AGAIN_MS = 120000 };
+static void quick_now(u32 t)                           /* the choice counts at once: the iPhone sends 30 a second either way, and the others are made here */
+{
+  if (quick_off && t - quick_off >= QUICK_AGAIN_MS) { quick_off = 0; LOG("[map] pictures of our own are tried again"); }
+  dim_quick = quick_may && !quick_off && map_rate >= RATE_FULL;
+}
 static void size_map(void)
 {
   int fine = carplay_high == HIGH_ON, middle = is_middle(), quarters = look_is(LOOK_LARGE) ? 3 : 4, may = !no_wide && second_may(), wide = may && !(fine && is_apart());      /* 3: of the dots each way, see smooth.c */
@@ -634,7 +641,7 @@ static void size_map(void)
   if (wide && fine && rate_now > RATE_CHIPS) rate_now = RATE_CHIPS;      /* two videos of 960 x 1088 with 60 a second each are all that a chip for 1920 x 1088 with 60 can do at most */
   strikes = 0;      /* not in between: an iPhone hears it when it connects, and one that was told of another number is not taken for ours */
   to->map_fps = !wide && ask_known ? MAP_FPS_KNOWN : (u32)rate_now;
-  map_told = (int)to->map_fps; map_now = map_best = map_chips = map_made = 0; dim_quick = wide && map_rate >= RATE_FULL;      /* with High resolution the iPhone is asked for 30, which is what it sends anyway; those in between are made here all the same */
+  map_told = (int)to->map_fps; map_now = map_best = map_chips = map_made = 0; quick_may = wide; quick_off = 0; dim_quick = wide && map_rate >= RATE_FULL;      /* with High resolution the iPhone is asked for 30, which is what it sends anyway; those in between are made here all the same */
   LOG("[map] the iPhone is to send %u x %u, %u a second, and to draw in %u,%u %ux%u of it", to->map_width, to->map_height, to->map_fps, x, y, w, h);
   gauge_part(wide ? area : none);
   if (wide) second_begin(area);
@@ -790,7 +797,7 @@ static void map_failed(int why, u32 t)
   if (!map_keeps || why == GAUGE_LEFT || gauge_state == GAUGE_LEFT || keep_failed(&keeps, why == GAUGE_NO_PLACE ? KEEP_NO_PLACE : KEEP_PLAIN, t) == KEEP_ENDS) { leave(gauge_state == GAUGE_LEFT ? GAUGE_LEFT : why, t); return; }
   LOG("[keep] the map has ended (%d); it is tried again in %u ms. %d in a row, %d in all", why, keeps.pause, keeps.row, keeps.all);
   risk(0); proven = 0;
-  if (keeps.row >= 2 && dim_quick) { dim_quick = 0; LOG("[map] without a third picture and without ones of our own from now on: it may be those"); }
+  if (keeps.row >= 2 && dim_quick) { dim_quick = 0; quick_off = (t - 1) | 1; LOG("[map] without a third picture and without ones of our own from now on: it may be those"); }
   gauge_end(); go_on_drawing();
   pause.hidden_at = pause.back_at = 0; pause.asks = 0;
 }
@@ -994,10 +1001,11 @@ static void keep_rate(int rate)
   rate_is(rate);
   carplay_mark(RATE_20, map_rate == RATE_MORE); carplay_mark(RATE_25, map_rate == RATE_MOST); carplay_mark(RATE_30, map_rate == RATE_CHIPS); carplay_mark(RATE_60, map_rate == RATE_FULL);
 }
-void map_choose_rate(int rate) { ask_known = no_wide = 0; fine_apart = fine_middle = 0; carplay_mark(FINE_APART, 0); carplay_mark(FINE_MIDDLE, 0); carplay_mark(APART_20, 0); carplay_mark(APART_15, 0); keep_rate(rate); LOG("[map] chosen: %d pictures a second, from the next time that the map is turned on", map_rate); }
+void map_choose_rate(int rate) { ask_known = no_wide = 0; fine_apart = fine_middle = 0; carplay_mark(FINE_APART, 0); carplay_mark(FINE_MIDDLE, 0); carplay_mark(APART_20, 0); carplay_mark(APART_15, 0); keep_rate(rate); quick_off = 0; quick_now(GetTickCount()); LOG("[map] chosen: %d pictures a second, from the next time that the map is turned on", map_rate); }
 void map_large(int on) { carplay_mark(LARGE_ON, on != 0); look_choose(LOOK_LARGE, on != 0); }
 void map_live(const rate_look *l)
 {
+  quick_now(GetTickCount());
   if (l->ms < RATE_LOOK_MS) return;                    /* too short to say anything */
   map_now = (int)((l->shown * 1000 + l->ms / 2) / l->ms);
   map_chips = l->chips;
@@ -1013,6 +1021,11 @@ void map_load(const rate_look *l)                      /* on gauge.c's thread */
     return;
   }
   if (rate_now == RATE_USUAL || map_rate != rate_now || !rate_too_many(&strikes, rate_now, l)) return;
+  if (rate_now == RATE_FULL && l->chips && !quick_off) {      /* the iPhone sends no more with 60 than with 30. So only what is made here stops, and only for a while: until 0.14.0 the choice itself was changed, for good */
+    quick_off = (GetTickCount() - 1) | 1; dim_quick = 0;
+    LOGE("[map] the chips do not keep up (%u came, %u shown, late %u times, %u of %u ms waited for CarPlay): no pictures of our own for %d s", l->came, l->shown, l->late, l->yields, l->ms, QUICK_AGAIN_MS / 1000);
+    return;
+  }
   keep_rate(rate_below(rate_now));
   LOGE("[map] %d pictures a second were too many for this unit (%u came, %u shown%s, %u not drawn, late %u times, %u of %u ms waited for CarPlay): %d from the next time", rate_now, l->came, l->shown, l->chips ? " by the chips" : "", l->passed, l->late, l->yields, l->ms, map_rate);
 }

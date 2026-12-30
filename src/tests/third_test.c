@@ -84,6 +84,7 @@ void box_step(const char *f, ...) { (void)f; }
 int carplay_mark(const wchar_t *n, int on) { (void)n; (void)on; return 1; }
 HANDLE thread_start(const char *n, DWORD (*f)(void *), void *a, unsigned s, int p) { (void)n; (void)f; (void)a; (void)s; (void)p; return 0; }
 void row_colours(u32 *to, const u8 *y, const u8 *u, const u8 *v, int n, int all) { (void)u; (void)v; (void)all; for (int i = 0; i < n; i++) to[i] = BLACK | y[i] * 0x10101u; }
+void fill_fourth(u32 *at, u32 n) { for (u32 i = 0; i < n * GROUP; i++) at[i] |= 0xFF000000; }
 void copy_groups(u32 *to, const u32 *from, u32 n) { memcpy(to, from, n * GROUP * 4); }
 u64 rows_new(const u8 *const now[4], u8 *const was[4], int n) { (void)now; (void)was; (void)n; return ~(u64)0; }
 void mix(u8 *to, const u8 *a, const u8 *b, int share, u32 n) { (void)b; (void)share; memcpy(to, a, n); }
@@ -133,6 +134,8 @@ int main(void)
     line(0); for (int i = 0; i < 2; i++) { dim_live_draw(grey, grey, grey, GAUGE_W, GAUGE_W / 2, 1); later(20); } check("and the map is there again under it", dim_live_dots(0)[PLAYER_Y * GAUGE_W + PLAYER_X] == BLACK && dim_live_dots(0)[(PLAYER_Y + PLAYER_H - 1) * GAUGE_W + PLAYER_X + PLAYER_W - 1] == BLACK); dim_quick = 1; for (int i = 0; i < 6; i++) show_one();
     /* the car sets its own addresses in between, as it does now and then */
     regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + PICTURE_1] = at_map[1]; regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + PICTURE_2] = at_map[0]; later(30);
+    { int is_quick = dim_quick, bad = 0, n = 0; dim_quick = 1; for (int i = 0; i < 20; i++) { bad += dim_live_scaled(draws, 0, 1) != DRAW_DONE; later(20); const volatile u32 *d = dim_live_dots(0); for (u32 k = 0; k < GAUGE_W * GAUGE_H; k += 7) n += d[k] >> 24 != 255; }
+      check("a scaler that leaves the fourth bytes empty: they are set in each picture, one way and the other", !bad && !n && solid_way.n == 2 * SOLID_TRIES); dim_quick = is_quick; }
     check("the car takes its layer back once: ours is there again", dim_live_scaled(draws, 0, 0) == DRAW_DONE && is_our(regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + PICTURE_1], live.at)); later(20);
     dim_quick = 0; for (int i = 0; i < 30; i++) show_one(); check("back to two pictures, in the middle of it", !torn);
     dim_quick = 1; for (int i = 0; i < 31 + again; i++) show_one(); check("and to three", !torn);

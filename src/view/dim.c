@@ -638,11 +638,21 @@ static void chip_draws(int n)                          /* so the next one by the
   live.by_chip[n] = 1;
   for (int r = 0; r < PAIRS; r++) live.due[n][r] = EVERY_GROUP;
 }
-static void make_solid(int n)                          /* the display shows what is behind a dot whose fourth byte is not 255 */
+/* The display shows what is behind a dot whose fourth byte is not 255. There are two ways to set them: only those bytes, which the processor may gather before they go to the memory, or whole dots, sixteen at a time, which have to be
+ * read first. Which one is quicker depends on how the unit has mapped that memory. So the first pictures try both, and then it is the better one. Until 0.14.0 it was the first one, for each picture, and there were no pictures of our own */
+enum { SOLID_TRIES = 6 };                              /* of each */
+static struct { u32 n, ms[2]; } solid_way;
+static void make_solid(volatile u32 *va)
 {
-  volatile u8 *p = (volatile u8 *)(live.va[n] + TOP * DIM_W) + DOT - 1;
-  for (u32 i = 0; i < GAUGE_W * GAUGE_H; i++, p += DOT) *p = BLACK >> 24;
+  int way = solid_way.n < 2 * SOLID_TRIES ? (int)(solid_way.n & 1) : solid_way.ms[1] < solid_way.ms[0];
+  u32 t = GetTickCount();
+  if (way) fill_fourth((u32 *)va + TOP * DIM_W, GAUGE_W * GAUGE_H / GROUP);
+  else { volatile u8 *p = (volatile u8 *)(va + TOP * DIM_W) + DOT - 1; for (u32 i = 0; i < GAUGE_W * GAUGE_H; i++, p += DOT) *p = BLACK >> 24; }
+  if (solid_way.n >= 2 * SOLID_TRIES) return;
+  solid_way.ms[way] += GetTickCount() - t;
+  if (++solid_way.n == 2 * SOLID_TRIES) LOG("[dim] the fourth bytes of a picture take %u ms one by one, and %u ms in whole dots", solid_way.ms[0] / SOLID_TRIES, solid_way.ms[1] / SOLID_TRIES);
 }
+int dim_solid_ms(void) { u32 least = solid_way.ms[1] < solid_way.ms[0] ? solid_way.ms[1] : solid_way.ms[0]; return solid_way.n < 2 * SOLID_TRIES ? 0 : (int)(least + SOLID_TRIES - 1) / SOLID_TRIES + 1; }
 /* From a light map to a dark one, and back, it goes softly here, too (smooth.c does it for what the processor draws). Both pictures are in the display's memory, which is slow to read: they are read once, into
  * in_it, which nobody needs while the scaler draws. Meanwhile the map stands still. */
 enum { SAMPLE = 16, READ_MOST_MS = 60, READ_LOOK = 32 };      /* one dot of so many each way tells the brightness; if reading both takes longer than that in this car, there is no soft change; so many rows are read between two looks at the clock */
@@ -743,12 +753,13 @@ void dim_live_player(void)                             /* often, on the thread t
   add_player(n, place_va(n));
 }
 u32 dim_live_due(void) { return pace_due(&paced); }
-static int fast(dim_writer *write, void *about, u32 t)
+static int fast(dim_writer *write, void *about, int solid, u32 t)
 {
   int n = free_place(), seen = dim_quick ? pace_seen(&paced, t) : 0;
   if (seen) { Sleep((u32)seen); t = GetTickCount(); }
   if (n < 2) chip_draws(n);
   if (!write(place_at(n) + TOP * DIM_W * DOT, about)) return DRAW_SAME;
+  if (solid) make_solid(place_va(n));
   add_player(n, place_va(n));
   __sync_synchronize();
   t = took(TOOK_WRITE, t);
@@ -765,13 +776,13 @@ static int fast(dim_writer *write, void *about, u32 t)
 }
 int dim_live_scaled(dim_writer *write, void *about, int solid)
 {
-  if (dim_quick && !solid && !live.first && !fade.since && have_third()) return fast(write, about, GetTickCount());
+  if (dim_quick && !live.first && !fade.since && have_third()) return fast(write, about, solid, GetTickCount());
   int n = live.next;
   u32 t = GetTickCount();
   if (!rest(&t)) return DRAW_OVER;
   chip_draws(n);
   if (!write(chip_place(n), about)) return DRAW_SAME;
-  if (solid) make_solid(n);
+  if (solid) make_solid(live.va[n]);
   if (fade_begins(n, live.light)) return fade_step(GetTickCount());
   live.all += GAUGE_H * GROUPS; live.written += GAUGE_H * GROUPS;
   return show_next(t);

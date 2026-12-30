@@ -237,6 +237,8 @@ void dim_crash(void);                                  /* for log.c */
 void row_colours(u32 *to, const u8 *y, const u8 *u, const u8 *v, int n, int all_values);      /* n: a multiple of 16 */
 u64 rows_new(const u8 *const now[4], u8 *const was[4], int groups);
 void copy_groups(u32 *to, const u32 *from, u32 pieces);
+void fill_fourth(u32 *at, u32 pieces);
+int dim_solid_ms(void);                                /* dim.c: so long that takes for a whole map in this car, measured; 0: not known yet */
 void larger_row(u8 *to, const u8 *a, const u8 *b, int quarters, int n);
 enum { MIX_ALL = 128 };
 enum { FADE_MS = 600, FADE_FROM = 40, FADE_STEP_MS = 50 };      /* from a light map to a dark one, and back, it goes softly: so long; how much lighter or darker, of 255, the whole picture has to be; and a step so often, also if the iPhone sends nothing new */
