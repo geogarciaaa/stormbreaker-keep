@@ -23,6 +23,11 @@ for k, f in enumerate((out, fill)): w32(HERE_ + HOOKS + 16 * k, 0xE59FC000, 0xE5
 BUFFER, CLIENT, STREAM, WHAT = HEAP + 0x1000, HEAP + 0x40000, HEAP + 0x41000, HEAP + 0x42000
 w32(LIB + 0x1420, 0xE1A0F00E); w32(LIB + 0x2000, 0xE3A00055, 0xE1A0F00E)      # the car's own two: mov pc, lr; and one that answers 55
 w32(HERE_ + 8, LIB); w32(HERE_ + HOOKS + 32, LIB + 0x2000)
+from unicorn import UC_HOOK_MEM_INVALID
+def lost(m, kind, a, size, value, x):
+    names = {**{"r%d" % k: globals()["UC_ARM_REG_R%d" % k] for k in range(13)}, "sp": UC_ARM_REG_SP, "lr": UC_ARM_REG_LR, "pc": UC_ARM_REG_PC, "cpsr": UC_ARM_REG_CPSR}
+    print("LOST: kind %d at %x, %d bytes;" % (kind, a, size), " ".join("%s %x" % (k, m.reg_read(r)) for k, r in names.items()), "; in our code at %x" % (m.reg_read(UC_ARM_REG_PC) - HERE_ - data)); return False
+u.hook_add(UC_HOOK_MEM_INVALID, lost)
 calls = []; u.hook_add(UC_HOOK_CODE, lambda m, a, s, x: calls.append((a - LIB, [m.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)], [r32(m.reg_read(UC_ARM_REG_SP) + 4 * k) for k in range(2)], m.reg_read(UC_ARM_REG_SP) % 8)) if a in (LIB + 0x1420, LIB + 0x2000) else None, begin=LIB, end=LIB + 0x3000)
 SAVED = [UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11]
 def call(where, regs, stack, sp=STACK + 0x8000):
