@@ -1,1 +1,23 @@
-{"format": 1, "name": "Nordlys 3.2", "discoverable": false, "apps": []}
+{
+  "format": 1,
+  "name": "Nordlys 3.2",
+  "discoverable": false,
+  "apps": [
+    {
+      "id": "0x000000ED",
+      "name": "Nordlys",
+      "version": "0.1.0",
+      "versionCode": 1,
+      "summary": "First version for the IHU 3.2: CarPlay in full view, and iPhone Maps on the driver display. No car has run it yet. On an IHU 3.1 it only shows a number and changes nothing. Test it while parked.",
+      "author": "nis057489 and contributors; page: Nordlys",
+      "url": "packages/0x000000ED-0.1.0.zip",
+      "size": 588438,
+      "sha256": "0ad696177f8e891f928c9840144bb9828250847b774e7cd6f853fbec5f3e58fa",
+      "ihu": [
+        "3.1",
+        "3.2"
+      ],
+      "icon": "images/0x000000ED.png"
+    }
+  ]
+}
