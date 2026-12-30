@@ -67,53 +67,94 @@ static int put_short(u32 *to, int x, int end, const u16 *t, u32 colour)      /* 
   part[n] = 0;
   return put(to, put(to, x, end, part, colour), end, DOTS, colour);
 }
-static void sign(u32 *to, int plays)                   /* a triangle, or two bars */
+static void sign(u32 *to, int plays, u32 colour)                   /* a triangle, or two bars */
 {
   enum { X = 14, MID = PLAYER_H / 2, HALF = 8 };
   for (int r = -HALF; r <= HALF; r++) for (int c = 0; c < 2 * HALF; c++) {
     int in = plays ? c <= 2 * (HALF - (r < 0 ? -r : r)) * 7 / 8 : c < 5 || (c >= 9 && c < 14);
-    if (in) to[(MID + r) * PLAYER_W + X + c] = EDGE;
+    if (in) to[(MID + r) * PLAYER_W + X + c] = colour;
   }
 }
 
 static struct { song is; int any, begun, side; u32 plays_since, ms, side_at, second; int drawn_plays; } now_on;      /* begun: we saw its beginning; ms: how long it had played when it was paused last; side: what is on show if there is room for one only */
 static int same(const u16 *a, const u16 *b) { while (*a && *a == *b) a++, b++; return *a == *b; }
 static u32 played(u32 now) { return now_on.ms + (now_on.is.plays ? now - now_on.plays_since : 0); }
+static struct { call_is is; u32 since; int seen_begin; } call;      /* since: it has been answered; seen_begin: we saw it ring, so that is known */
+static int pops; static u32 pop_from; static int popping;
+enum { POP_MS = 4500, CALLS = 0xFF39D98A, DARK = 0xFF0B1220 };
+void player_pops(int on) { pops = on; }
+static int put_time(u32 *to, int end, u32 ms, u32 colour)      /* at the right. Gives where what is before it has to end */
+{
+  enum { GAP = 14 };
+  char c[16]; u16 t[16]; int n = 0;
+  u32 all = ms / 1000;
+  if (all >= 3600) fmt(c, sizeof c, "%d:%02d:%02d", all / 3600, all / 60 % 60, all % 60); else fmt(c, sizeof c, "%d:%02d", all / 60, all % 60);
+  for (; c[n]; n++) t[n] = (u16)c[n];
+  t[n] = 0;
+  int w = width(t);
+  put(to, end - w, end, t, colour);
+  return end - w - GAP;
+}
+static int put_plain(u32 *to, int end, const char *s, u32 colour)      /* the same for a word */
+{
+  enum { GAP = 14 };
+  u16 t[24]; int n = 0;
+  for (; s[n] && n < 23; n++) t[n] = (u16)s[n];
+  t[n] = 0;
+  int w = width(t);
+  put(to, end - w, end, t, colour);
+  return end - w - GAP;
+}
+static void draw_call(u32 now)                         /* one that rings stands out: dark on green. One that goes on is as the song is */
+{
+  enum { TEXT_X = 40, EDGE_X = 12, MID = PLAYER_H / 2 };
+  static const u16 NOBODY[] = { 'P', 'h', 'o', 'n', 'e', ' ', 'c', 'a', 'l', 'l', 0 };
+  static const u16 HANDSET[16] = { 0x3000, 0x7800, 0xF800, 0xF800, 0xF000, 0x7000, 0x7000, 0x3800, 0x3C00, 0x1E0C, 0x0F1E, 0x07FF, 0x03FF, 0x01FE, 0x007C, 0x0000 };
+  u32 *to = strip[next];
+  int rings = call.is.state == CALL_COMES, end = PLAYER_W - EDGE_X;
+  u32 words = rings ? DARK : WORDS, soft = rings ? DARK : SOFT;
+  for (int i = 0; i < PLAYER_W * PLAYER_H; i++) to[i] = rings || i < 2 * PLAYER_W ? CALLS : GROUND;
+  for (int r = 0; r < 16; r++) for (int c = 0; c < 16; c++) if (HANDSET[r] >> (15 - c) & 1) to[(MID - 7 + r) * PLAYER_W + 14 + c] = rings ? DARK : CALLS;
+  if (call.is.state == CALL_ON && call.seen_begin) end = put_time(to, end, now - call.since, soft);
+  else end = put_plain(to, end, rings ? "Incoming" : call.is.state == CALL_GOES_OUT ? "Calling" : call.is.state == CALL_WAITS ? "On hold" : "On a call", soft);
+  put_short(to, TEXT_X, end, player_readable(call.is.name) ? call.is.name : NOBODY, words);
+  __sync_synchronize();
+  shown = to; next = (next + 1) % STRIPS; changes++;
+}
 static void draw(u32 now)
 {
-  enum { TEXT_X = 40, EDGE_X = 12, GAP = 14 };
+  if (call.is.state) { draw_call(now); return; }
+  enum { TEXT_X = 40, EDGE_X = 12 };
   static const u16 DASH[] = { ' ', 0x2013, ' ', 0 };
   u32 *to = strip[next];
   const song *s = &now_on.is;
   int end = PLAYER_W - EDGE_X, title = player_readable(s->title), artist = player_readable(s->artist);
   for (int i = 0; i < PLAYER_W * PLAYER_H; i++) to[i] = i < 2 * PLAYER_W ? EDGE : GROUND;
-  sign(to, s->plays);
-  if (now_on.begun) {
-    char c[16]; u16 t[16]; int n = 0;
-    u32 all = played(now) / 1000;
-    fmt(c, sizeof c, "%d:%02d", all / 60, all % 60);
-    for (; c[n]; n++) t[n] = (u16)c[n];
-    t[n] = 0;
-    int w = width(t);
-    put(to, end - w, end, t, SOFT);
-    end -= w + GAP;
+  u32 words = WORDS, soft = SOFT;
+  if (popping) {                                       /* dark on the colour of the line above it */
+    for (int i = 0; i < PLAYER_W * PLAYER_H; i++) to[i] = EDGE;
+    words = soft = DARK;
   }
-  if (!title && !artist) { static const u16 MUSIC[] = { 'M', 'u', 's', 'i', 'c', 0 }; put(to, TEXT_X, end, MUSIC, WORDS); }
-  else if (title && artist && TEXT_X + width(s->title) + width(DASH) + width(s->artist) <= end) put(to, put(to, put(to, TEXT_X, end, s->title, WORDS), end, DASH, SOFT), end, s->artist, SOFT);
-  else if (title && (!artist || !now_on.side)) put_short(to, TEXT_X, end, s->title, WORDS);
-  else put_short(to, TEXT_X, end, s->artist, SOFT);
+  sign(to, s->plays, popping ? DARK : EDGE);
+  if (now_on.begun) {
+    end = put_time(to, end, played(now), soft);
+  }
+  if (!title && !artist) { static const u16 MUSIC[] = { 'M', 'u', 's', 'i', 'c', 0 }; put(to, TEXT_X, end, MUSIC, words); }
+  else if (title && artist && TEXT_X + width(s->title) + width(DASH) + width(s->artist) <= end) put(to, put(to, put(to, TEXT_X, end, s->title, words), end, DASH, soft), end, s->artist, soft);
+  else if (title && (!artist || !now_on.side)) put_short(to, TEXT_X, end, s->title, words);
+  else put_short(to, TEXT_X, end, s->artist, soft);
   __sync_synchronize();
   shown = to; next = (next + 1) % STRIPS; changes++;
 }
 void player_song(const song *s, u32 now)
 {
   enum { SIDE_MS = 5000 };
-  if (!letters || !s || (!s->title[0] && !s->artist[0])) { if (shown) { shown = 0; changes++; } now_on.any = 0; return; }
+  if (!letters || !s || (!s->title[0] && !s->artist[0])) { if (shown && !call.is.state) { shown = 0; changes++; } now_on.any = popping = 0; return; }
   int other = !now_on.any || !same(s->title, now_on.is.title) || !same(s->artist, now_on.is.artist);
   if (other) {
     /* its name may come before who it is by: that is no other song */
     int more = now_on.any && same(s->title, now_on.is.title) && s->title[0] && !now_on.is.artist[0];
-    if (!more) { now_on.begun = now_on.any; now_on.ms = SONG_LATE_MS; now_on.plays_since = now; now_on.side = 0; now_on.side_at = now; }
+    if (!more) { popping = pops && now_on.any; pop_from = now; now_on.begun = now_on.any; now_on.ms = SONG_LATE_MS; now_on.plays_since = now; now_on.side = 0; now_on.side_at = now; }
     int plays = now_on.is.plays;
     now_on.is = *s;
     if (more) now_on.is.plays = plays;
@@ -121,8 +162,27 @@ void player_song(const song *s, u32 now)
   }
   if (s->plays != now_on.is.plays) { if (s->plays) now_on.plays_since = now; else now_on.ms = played(now); now_on.is.plays = s->plays; other = 1; }
   if (now - now_on.side_at >= SIDE_MS) { now_on.side = !now_on.side; now_on.side_at = now; other = 1; }
+  if (popping && now - pop_from >= POP_MS) { popping = 0; now_on.side_at = now; other = 1; }
+  if (call.is.state) return;                           /* it has the place; the song is drawn again after it */
   u32 second = now_on.begun ? played(now) / 1000 : 0;
   if (other || second != now_on.second || !shown) { now_on.second = second; draw(now); }
+}
+void player_call(const call_is *c, u32 now)
+{
+  static u32 second;
+  int was = call.is.state, is = c && letters ? c->state : CALL_NONE;
+  if (!is) {
+    if (!was) return;
+    call.is.state = CALL_NONE; call.seen_begin = 0; popping = 0;
+    if (now_on.any) draw(now); else { shown = 0; changes++; }
+    return;
+  }
+  int other = is != was || !same(c->name, call.is.name);
+  if (is == CALL_COMES || is == CALL_GOES_OUT) call.seen_begin = 1;
+  if (is == CALL_ON && (was == CALL_COMES || was == CALL_GOES_OUT)) call.since = now;
+  call.is = *c;
+  u32 s = is == CALL_ON && call.seen_begin ? (now - call.since) / 1000 : 0;
+  if (other || s != second || !shown) { second = s; draw(now); }
 }
 const u32 *player_strip(void) { return shown; }
 u32 player_changes(void) { return changes; }

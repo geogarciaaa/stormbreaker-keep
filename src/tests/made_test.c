@@ -149,7 +149,7 @@ int main(void)
   r = drive(1, 2, 0, 170, 20); SAY("the scaler puts parts somewhere else"); check("made: a scaler that does something else with them: seen before anybody else does, and nothing is made", !r.made && r.shown >= 24 && !r.wrong && own.state == -1 && !refused);
   r = drive(1, 2, 1, 170, 25); SAY("the same, tilted"); check("made: also with a tilted map", !r.made && !r.wrong && own.state == -1);
   r = drive(1, 3, 0, 170, 20); SAY("the memory is slow to read"); check("made: looking takes too long: given up for this run", !r.made && r.shown >= 15 && own.state == -2);
-  marks_there = 1; memset(&own, 0, sizeof own); check("made: an earlier run has given it up", !may_make());
+  marks_there = 1; memset(&own, 0, sizeof own); check("made: what an earlier run has found does not count for ever", may_make() && own.state == 1); marks_there = 0;
   printf("%d checks, %d failed\n", checks, fails);
   return fails != 0;
 }

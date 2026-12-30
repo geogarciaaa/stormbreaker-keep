@@ -4,15 +4,19 @@
  * BYD), the rest by mib2q-carplay-rgi (docs/cluster-and-rgi/THIRD_PARTY_NAV_APPS.md, read in iOS 26.6 and 27). There, Apple Maps went on showing the arrival time beside the map with the next turn after "no". */
 #include "unit.h"
 
-static volatile int is[LOOK_CHOICES] = { [LOOK_ARRIVAL] = 1 };      /* SMOOTH goes with the speed that is chosen, see resize.c */
+static volatile int is[LOOK_CHOICES] = { [LOOK_ARRIVAL] = 1,
+#ifndef STABLE
+  [LOOK_CALLS] = 1, [LOOK_POPS] = 1,
+#endif
+};      /* SMOOTH goes with the speed that is chosen, see resize.c */
 static volatile u32 changes;
 
 void look_choose(int what, int value)
 {
-  static const int MOST[LOOK_CHOICES] = { [LOOK_VIEW] = VIEWS - 1, [LOOK_ARRIVAL] = 1, [LOOK_COMPASS] = 1, [LOOK_LARGE] = 1, [LOOK_DOCK] = 2, [LOOK_FINGERS] = 1, [LOOK_SMOOTH] = 1, [LOOK_NIGHT] = 2, [LOOK_MENU] = 1, [LOOK_ACCENT] = 3, [LOOK_PLAYER] = 1, [LOOK_PLACE] = CARD_PLACES - 1, [LOOK_TONE] = 4, [LOOK_WIDE] = 2, [LOOK_EVEN] = 1 };
+  static const int MOST[LOOK_CHOICES] = { [LOOK_VIEW] = VIEWS - 1, [LOOK_ARRIVAL] = 1, [LOOK_COMPASS] = 1, [LOOK_LARGE] = 1, [LOOK_DOCK] = 2, [LOOK_FINGERS] = 1, [LOOK_SMOOTH] = 1, [LOOK_NIGHT] = 2, [LOOK_MENU] = 1, [LOOK_ACCENT] = 3, [LOOK_PLAYER] = 1, [LOOK_PLACE] = CARD_PLACES - 1, [LOOK_TONE] = 4, [LOOK_WIDE] = 2, [LOOK_EVEN] = 1, [LOOK_CALLS] = 1, [LOOK_POPS] = 1 };
   if (what < 0 || what >= LOOK_CHOICES || value < 0 || value > MOST[what]) { LOGE("[look] there is no choice %d with %d", what, value); return; }
 #ifdef STABLE
-  if (what == LOOK_TONE || what == LOOK_WIDE || what == LOOK_EVEN) value = 0;      /* not in the stable version until a car has had it */
+  if (what == LOOK_TONE || what == LOOK_WIDE || what == LOOK_EVEN || what == LOOK_CALLS || what == LOOK_POPS) value = 0;      /* not in the stable version until a car has had it */
 #endif
   is[what] = value;
   if (what < LOOK_NIGHT || what == LOOK_PLACE) changes++;                    /* the others are not in the address */

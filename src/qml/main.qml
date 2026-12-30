@@ -89,6 +89,8 @@ Item {
     property int own: 0                           // why there are none, view/second.h. 1: there are, 2: the map stands still, 3: it learns, 4: too much stands still, 5: the map turns, 6, 7, 8: not on this unit
     property string ownSays: own === 2 ? "Extra ones come when you drive" : own === 3 ? "Extra ones come soon" : own === 4 ? "Too much on it for extra ones" : own === 5 ? "No extra ones in a turn"
                            : own === 6 ? "Unit is too slow for extra ones" : own === 7 || own === 8 ? "No extra ones on this unit" : ""
+    property bool calls: false                    // who calls, in the song's place, view/song.c
+    property bool pops: false                     // a new song stands out for a moment
     property bool player: false                   // the song below the driver map, view/player.c
     property int high: -1                         // the finer picture, as in Mjolnir. -1: not on this unit, 0: off, 1: on, 2: off again, as it did not go well
     property int boot: 0                          // the unit opens the app by itself, view/boot.h. -1: that cannot be changed, 0: off, 1: on, 2: it has gone off by itself
@@ -567,6 +569,19 @@ Item {
                                 MouseArea { anchors.fill: parent; onClicked: { plane.accent = index; plane.command(29, index) } }
                             }
                         }
+                    }
+                    Item { width: 1; height: 26; visible: !plane.stable }
+                    Option {                      // both are in the place of the song's line, view/player.c
+                        objectName: "pops"
+                        visible: !plane.stable
+                        width: parent.width; height: 80; title: "New song pop-up"; sub: plane.player ? "The song line lights up for a moment" : "Needs the song line"; on: plane.pops; enabled: plane.player
+                        onTapped: { plane.pops = !plane.pops; plane.command(43, plane.pops ? 1 : 0) }
+                    }
+                    Option {
+                        objectName: "calls"
+                        visible: !plane.stable
+                        width: parent.width; height: 80; title: "Who is calling"; sub: "On your driver map"; on: plane.calls; lastOne: true
+                        onTapped: { plane.calls = !plane.calls; plane.command(42, plane.calls ? 1 : 0) }
                     }
                 }
                 Column {                          // the sound of CarPlay's music

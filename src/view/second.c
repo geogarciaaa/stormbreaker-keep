@@ -29,7 +29,8 @@ static const u32 ORDERS[] = { 0xC, 0xF };              /* of the bytes: the rend
 static volatile int wanted, refused, trial, looked;    /* trial: a mark is on the disk */
 static volatile u32 trial_since;
 static u32 cut[4];
-static struct { int state, proofs, lean, takes; bet_move at; u32 made; } own;      /* state: 0 not looked yet, 1 may, -1 not in this version, -2 not in this run; at: how far the last picture was moved */
+enum { WRONGS_MOST = 3 };
+static struct { int state, proofs, wrongs, lean, takes; bet_move at; u32 made; } own;      /* state: 0 not looked yet, 1 may, -1 not in this version, -2 not in this run; at: how far the last picture was moved */
 static HANDLE tell;
 static struct {
   int state, feeding, solid, proven;
@@ -116,12 +117,11 @@ unsigned second_give(const u8 *sets, u32 nsets, const u8 *p, u32 n, int is_whole
 }
 
 /* ---- pictures of our own between those of the iPhone, see between.c. Only with the highest speed, and only while the scaler draws ---- */
-#define MADE_REFUSED L"made-no-" APP_VERSION
 enum { AHEAD_MS = 17, SPARE_MS = 4, PROOF_WRONG = 8 };
 enum { PROOFS = 6, PROOF_DOTS = 900, PROOF_NEAR = 12, PROOF_LEAST = 24, PROOF_BESIDE = 4, LOOKS_JUDGED = 40, LOOK_LEAN_MS = 12, LOOK_MOST_MS = 18 };      /* so many of them are compared with what was on the display before, at so many places */
 static int may_make(void)
 {
-  if (!own.state) own.state = is_there(MADE_REFUSED) ? -1 : 1;
+  if (!own.state) own.state = 1;                       /* until 0.13.0 one "no" counted for this version for good. But the decoder may have used the picture's place again meanwhile, which says nothing about the scaler */
   return own.state > 0 && dim_quick && !is.solid;
 }
 static u32 came_of(unsigned number) { return is.came[number % TIMES].number == number ? is.came[number % TIMES].came : GetTickCount(); }
@@ -160,7 +160,7 @@ static int is_right(const bet_part *p, int map, int n, bet_move is_at, bet_move 
     all[still]++; wrong[still] += differs(now[to_y * GAUGE_W + to_x], b);
   }
   if (wrong[0] * PROOF_WRONG <= all[0] && wrong[1] * PROOF_WRONG <= all[1]) return all[0] >= PROOF_LEAST && all[1] >= PROOF_LEAST;
-  if (all[0] + all[1] < PROOF_LEAST) return 0;
+  if ((all[0] < PROOF_LEAST || wrong[0] * PROOF_WRONG <= all[0]) && (all[1] < PROOF_LEAST || wrong[1] * PROOF_WRONG <= all[1])) return 0;      /* a few dots prove nothing either way */
   LOGE("[second] a picture of our own is not as it should be: %d of %d dots of the map, %d of %d of what stands still", wrong[0], all[0], wrong[1], all[1]);
   return -1;
 }
@@ -192,14 +192,14 @@ static int draws(u32 to, void *about)                  /* a dim_writer */
   thread_urgency(gauge_urgency());
   d->j.ms = all_ms;
   if (d->result == SCALER_REFUSED && parts > 1) {      /* it takes the whole picture, and not parts of it: then ours are not possible, and all else goes on */
-    LOGE("[second] the scaler does not take a part of a picture, error %d: no pictures of our own in this version", d->j.error);
-    own.state = -1; carplay_mark(MADE_REFUSED, 1);
+    LOGE("[second] the scaler does not take a part of a picture, error %d: no pictures of our own in this run", d->j.error);
+    own.state = -1;
     d->result = -1;
     return 0;
   }
   if (d->result == SCALER_DONE && parts > 1 && own.proofs < PROOFS && (unsigned)d->was == is.seen && between_none(own.at)) {
     int is_so = is_right(part, map, parts, d->at, own.at);
-    if (is_so < 0) { own.state = -1; carplay_mark(MADE_REFUSED, 1); d->result = -1; return 0; }
+    if (is_so < 0) { own.proofs = 0; if (++own.wrongs >= WRONGS_MOST) { own.state = -1; LOGE("[second] %d times wrong: no pictures of our own in this run", WRONGS_MOST); d->result = -1; return 0; } }
     if (is_so && ++own.proofs == PROOFS) LOG("[second] pictures of our own are right: %d of them were compared, dot by dot", PROOFS);
   }
   if (d->result != SCALER_DONE) { sum.not_now++; return 0; }

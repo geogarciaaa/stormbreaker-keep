@@ -14,12 +14,48 @@ static void keep(void) { const u32 *p = player_strip(); if (out && p) { for (int
 
 /* ---- the car's CarPlay program: a manager, a store of five songs, and texts ---- */
 #undef memcpy
+static int is_logged, told_name;
 #include "../tests/song_car.h"
+
+/* ---- calls: records of 28 bytes, as DiPO.exe has them ---- */
+enum { LIST_AT = 0x8000, WHO_AT = 0x9000 };
+static void car_call(int which, int how, int state, const char *number, const char *name)
+{
+  u32 e = LIST_AT + 28 * which;
+  w32(e, state); w32(e + 4, 7 + which); w32(e + 8, 0); text_at(e + 12, WHO_AT + 0x400 * which, how, number); text_at(e + 20, WHO_AT + 0x400 * which + 0x200, how, name);
+}
+static int colour_of(void) { return player_strip() ? (int)(player_strip()[PLAYER_W * 20 + 4] & 0xFFFFFF) : 0; }
+static int named(const char *t) { u16 a[SONG_ROOM]; return call.is.state && same(call.is.name, wide(a, t)); }
+static void looks(u32 *t, int n, int calls_n) { for (; n; n--) { call_look(*t += 250, calls_n ? BASE + LIST_AT : 0, BASE + LIST_AT + 28 * calls_n); song_look(*t, 1); } }
+static void calls(void)
+{
+  u32 t = 90000000; int well = 0, bare = 0, none = 0;
+  for (int how = 0; how < WAYS_ALL; how++) {
+    way = NOT_YET; sure = 0; memset(mem, 0, sizeof mem); looks(&t, 3, 0);
+    car_call(0, how, 3, "+1 (555) 010-0142", "Anna Berg"); looks(&t, 2, 1); well += named("Anna Berg") && call.is.state == CALL_COMES && colour_of() == (CALLS & 0xFFFFFF);
+    looks(&t, 1, 0); none += !player_strip(); car_call(0, how, 3, "+15550100142", ""); looks(&t, 2, 1); bare += named("+15550100142"); looks(&t, 1, 0);
+  }
+  check("a call rings: who it is, with each way a text may lie, and before any song", well == WAYS_ALL); check("a number without a name: the number", bare == WAYS_ALL); check("it ends: the line goes at once", none == WAYS_ALL);
+  memset(mem, 0, sizeof mem); way = NOT_YET; sure = 0; player_pops(1); car_song(0, 2, "Blinding Lights", "The Weeknd", 1); looks(&t, 8, 0); check("the first song does not stand out", colour_of() == (GROUND & 0xFFFFFF));
+  car_song(1, 2, "As It Was", "Harry Styles", 1); looks(&t, 2, 0); check("a new song stands out", says("As It Was", "Harry Styles") && colour_of() == (EDGE & 0xFFFFFF)); keep(); looks(&t, 14, 0); check("still after 3 seconds", colour_of() == (EDGE & 0xFFFFFF)); looks(&t, 6, 0); check("and not after 5", colour_of() == (GROUND & 0xFFFFFF)); keep();
+  car_call(0, 2, 3, "+15550100142", "Anna Berg"); looks(&t, 2, 1); check("a call comes while music plays: it has the place", named("Anna Berg") && colour_of() == (CALLS & 0xFFFFFF)); keep();
+  car_call(0, 2, 1, "+15550100142", "Anna Berg"); looks(&t, 2, 1); u32 from = call.since; looks(&t, 260, 1); check("it is answered: and its time", call.is.state == CALL_ON && call.since == from && t - from == 65000 && colour_of() == (GROUND & 0xFFFFFF)); keep();
+  car_call(1, 2, 3, "+15550100177", "Dr. Müller"); looks(&t, 2, 2); check("a second one rings: that one", named("Dr. Müller")); car_call(1, 2, 1, "+15550100177", "Dr. Müller"); car_call(0, 2, 2, "+15550100142", "Anna Berg"); looks(&t, 2, 2); check("the first one waits: the other", named("Dr. Müller") && call.is.state == CALL_ON);
+  looks(&t, 1, 0); check("over: the song is there again, and does not stand out", says("As It Was", "Harry Styles") && player_strip() && colour_of() == (GROUND & 0xFFFFFF));
+  car_call(0, 2, 4, "+15550100142", "A name that is much too long for this line, and goes on and on without any end"); looks(&t, 2, 1); check("we call somebody", call.is.state == CALL_GOES_OUT); keep(); looks(&t, 1, 0);
+  car_call(0, 2, 3, "", ""); looks(&t, 2, 1); check("a call without a number: a phone call, no name", call.is.state == CALL_COMES && !call.is.name[0]); keep(); looks(&t, 1, 0);
+  car_call(0, 2, 6, "+15550100142", "Anna Berg"); looks(&t, 3, 1); check("one that has ended and is still in the list", !call.is.state);
+  car_call(0, 2, 3, "+15550100142", "Anna Berg"); looks(&t, 1, 1); check("read once only: not yet", !call.is.state); w32(LIST_AT + 24, 0x10); looks(&t, 1, 1); looks(&t, 1, 0);
+  player_on = 0; car_call(0, 2, 3, "+15550100142", "Anna Berg"); looks(&t, 3, 1); check("turned off: nothing", !call.is.state && !player_strip()); player_on = 1; looks(&t, 3, 0);
+  srand(12); int odd = 0; for (int i = 0; i < 20000; i++) { for (int k = 0; k < 0x400; k++) mem[LIST_AT + k] = rand(); u32 r = rand(); call_look(t += 250, i & 1 ? BASE + LIST_AT : r * 4u, i & 1 ? BASE + LIST_AT + 28 * (rand() % 9) : r * 4u + rand() % 300); odd += call.is.state && call.is.name[0]; }
+  check("a list full of anything: read without harm, and no name out of it", !odd); looks(&t, 2, 0);
+  is_logged = 0; check("neither a name nor a number is in the log", !told_name);
+}
 
 int main(int argc, char **argv)
 {
   static u8 file[262144]; u16 gap[SONG_ROOM]; FILE *f = fopen("view/letters.bin", "rb"); u32 n = f ? fread(file, 1, sizeof file, f) : 0;
-  if (argc > 1) { out = fopen(argv[1], "wb"); fprintf(out, "P6\n%d %d\n255\n", PLAYER_W, PLAYER_H * 7); }
+  if (argc > 1) { out = fopen(argv[1], "wb"); fprintf(out, "P6\n%d %d\n255\n", PLAYER_W, PLAYER_H * 13); }
   song s = one("Bohemian Rhapsody", "Queen", 1);
   player_song(&s, 0); check("without letters there is nothing", !player_strip());
   check("a file that is cut off is not taken", !player_letters(file, n / 2) && !player_letters(file, 5) && !player_letters("NL01", 4)); check("the letters are there", player_letters(file, n));
@@ -38,7 +74,8 @@ int main(int argc, char **argv)
   int bad = 0; srand(3); for (int i = 0; i < 20000; i++) { for (int k = 0; k < SONG_ROOM - 1; k++) s.title[k] = rand() % 9 ? 32 + rand() % 400 : 0, s.artist[k] = 32 + rand() % 300; s.title[SONG_ROOM - 1] = s.artist[SONG_ROOM - 1] = 0; s.plays = rand() & 1; player_song(&s, t += rand() % 9000); const u32 *q = player_strip(); if (q) for (int k = 0; k < PLAYER_W * PLAYER_H; k += 97) bad += q[k] >> 24 != 255; } check("any text: it stays inside, and nothing can be seen through", !bad);
   c = player_changes(); player_song(0, t); check("no song: the line goes", !player_strip() && player_changes() == c + 1); player_song(0, t += 500); check("once", player_changes() == c + 1);
   in_the_car();
-  if (out) { while (drawn_n < 7) { static u8 black[PLAYER_W * PLAYER_H * 3]; fwrite(black, 1, sizeof black, out); drawn_n++; } fclose(out); }
+  calls();
+  if (out) { while (drawn_n < 13) { static u8 black[PLAYER_W * PLAYER_H * 3]; fwrite(black, 1, sizeof black, out); drawn_n++; } fclose(out); }
   printf("%d checks, %d failed\n", checks, fails);
   return fails != 0;
 }

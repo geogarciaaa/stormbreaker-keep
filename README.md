@@ -46,6 +46,14 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.14.0** (on the branch `more-fps` only, no car has run it)
+- **Why the driver map stayed at 30, and what is different.** Nordlys draws pictures of its own between the 30 a second that the iPhone sends. On a tilted (3D) map that came through video compression it could not tell how the map moves, and drew few or none. The way it looks for the movement is new: it keeps the horizon it has found, remembers the car's speed, and goes on where there is little to see.
+  - On a PC, with drives that were drawn for this and compressed as an iPhone does it: 60 a second on a fast road, 59 on a winding one, 57 with a poor picture, 54 around a corner, 47 with a stop at a light. 0.13.0 had 57, 49, 43, 35 and 43. It is still less in very slow driving, about 38, as the map moves by less than a dot for each refresh.
+  - One comparison that goes wrong does not turn these pictures off for this version any more. It takes three in one run, and the next start tries again.
+- **Wireless adapters**: Nordlys stays open when an iPhone connects through one. It first gives the screen back and takes it again a second later, and then the car's own page came. This is mazzarin's work in Mjolnir 0.1.33 (GPL-3.0), with its tests. CarPlay *without* an adapter or a cable does not work yet.
+- **Who is calling**, on the driver map, in the place of the song line: the name from your contacts or the number, and how long the call takes. In Settings, Look. Everybody in the car can read it, so you can turn it off. Names and numbers are never written into the logs.
+- **New song pop-up**: the song line lights up for a moment when a new song begins. In Settings, Look.
+
 **0.13.0** (on the branch `more-fps` only, no car has run it)
 - **CarPlay comes back after a phone call in more cases.** Drivers had to open it by hand. Nordlys forgot that CarPlay was in use when the iPhone gave the screen to the car a moment before the call was known, opened nothing if the car stayed in full view, and gave up after 5 seconds if the car was slow. Now it remembers for 8 seconds, looks after both full view and CarPlay for 15 seconds after the call, and opens CarPlay with the next connection if the iPhone went with the call. If you closed CarPlay yourself, it stays closed.
 

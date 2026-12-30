@@ -83,6 +83,58 @@ static void read_letters(void)
   if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
   if (!ok) LOGE("[song] the letters cannot be read, %u bytes", got);
 }
+static int letters_read;
+static void letters_there(void) { if (!letters_read) { letters_read = 1; read_letters(); } }
+/* A call, READ in the same DiPO.exe: records of 28 bytes one after the other, with its state, a number of its own, then two texts of the same kind as a song's: the telephone number, and the name from the iPhone's contacts. A telephone
+ * number has digits only and little else, so it tells by which way texts are read, also if there was no song yet. Neither is ever written into the log */
+enum { CALL_EACH = 28, CALL_NUMBER = 12, CALL_NAME = 20, CALLS_MOST = 8, CALL_LOOK_MS = 250 };
+static int is_number(const u16 *t, int n)              /* "+1 (555) 010-0000" */
+{
+  int digits = 0;
+  for (int i = 0; i < n; i++) { if (t[i] >= '0' && t[i] <= '9') digits++; else if (t[i] != '+' && t[i] != ' ' && t[i] != '-' && t[i] != '(' && t[i] != ')' && t[i] != '.' && t[i] != '*' && t[i] != '#' && t[i] != 0xA0) return 0; }
+  return digits >= 3;
+}
+static void who_calls(const u32 *r, u16 *to)
+{
+  static int by = NOT_YET;
+  u32 number = r[(CALL_NUMBER + TEXT_AT) / 4], name = r[(CALL_NAME + TEXT_AT) / 4];
+  u16 t[SONG_ROOM];
+  int how = NOT_YET;
+  for (int k = -2; k < WAYS_ALL && how == NOT_YET; k++) {      /* first those that have gone well */
+    int i = k == -2 ? by : k == -1 ? (sure >= SURE ? way : NOT_YET) : k;
+    int n = i == NOT_YET ? -1 : text_by(i, number, t);
+    if (n > 0 && is_number(t, n)) how = i;
+  }
+  if (how != NOT_YET) by = how; else how = by != NOT_YET ? by : sure >= SURE ? way : NOT_YET;      /* it is withheld */
+  to[0] = 0;
+  if (how == NOT_YET) return;
+  if (text_by(how, name, to) > 0 && player_readable(to)) return;
+  int n = text_by(how, number, to);
+  if (n <= 0 || !is_number(to, n)) to[0] = 0;
+}
+static int call_state(u32 s) { return s == 3 ? CALL_COMES : s == 4 ? CALL_GOES_OUT : s == 1 ? CALL_ON : s == 2 ? CALL_WAITS : CALL_NONE; }
+void call_look(u32 now, u32 from, u32 to)              /* the records; from 0: there is no list. On the thread of carplay.c, like song_look() */
+{
+  static const u8 FIRST[] = { [CALL_NONE] = 0, [CALL_WAITS] = 1, [CALL_ON] = 2, [CALL_GOES_OUT] = 3, [CALL_COMES] = 4 };      /* of several, the one that wants something */
+  static call_is seen, last;
+  call_is is;
+  memset(&is, 0, sizeof is);
+  if (look_is(LOOK_CALLS) && from && to > from && !((to - from) % CALL_EACH) && (to - from) / CALL_EACH <= CALLS_MOST) {
+    u32 r[CALL_EACH / 4], best[CALL_EACH / 4];
+    for (u32 at = from; at < to; at += CALL_EACH) {
+      if (!carplay_read(at, r, sizeof r)) { is.state = CALL_NONE; break; }
+      int s = call_state(r[0]);
+      if (FIRST[s] > FIRST[is.state]) { is.state = s; memcpy(best, r, sizeof best); }
+    }
+    if (is.state && !look_is(LOOK_PLAYER) && is.state != CALL_COMES) is.state = CALL_NONE;      /* the place is only the app's while the song's line is on: else it is taken for the ringing alone */
+    if (is.state) { letters_there(); who_calls(best, is.name); }
+  }
+  /* it may be written just then: twice the same, as with songs. An end counts at once */
+  int twice = !memcmp(&is, &seen, sizeof is);
+  seen = is;
+  if (!is.state) memset(&last, 0, sizeof last); else if (twice) last = is;
+  player_call(last.state ? &last : 0, now);
+}
 /* The place is read while DiPO.exe may be writing it: half of a name, the one before with the next one's artist. So another song counts once it is read twice the same, and one that has lost its title only after a while */
 enum { NO_TITLE_MS = 3000 };
 static int same_names(const song *a, const song *b) { return !memcmp(a->title, b->title, sizeof a->title) && !memcmp(a->artist, b->artist, sizeof a->artist); }
@@ -99,7 +151,7 @@ enum { KEPT_MS = 8000 };
 void song_look(u32 now, int phone)                     /* on the thread of carplay.c, which alone reads in DiPO.exe's memory */
 {
   static u32 looked;
-  static int letters_read, was, kept, held;
+  static int was, kept, held;
   static u32 lost_at;
   static song last;
   song s;
@@ -107,7 +159,8 @@ void song_look(u32 now, int phone)                     /* on the thread of carpl
   if (now - looked < LOOK_MS) return;
   looked = now;
   if (!look_is(LOOK_PLAYER) || !phone) { player_song(0, now); was = kept = 0; return; }
-  if (!letters_read) { letters_read = 1; read_letters(); }
+  letters_there();
+  player_pops(look_is(LOOK_POPS));
   int is = read_song(&s, &plays);
   if (is && !settled(&s, kept ? &last : 0, now)) { if (!kept) return; s = last; s.plays = plays; held = 0; }      /* what was there stays until then */
   else if (is) { last = s; kept = 1; held = 0; }

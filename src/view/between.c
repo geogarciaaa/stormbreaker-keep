@@ -69,11 +69,12 @@ static float side_at(const bet_move *m, float x, float y) { return m->tilt ? (x 
 static int near(float v) { return v < 0 ? -(int)(-v + 0.5f) : (int)(v + 0.5f); }
 int between_none(bet_move m) { return !m.x && m.y16 < 8 && m.y16 > -8; }
 
+static void new_view(int t);
 static int diff(int a, int b) { int d = a - b; return d < 0 ? -d : d; }
 static int at_most(int v, int most) { return v < most ? v : most; }
 void between_anew(void)
 {
-  have = band_have = npast = nbox = covered = band_at = wide = area_was = settled = 0;
+  have = band_have = npast = nbox = covered = band_at = wide = area_was = settled = 0; new_view(-1);
   for (int i = 0; i < BANDS; i++) known[i] = 0;
   for (int r = 0; r < DOWN; r++) for (int c = 0; c < ACROSS; c++) still[r][c] = 0;
 }
@@ -135,36 +136,84 @@ static bet_move refined(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS
   else for (int dy = -12; dy <= 12; dy += 4) { bet_move m = { from.tilt, 0, from.y16 + dy }; if (m.y16 <= 0) continue; int e = error_of(a, b, &m, 2, *least); if (e < *least) { *least = e; best = m; } }
   return best;
 }
-enum { NOISE_OF_ALL = 600, FLATTER = 85 };
-static int movement(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS][STRIP], bet_move *is)      /* from a to b. 1: it is sure; 0: there is none; -1: something else has happened */
+enum { NOISE_OF_ALL = 600, FLATTER = 85, ANY = 0x7FFFFFFF, FINE = 2, ROUGH = 4 };
+static bet_move best_of(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS][STRIP], int t, int *least)      /* the movement that explains it best, seen with this horizon */
 {
-  enum { ANY = 0x7FFFFFFF, FINE = 2, ROUGH = 4 };
-  if (mark_changed(a, b) < LEAST_BLOCKS * strips / STRIPS) { *is = (bet_move){ 0, 0, 0 }; return 0; }
-  bet_move best = { 0, 0, 0 };
-  int least = ANY, now = npast ? past[0].m.tilt : -1;
-  for (int dy = -UP + 1; dy < UP; dy += 2) for (int dx = -SIDE + 2; dx < SIDE; dx += 2) { bet_move m = { 0, dx, dy * 16 }; int e = error_of(a, b, &m, ROUGH, least); if (e < least) { least = e; best = m; } }
-  for (int t = 1; t < HORIZONS; t++) for (int y = 16; y <= UP * 16; y += 16) { bet_move m = { t, 0, y }; int e = error_of(a, b, &m, ROUGH, least); if (e < least) { least = e; best = m; } }
-  int as_before = ANY;
-  bet_move from = best, other = refined(a, b, from, &least);
-  best = other;
-  if (now >= 0 && now != best.tilt) {                  /* a view does not change its tilt all the time: near enough, and it is the same as before */
-    bet_move guess = { now, now ? 0 : from.x, from.y16 };
-    if (now) { int rough = ANY; for (int y = 16; y <= UP * 16; y += 16) { bet_move m = { now, 0, y }; int e = error_of(a, b, &m, ROUGH, rough); if (e < rough) { rough = e; guess = m; } } }
-    else { int rough = ANY; for (int dy = -UP + 1; dy < UP; dy++) { bet_move m = { 0, 0, dy * 16 }; int e = error_of(a, b, &m, ROUGH, rough); if (e < rough) { rough = e; guess = m; } } }
-    other = refined(a, b, guess, &as_before);
-    if (as_before != ANY && as_before <= least + least / 4 + NOISE_OF_ALL) { best = other; least = as_before; }
-  }
-  bet_move no = { 0, 0, 0 };
-  int none = error_of(a, b, &no, FINE, ANY);
-  if (best.tilt) {                                     /* a flat map that goes by a part of a dot is nearly as well explained by a far horizon, and then it is stretched for nothing: flat, unless a horizon is clearly better */
-    int rough = ANY, flat = ANY; bet_move guess = { 0, 0, 0 };
-    for (int dy = -UP + 1; dy < UP; dy++) for (int dx = -2; dx <= 2; dx += 2) { bet_move m = { 0, dx, dy * 16 }; int e = error_of(a, b, &m, ROUGH, rough); if (e < rough) { rough = e; guess = m; } }
-    other = refined(a, b, guess, &flat);
-    if (flat != ANY && flat / 100 * FLATTER <= least) { best = other; least = flat; }
-  }
+  int rough = ANY; bet_move guess = { t, 0, t ? 16 : 0 };
+  if (t) for (int y = 16; y <= UP * 16; y += 16) { bet_move m = { t, 0, y }; int e = error_of(a, b, &m, ROUGH, rough); if (e < rough) { rough = e; guess = m; } }
+  else for (int dy = -UP + 1; dy < UP; dy++) for (int dx = -SIDE + 2; dx < SIDE; dx += 2) { bet_move m = { 0, dx, dy * 16 }; int e = error_of(a, b, &m, ROUGH, rough); if (e < rough) { rough = e; guess = m; } }
+  return refined(a, b, guess, least);
+}
+/* How the map lies does not change from one picture to the next, and a single picture often cannot tell: on a tilted map few streets cross, and a video encoder blurs what is far. So one view is kept. At each picture one other horizon
+ * is tried beside it, and only if that explains the pictures better over some time, it is the view. Until 0.13.0 each picture chose anew, and each change of mind, or one picture without a clear answer, began everything from the start: on a tilted
+ * map that looks like the iPhone's and has gone through an encoder there was not one picture of our own (tests/real_test.c), which is what the driver saw on 30 December 2026: 30 a second, whatever was asked for */
+static int view = -1, rival_next; static struct { float better; int n; } rival[HORIZONS];
+static void new_view(int t) { view = t; for (int i = 0; i < HORIZONS; i++) { rival[i].better = 0; rival[i].n = 0; } }
+static int first_view(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS][STRIP], bet_move *is, int none)
+{
+  int least = ANY, flat = ANY; bet_move best = { 0, 0, 0 }, level = best_of(a, b, 0, &flat);
+  for (int t = 1; t < HORIZONS; t++) { int e; bet_move m = best_of(a, b, t, &e); if (e < least) { least = e; best = m; } }
+  if (flat != ANY && flat / 100 * FLATTER <= least) { best = level; least = flat; }      /* a flat map that goes by a part of a dot is nearly as well explained by a far horizon */
   if (least > none / 100 * SURE_OF_100) return -1;
-  *is = best;
+  *is = best; new_view(best.tilt);
   return !between_none(best);
+}
+static bet_move sum_of(unsigned *ms);
+static int movement(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS][STRIP], unsigned ms, bet_move *is)      /* from a to b, which came ms later. 1: it is sure; 0: there is none; -1: something else has happened */
+{
+  enum { LIKE_BEFORE = 97, NEARLY = 85, NEAR_OF_100 = 35, BETTER = 10, TRIES = 5, NO_WORSE = 108, UNSURE_MOST = 8, LITTLE = 4500, LITTLE_MOST = 60, SURE_LEAST = 1500, QUIET_MOST = 20, KNEW_MS = 30000, SURER = 50, GOOD_LEAST = 24 };
+  static int unsure, quiet;                            /* so many pictures one after the other were taken for what was to be expected */
+  int n = mark_changed(a, b), few = n < LEAST_BLOCKS * strips / STRIPS; unsigned all_ms;
+  bet_move no = { 0, 0, 0 }, all = sum_of(&all_ms), was = all;
+  int goes = view >= 0 && npast >= 2 && all_ms && !between_none(all);
+  if (goes) { was.x = all.x * (int)ms / (int)all_ms; was.y16 = all.y16 * (int)ms / (int)all_ms; }
+  /* It has stood still, or was lost: what it did last is the first guess. In an empty part of the map there is little to go by, and once "no movement" was believed nothing ever said otherwise */
+  static bet_move good; static unsigned good_ms, good_age;
+  int knew = view >= 0 && !goes && good_ms && (good_age += ms) < KNEW_MS;
+  if (knew) { was = good; was.tilt = view; if (view) was.x = 0; was.x = was.x * (int)ms / (int)good_ms; was.y16 = was.y16 * (int)ms / (int)good_ms; }
+  if (few) {
+    if (!goes) {
+      *is = no;
+      if (n < 3 || view < 0) return 0;
+      int none = error_of(a, b, &no, FINE, ANY), e = knew ? error_of(a, b, &was, FINE, ANY) : ANY;
+      if (e != ANY && e <= none / 100 * NEARLY) { *is = was; return 1; }
+      bet_move best = best_of(a, b, view, &e);
+      if (e != ANY && e <= none / 100 * SURER && !between_none(best)) { *is = best; return 1; }
+      return 0;
+    }
+    /* Hardly anything is different. Either the car has stopped, and then the picture is not where it would be by now; or there is nothing to see on the map just here */
+    for (int s = 0; s < strips; s++) for (int p = 0; p < PIECES; p++) changed[s][p] = !covered_rows(TOP + p * BLOCK, TOP + UP + (p + 1) * BLOCK + UP);
+    int stays = error_of(a, b, &no, FINE, ANY), moved = error_of(a, b, &was, FINE, ANY);
+    if (moved > 2 * stays + NOISE_OF_ALL / 4 || ++quiet > QUIET_MOST) { *is = no; return 0; }      /* an encoder leaves out what has moved by less than a dot: so it is not quite the same picture while the car still moves */
+    *is = was; return 1;
+  }
+  quiet = 0;
+  int none = error_of(a, b, &no, FINE, ANY), least;
+  if (view >= 0 && !npast) {
+    int e = knew ? error_of(a, b, &was, FINE, ANY) : ANY;
+    if (e != ANY && (e <= none / 100 * NEARLY || (none < LITTLE && e <= none / 100 * NO_WORSE && ++unsure <= LITTLE_MOST))) { *is = was; return 1; }
+    bet_move best = best_of(a, b, view, &e);
+    if (e != ANY && e <= none / 100 * SURE_OF_100 && !between_none(best)) { *is = best; return 1; }
+  }
+  if (view < 0 || !npast) return first_view(a, b, is, none);
+  bet_move best = best_of(a, b, view, &least);
+  rival_next = (rival_next + 1) % HORIZONS; if (rival_next == view) rival_next = (rival_next + 1) % HORIZONS;
+  if (none > 0 && least != ANY) {
+    int e, t = rival_next; bet_move m = best_of(a, b, t, &e); float now = e == ANY ? -100 : 100.f * (float)(least - e) / (float)none;
+    rival[t].better = rival[t].n ? (rival[t].better * 3 + now) / 4 : now; if (rival[t].n < TRIES) rival[t].n++;
+    if (rival[t].n >= TRIES && rival[t].better > BETTER && e <= none / 100 * SURE_OF_100) { new_view(t); best = m; least = e; }
+  }
+  if (least <= none / 100 * SURE_OF_100) { unsure = 0; *is = best; if (best.y16 >= GOOD_LEAST || best.y16 <= -GOOD_LEAST) {      /* the mean of the sure ones, and those with more to go by count more: a car does not change its speed from one to the next */
+      int y = best.y16 * 32 / (int)ms, w = none - least > SURE_LEAST ? 4 : 1; if (!good_ms || good.tilt != view || good_age > KNEW_MS / 4) { good = best; good.y16 = y; } else { good.y16 += (y - good.y16) * w / 16; good.x = best.x * 32 / (int)ms; }
+      good.tilt = view; good_ms = 32; good_age = 0;
+    } return !between_none(best); }
+  if (goes && was.tilt == view) {                      /* not sure by itself; but is it what was to be expected? */
+    int away = best.y16 - was.y16, most = (was.y16 < 0 ? -was.y16 : was.y16) * NEAR_OF_100 / 100 + 8;
+    if (least <= none / 100 * NEARLY && away <= most && away >= -most && diff(best.x, was.x) <= 1) { *is = best; return 1; }
+    int e = error_of(a, b, &was, FINE, ANY);
+    if (e <= none / 100 * LIKE_BEFORE || (e <= none / 100 * NO_WORSE && ++unsure <= (none < LITTLE ? LITTLE_MOST : UNSURE_MOST))) { *is = was; return 1; }      /* LITTLE: not much is to be seen of the map in the strips, and names of places, which stay upright, go other ways. In a turn there is a lot */
+  }
+  return -1;
 }
 
 /* ---- what stands still ---- */
@@ -260,7 +309,6 @@ static void find_boxes(void)
   for (int i = 0; i < n; i++) box[nbox++] = all[i];
 }
 
-enum { GRACE = 2 };
 static int turning;                                    /* how many of the last pictures had no single movement */
 static void keep_going(void) { have = 1; npast = 0; band_have = 0; }
 void between_saw(const dot *dots, bet_move drawn, unsigned came)
@@ -272,15 +320,14 @@ void between_saw(const dot *dots, bet_move drawn, unsigned came)
   read_strips(dots, &drawn, strip[!cur]);
   cur = !cur;
   if (!have || ms > GAP_MS || !ms) { keep_going(); return; }
-  int how = movement((const u8 (*)[ROWS][STRIP])strip[!cur], (const u8 (*)[ROWS][STRIP])strip[cur], &is);
+  int how = movement((const u8 (*)[ROWS][STRIP])strip[!cur], (const u8 (*)[ROWS][STRIP])strip[cur], ms, &is);
   turning = how < 0 ? at_most(turning + 1, 8) : turning > 0 ? turning - 1 : 0;
   if (how < 0) {
     sums.lost++;
-    if (npast >= 3 && turning <= GRACE) { band_have = 0; return; }      /* one that is not sure, or two: what was known a moment ago still is. A curve or a turn has more of them */
-    keep_going(); return;
+    keep_going(); return;                              /* movement() has already allowed for what is only hard to see, and knows how it was going */
   }
   sums.moved += (unsigned)how;
-  if (how > 0 && npast && past[0].m.tilt != is.tilt && !between_none(past[0].m)) npast = 0;      /* another view */
+  if (how > 0) for (int i = 0; i < npast; i++) if (past[i].m.tilt != is.tilt) { past[i].m.tilt = is.tilt; if (is.tilt) past[i].m.x = 0; }      /* another view: at BET_ROW the map has moved by the same */
   for (int i = SMOOTH - 1; i > 0; i--) past[i] = past[i - 1];
   if (!how && npast) is.tilt = past[1].m.tilt;
   past[0].m = is; past[0].ms = ms;

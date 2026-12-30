@@ -1,0 +1,29 @@
+--- carplay.c	2026-12-29 20:47:10.000000000 -0500
++++ carplay.c	2026-12-30 00:15:32.000000000 -0500
+@@ -1383,6 +1415,7 @@
+ enum { FINE, UNPROVEN, SILENT, MUTE };                 /* UNPROVEN: it has not sent anything yet. SILENT: nor will it, so once more with a longer pause. MUTE: that did not help either */
+ static int since_then;
+ enum { REFUSALS = 6 };                                 /* so often it is asked again at once when it says no: it has begun a new session then, see let_go() */
++enum { RETURNS = 2 };                                  /* so often it is waited for when it gives the screen back before anything was seen, see phone_took_it(). After that it goes on without: in the end the page says that no picture comes */
+ enum { PAUSE_MS = 6000 };
+ /* How short may it be? Seen in a car, with an iPhone that had the unit's size: 0.04 and 2.5 s were too short; after 3.5 and 4 s it answered; after 3 s twice, and once not; after 6 s once, and
+  * once not. So the pause is not all there is to it. What else, is NOT known: how long the end itself takes does not explain it either (4.4 s in all were too short, 4.3 s enough). An iPhone that is
+@@ -1733,7 +1767,8 @@
+   u32 looked = 0, listed = 0, changed = 0, since = 0, asked_at = 0, tries = 0, decoded = 0, decoded_at = 0, given = 0, reported = 0;
+   u32 phone_since = 0;                                 /* 0: there is none */
+   u32 silent_at = 0;                                   /* since when the second try could begin, and does not */
+-  int refusals = 0;
++  int refusals = 0, returned = 0;
++  int seen_now = 0;                                    /* a picture has been on the screen since the phone was asked */
+   u32 started_at = 0;                                  /* when DiPO.exe said that all has started; 0: that was so when the app was opened */
+   int session_was = -1;
+   int ready = 0, state = 0;
+@@ -1935,7 +1974,7 @@
+       continue;
+     }
+     /* it begins anew where a key picture is needed: the phone sends one only at the start */
+-    const char *why = lost ? "a piece is missing" : decoded_at != since && !is.stream && is.owner == OWNER_PHONE ? "the stream has ended, though nobody else wants the screen" : decoded_at == since && now - since > 12000 ? "no picture came" : graph30_wants_key() && carplay_w && now - decoded_at > (tries > 1 ? 3000u : 300u) ? "the hardware decoder waits for a whole picture" : count.pictures - given > 20 && now - decoded_at > (decoded_at == since ? FIRST_PICTURE_MS : 3000u) ? "pictures come, but none can be decoded" : 0;
++    const char *why = lost ? "a piece is missing" : by_itself && !is.stream && !seen_now && count.pictures == given && now - since > SENDS_MS ? "it has taken the screen by itself, but sends nothing" : decoded_at != since && !is.stream && is.owner == OWNER_PHONE ? "the stream has ended, though nobody else wants the screen" : decoded_at == since && now - since > 12000 ? "no picture came" : graph30_wants_key() && carplay_w && now - decoded_at > (tries > 1 ? 3000u : 300u) ? "the hardware decoder waits for a whole picture" : count.pictures - given > 20 && now - decoded_at > (decoded_at == since ? FIRST_PICTURE_MS : 3000u) ? "pictures come, but none can be decoded" : 0;
+     if (why) {
+       LOGE("[car] once more: %s; the last picture came %u ms ago, %u MB free", why, now - came, free_memory());
+       log_answers();

@@ -15,7 +15,8 @@ static int read_letters_file(void *to, unsigned n, DWORD *got) { FILE *f = fopen
 #define CloseHandle(h) 1
 #define wsprintfW(...) 0
 void *ihu_alloc(size_t n) { return calloc(1, n); }
-void log_line(int level, const char *f, ...) { }
+#include <stdarg.h>
+void log_line(int level, const char *f, ...) { char t[600]; va_list a; va_start(a, f); vsnprintf(t, sizeof t, f, a); va_end(a); told_name += strstr(t, "555") || strstr(t, "Anna") || strstr(t, "Weeknd"); (void)is_logged; }
 #include "../view/song.c"
 static void w32(u32 at, u32 v) { memmove(mem + at, &v, 4); }
 static void text_at(u32 field, u32 room, int how, const char *t)      /* a text of eight bytes at `field`, whose letters are at `room` */

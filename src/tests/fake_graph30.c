@@ -36,6 +36,7 @@ struct test_graph {
   int other_width;                     /* the test sets it. 1: it fails because of the width, and the next opening goes well, 3: that one fails as well */
   unsigned way, since_way[3], times_n, ahead, direct_is, direct_says;  /* how the last picture is drawn, how many in each way; how often times came, and the last one's due time minus its coming; direct.c's state, and what the test wants it to become once it is wanted */
   int need_key;                        /* after the opening, and after a time without a place, nothing is drawn before a whole picture */
+  unsigned holds;                      /* the test sets it: so many pictures stay in the decoder before the first one comes out of it */
 };
 
 static struct test_graph *const tg = (struct test_graph *)TEST_GRAPH_AT;
@@ -148,7 +149,7 @@ void graph30_give(const unsigned char *p, unsigned n)
   if (!kind) return;                   /* SPS/PPS and other configuration are not pictures */
   if (kind == 5) tg->need_key = 0;
   if (!tg->shown && n <= sizeof tg->first64) memcpy(tg->first64, p, n);
-  tg->came++;
+  if (++tg->came <= tg->holds) return;
   if (tg->fails < 2 && !tg->capture) tg->apart = tg->own;
   if (!tg->capture && (tg->placed_w <= 0 || tg->need_key)) return;      /* as in the real one: without a place on the screen nothing is decoded, and nothing is drawn */
   if (tg->slow < 2 || tg->came % tg->slow) tg->shown++;
