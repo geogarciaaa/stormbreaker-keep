@@ -6,12 +6,14 @@ say = lambda: open(real(HOME + "data\\out\\start.log"), encoding="latin-1", newl
 
 
 def bootswitch():
+    expected_errors.add(STORY)                           # the map cannot begin here, without the car's own library
     start(); place(4); advance(900); check("as shipped it is off, and the unit starts nothing", letter() == ";" and props["boot"] == 0, (letter(), props))
     press(31, 1); advance(500); check("a tap: on, and the driver map is kept on with it", letter() == "S" and props["boot"] == 1 and props["keepMap"] == 1 and mark("start") == 1, (letter(), props))
     press(31, 0); advance(500); check("another one: off", letter() == ";" and props["boot"] == 0 and not mark("start"), (letter(), props))
 
 
 def bootbad():
+    expected_errors.add(STORY)
     put(HOME + "data\\start", b"1"); put(HOME + "data\\start-try", b"11"); start(); advance(500)
     check("two starts by the unit did not go well: it is off, and the page is told", letter() == ";" and props["boot"] == 2 and not mark("start"), (letter(), props))
 

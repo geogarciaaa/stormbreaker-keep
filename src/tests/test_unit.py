@@ -1734,6 +1734,7 @@ def camerafast():
 
 def camerashort():
     """into reverse and out of it again, several times, and the camera comes back right after the menu's "CarPlay" """
+    expected_errors.add(STORY)                           # our word is not taken in, as the camera came back in the same 15 ms
     Car.takes_ms = 60; connected(); live(); advance(1500)
     for stay in (60, 200, 15, 1000, 5): Car.menu(0); advance(100); Car.menu(3); advance(stay)
     Car.menu(0); advance(2000); check("the camera is on: nobody has asked the phone or the menu", Car.camera_on() and not Car.stream and not Car.asked_menu, (Car.get(Car.STATUS), Car.says))
@@ -1898,7 +1899,7 @@ def camerasession():
     def write(a, new):
         if a == Car.STATUS and new[0] == 3 and Car.get(Car.SCREEN + 0x1C) == 1: Car.before_write = before; Car.new_session(2); Car.new_session(4)
     Car.before_write = write; Car.menu(0); advance(2000)
-    check("the camera is still there, and that is what stays noted", Car.before_write is before and Car.get(Car.STATUS) == 0 and not Car.asked_phone[1:], (Car.get(Car.STATUS), Car.says))
+    check("the camera is still there, and that is what stays noted", Car.before_write is before and Car.camera_on(0) and not Car.asked_phone[1:], (Car.get(Car.STATUS), Car.says))
 
 
 def rejoinunheard():
