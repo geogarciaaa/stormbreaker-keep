@@ -46,6 +46,9 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.13.1** (on the branch `stable` only, no car has run it)
+- **CarPlay comes back after a phone call in more cases**, as in 0.13.0. Before, many drivers had to open it by hand.
+
 **0.12.1** (on the branch `stable` only, no car has run it)
 - **The stable version** of 0.12.0: the song's line that stays right, and **Show report**. Still without High resolution, Sound, map speed 60, Open with the car and the wireless check.
 
