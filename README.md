@@ -28,7 +28,7 @@ Only one CarPlay app can run at a time. Close or uninstall the others first.
 ## Features
 
 - **Seen in a car:** full-screen CarPlay, Apple Maps on the 12.3" driver display at about 30 pictures a second, the song line under the map, the CarPlay size button
-- **Being tested:** up to 60 pictures a second, High resolution, sound for music, pinch to zoom, light and dark mode, start with the car, reconnect without unplugging
+- **Being tested:** up to 60 pictures a second, High resolution, sound for music, pinch to zoom, light and dark mode, start with the car, reconnect without unplugging, wireless CarPlay adapters, who is calling and a pop-up for new songs on the driver map
 
 Each version's own page has the details, and what changed.
 
