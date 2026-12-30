@@ -28,7 +28,7 @@ Nordlys (Norwegian for *northern lights*, called Storm Keep before 0.2.0) is a c
 
 ## Install
 
-1. In Homebrew on the car's screen, open **Repositories**, tap **Add repository**, and enter `mortymortmort/stormkeep`.
+1. In Homebrew on the car's screen, open **Repositories**, tap **Add repository**, and enter `mortymortmort/stormkeep@stable`.
 2. Install **Nordlys** (northern lights). If Storm Keep is installed, Homebrew warns that both have the same ID. Tap **Replace**: only Storm Keep goes, with its settings.
 3. Restart the head unit.
 
@@ -45,6 +45,10 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 **Map speed** and **Large text** count from the next time that you turn the driver map on *and* connect the iPhone again. **Smoother CarPlay** counts from the next time that you open CarPlay.
 
 ## What was changed
+
+**0.11.2** (on the branch `stable` only, no car has run it)
+- **The stable version**: the same code as 0.11.1 with all its corrections, but without what no car has shown to work yet: High resolution, Sound, map speed 60, Open with the car and the wireless check. If an earlier version left one of these on, it is turned off.
+- "Stable" says what is in it. This build itself has passed the tests on a computer only, so try it while parked, too.
 
 **0.11.1** (on the branch `top-speed` only, no car has run it)
 - **High resolution finds its way by itself.** In 0.9.2 to 0.11.0 the iPhone was not connected again for the next step, as its size was thought to be right: nothing happened until you took the cable out.
