@@ -31,9 +31,10 @@ u.hook_add(UC_HOOK_MEM_INVALID, lost)
 calls = []; u.hook_add(UC_HOOK_CODE, lambda m, a, s, x: calls.append((a - LIB, [m.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)], [r32(m.reg_read(UC_ARM_REG_SP) + 4 * k) for k in range(2)], m.reg_read(UC_ARM_REG_SP) % 8)) if a in (LIB + 0x1420, LIB + 0x2000) else None, begin=LIB, end=LIB + 0x3000)
 SAVED = [UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R6, UC_ARM_REG_R7, UC_ARM_REG_R8, UC_ARM_REG_R9, UC_ARM_REG_R10, UC_ARM_REG_R11]
 def call(where, regs, stack, sp=STACK + 0x8000):
+    u.reg_write(UC_ARM_REG_CPSR, 0x1F)                     # first: each mode has a stack of its own
     for r, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), regs): u.reg_write(r, v)
     for k, r in enumerate(SAVED): u.reg_write(r, 0x1111 * (k + 1))
-    w32(sp, *stack); u.reg_write(UC_ARM_REG_SP, sp); u.reg_write(UC_ARM_REG_LR, STOP); u.reg_write(UC_ARM_REG_CPSR, 0x1F); u.emu_start(where, STOP, count=200000000)
+    w32(sp, *stack); u.reg_write(UC_ARM_REG_SP, sp); u.reg_write(UC_ARM_REG_LR, STOP); u.emu_start(where, STOP, count=200000000)
     return u.reg_read(UC_ARM_REG_PC) == STOP and u.reg_read(UC_ARM_REG_SP) == sp and all(u.reg_read(r) == 0x1111 * (k + 1) for k, r in enumerate(SAVED))
 heard = bytearray(); k = 0; places = [441, 7, 1024, 1, 480, 333, 2047]; whole = True
 head = open(os.path.join(ROOT, "resize", "insound.h")).read(); one_set = 4 * (3 + 5 * 5 + 5 + 3); assert "s32 wide, room, room_by, low, high;" in head and "s32 even, even_from, even_up;" in head and "s32 on, rate;" in head
