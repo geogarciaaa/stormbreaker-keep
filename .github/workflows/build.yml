@@ -12,10 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4. Fixed to one commit, so that nobody can change under us what runs here
+        with: { persist-credentials: false }                                  # what is installed and run below cannot push to the repository
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065      # v5
         with: { python-version: "3.12" }
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130      # v3
       - name: Tools
         run: |
           pip install ziglang pillow "unicorn>=2" PySide6
@@ -62,7 +63,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add spappstore.json packages images 2>/dev/null || git add spappstore.json packages
-          git diff --cached --quiet || { git commit -qm "Publish the package that this build made and tested"; git push; }
+          git diff --cached --quiet || { git commit -qm "Publish the package that this build made and tested"; git push -q "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" "HEAD:$GITHUB_REF_NAME"; }
       - name: Keep the test logs
         if: always()
         run: |
