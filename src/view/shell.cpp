@@ -166,6 +166,7 @@ public:
     else if (what == 21) map_keep(v);
     else if (what == 31) { boot_turn(v); if (v && !map_keeps) map_keep(1); }      /* the map is what it is for */
     else if (what == 32) carplay_choose_high(v);
+    else if (what == 33) { look_choose(LOOK_PLAYER, v); choices_save(); }
     else if (what == 22) carplay_choose_direct(v);     /* 5 and 6 in Mjolnir */
     else if (what == 25) pinch_turn(v);
     else if (what == 27) { look_choose(LOOK_NIGHT, v); choices_save(); }
@@ -183,7 +184,7 @@ public:
   /* what choices.c has read: the page's keys begin with it */
   void kept_choices()
   {
-    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT } };
+    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT }, { "player", LOOK_PLAYER } };
     for (unsigned i = 0; i < sizeof ONES / sizeof *ONES; i++) set(ONES[i].name, look_is(ONES[i].what));
   }
 

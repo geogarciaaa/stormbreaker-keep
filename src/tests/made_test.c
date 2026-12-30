@@ -57,8 +57,9 @@ static void draw_film(unsigned no, float at)
 static u32 screen[3][BET_W * BET_H];
 static int shown = 1, scaler_is, quick_look = 1;       /* scaler_is: 0 right, 1 takes no parts, 2 puts parts somewhere else, 3 is slow */
 static unsigned flips, flip_at[4096]; static float flip_pos[4096];
-volatile int dim_quick, gauge_ask_now, graph30_two; const wchar_t *g_data = L"";
+volatile int dim_quick, gauge_ask_now, graph30_two, carplay_high; const wchar_t *g_data = L"";
 static int smooth_on = 1;
+static u32 song_line[PLAYER_W * PLAYER_H]; static int has_line; const u32 *player_strip(void) { return has_line ? song_line : 0; }      /* the song's line, which lies over the map in what is on show; its time changes each second */
 int look_is(int what) { return what == LOOK_SMOOTH && smooth_on; }
 int carplay_mark(const wchar_t *n, int on) { (void)n; (void)on; return 1; }
 void log_line(int level, const char *f, ...) { (void)level; (void)f; }
@@ -90,6 +91,7 @@ int dim_live_scaled(dim_writer *write, void *about, int solid)
   int n = (shown + 1) % 3; (void)solid;
   if (!write((u32)(n * BET_W * BET_H * 4), about)) return DRAW_SAME;
   if (now_ms - last < 17) now_ms = last + 17;
+  if (has_line) for (int y = 0; y < PLAYER_H; y++) for (int x = 0; x < PLAYER_W; x++) screen[n][(PLAYER_Y + y) * BET_W + PLAYER_X + x] = x > 380 && (x / 4 + y / 5 + now_ms / 1000) % 3 ? 0xFFFFFFFF : x < 300 && (x / 6 + y / 9) % 2 ? 0xFFA9B4D6 : 0xFF101626;
   shown = n; last = now_ms; now_ms += 1;
   if (flips < 4096) flip_at[flips++] = now_ms;
   return DRAW_DONE;
@@ -133,6 +135,8 @@ int main(void)
   r = drive(1, 0, 0, 60, 25); SAY("60, in town"); check("made: in town", r.shown >= 40 && !r.wrong);
   r = drive(1, 0, 1, 170, 25); SAY("60, tilted, a fast road"); check("made: a tilted map", r.shown >= 40 && !r.wrong && !bad_orders);
   r = drive(1, 0, 0, 0, 20); SAY("60, at a light"); check("made: standing still: nothing is made", !r.made && !r.wrong);
+  has_line = 1; r = drive(1, 0, 0, 170, 20); SAY("60, a fast road, with the song's line"); check("made: with the song's line as well", r.shown >= 45 && !r.wrong && own.proofs == PROOFS && own.state == 1);
+  r = drive(1, 0, 1, 170, 25); SAY("the same, tilted"); check("made: and tilted", r.shown >= 40 && !r.wrong && !bad_orders); r = drive(1, 2, 0, 170, 20); check("made: a scaler that does something else is still seen", !r.made && own.state == -1); has_line = 0;
   r = drive(1, 1, 0, 170, 20); SAY("the scaler takes no parts"); check("made: a scaler that takes no parts: the iPhone's pictures go on", !r.made && r.shown >= 24 && !r.wrong && own.state == -1 && !refused);
   r = drive(1, 2, 0, 170, 20); SAY("the scaler puts parts somewhere else"); check("made: a scaler that does something else with them: seen before anybody else does, and nothing is made", !r.made && r.shown >= 24 && !r.wrong && own.state == -1 && !refused);
   r = drive(1, 2, 1, 170, 25); SAY("the same, tilted"); check("made: also with a tilted map", !r.made && !r.wrong && own.state == -1);

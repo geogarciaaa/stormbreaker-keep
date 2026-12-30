@@ -109,6 +109,9 @@ extern volatile int carplay_covered;                   /* 1: the camera or a cal
 extern volatile int carplay_x, carplay_y, carplay_w, carplay_h;      /* where the picture is. carplay_w 0: there is none */
 int carplay_tell(char *to, int cap);                   /* one line about this unit and how reconnects have gone */
 void carplay_start(int opened, int unasked);                        /* 1: somebody has opened the app, so that full view comes in some seconds */
+int carplay_read(u32 at, void *to, u32 n);             /* DiPO.exe's memory, on the worker's thread only */
+u32 carplay_manager(void);                             /* where it has what leads to the song, see song.c; 0: not known on this unit */
+void song_look(u32 now, int phone);                    /* song.c: on that thread, often */
 void carplay_resize(void);                             /* the full size, for the next iPhone that connects; carplay_start does it too */
 void carplay_show(int on);                             /* SHOW_: it is shown whenever the app is in full view, until SHOW_NOT or until it fails */
 void carplay_full(int on);                             /* whether the app has a place where CarPlay may be: full view, or the open tile on the home screen */
@@ -137,6 +140,7 @@ typedef struct {
   u32 pictures, keys;                                  /* how many of CarPlay's own pictures have come in this stream, and how many of them were whole */
 } resize_car;
 int resize_due(void);                                  /* resize_look has something to do */
+int map_wide(void);                                    /* 1: the unit's decoder has the driver map, or is about to get it: both videos have one size then */
 int resize_placed(void);                               /* 1: an iPhone that connects now hears of all that is wanted, or nothing is */
 int resize_quick(void);                                /* and wants to do it often */
 void resize_look(const resize_car *c);                 /* on the thread of carplay.c, like the next two */
@@ -205,6 +209,7 @@ int dim_live_try(dim_writer *write, void *about, const u8 *y, const u8 *u, const
 enum { TOOK_COMPARE, TOOK_REST, TOOK_DRIVER, TOOK_WRITE, TOOK_ALL };
 void dim_live_took(u32 ms[TOOK_ALL]);                  /* for what the time of dim_live_draw went, since this was asked last */
 int dim_live_look(void);
+void dim_live_player(void);                            /* the song's line, player.h */
 void dim_live_car(u32 *changes, u32 *led);
 u32 dim_live_share(void);
 const u8 *dim_live_last(void);
@@ -221,7 +226,7 @@ enum { MIX_ALL = 128 };
 enum { FADE_MS = 600, FADE_FROM = 40, FADE_STEP_MS = 50 };      /* from a light map to a dark one, and back, it goes softly: so long; how much lighter or darker, of 255, the whole picture has to be; and a step so often, also if the iPhone sends nothing new */
 void mix(u8 *to, const u8 *from, const u8 *with, int share, u32 n);
 /* ---- look.c: how the owner wants the iPhone's map to be ---- */
-enum { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_LARGE, LOOK_DOCK, LOOK_FINGERS, LOOK_SMOOTH, LOOK_NIGHT, LOOK_MENU, LOOK_ACCENT, LOOK_CHOICES };      /* FINGERS: a second finger is passed on, for a pinch: from the iPhone's next connection on, while one of the functions is on. The first three count at once, LARGE from the next map test on, DOCK from the next test with the size on: where CarPlay has its dock, DOCK_ in resize/inside30.h */
+enum { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_LARGE, LOOK_DOCK, LOOK_FINGERS, LOOK_SMOOTH, LOOK_NIGHT, LOOK_MENU, LOOK_ACCENT, LOOK_PLAYER, LOOK_CHOICES };      /* FINGERS: a second finger is passed on, for a pinch: from the iPhone's next connection on, while one of the functions is on. The first three count at once, LARGE from the next map test on, DOCK from the next test with the size on: where CarPlay has its dock, DOCK_ in resize/inside30.h */
 enum { VIEW_BOTH, VIEW_MAP, VIEW_TURN, VIEWS };        /* the map with the next turn, the map alone, the next turn alone */
 void look_choose(int what, int value);                 /* from the page */
 int look_is(int what);

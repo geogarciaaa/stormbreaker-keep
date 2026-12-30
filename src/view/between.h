@@ -10,6 +10,7 @@ typedef struct { int tilt, x, y16; } bet_move;         /* tilt: 0 flat, else whi
 typedef struct { int from_x, from_y, w, h, to_x, to_y, to_w; } bet_part;      /* a part of the iPhone's picture, and where it goes, as high as it is: from_x, from_y even, w, h and to_w multiples of 4 */
 typedef struct { unsigned seen, moved, lost, wide; } bet_sums;      /* pictures looked at; with a movement that is sure; without one, a turn for one; not tried, as too much stands still */
 
+void between_cover(bet_box b);                         /* something of our own lies there over the pictures that are looked at: it says nothing about the map. h 0: nothing does */
 void between_anew(void);                               /* another stream, another size: nothing is known */
 /* A new picture of the iPhone is on the display: dots, BET_W to a row, four bytes each, green in the second. was: how far it was moved when it was drawn; came: when it came, ms */
 void between_saw(const volatile unsigned *dots, bet_move was, unsigned came);

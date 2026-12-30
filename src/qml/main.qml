@@ -69,6 +69,7 @@ Item {
     property int own: 0                           // why there are none, view/second.h. 1: there are, 2: the map stands still, 3: it learns, 4: too much stands still, 5: the map turns, 6, 7, 8: not on this unit
     property string ownSays: own === 2 ? "Extra ones come when you drive" : own === 3 ? "Extra ones come soon" : own === 4 ? "Too much on it for extra ones" : own === 5 ? "No extra ones in a turn"
                            : own === 6 ? "Unit is too slow for extra ones" : own === 7 || own === 8 ? "No extra ones on this unit" : ""
+    property bool player: false                   // the song below the driver map, view/player.c
     property int high: -1                         // the finer picture, as in Mjolnir. -1: not on this unit, 0: off, 1: on, 2: off again, as it did not go well
     property int boot: 0                          // the unit opens the app by itself, view/boot.h. -1: that cannot be changed, 0: off, 1: on, 2: it has gone off by itself
     property int mapMade: 0                       // of mapNow, so many a second are made by the app, view/between.c
@@ -376,7 +377,7 @@ Item {
                             Column {
                                 x: 22; anchors.verticalCenter: parent.verticalCenter
                                 Words { text: "Map speed"; color: plane.c.text; font.pixelSize: 28 }
-                                Words { objectName: "speedSays"; text: plane.high === 1 && plane.mapRate >= 30 ? "15 with High resolution" : plane.mapRate === 60 ? "Extra ones, trial" : plane.mapRate === 30 ? "By the video chip" : "Pictures a second"; color: plane.c.text2; font.pixelSize: 20 }
+                                Words { objectName: "speedSays"; text: plane.mapRate === 60 ? "Extra ones, trial" : plane.mapRate === 30 ? "By the video chip" : "Pictures a second"; color: plane.c.text2; font.pixelSize: 20 }
                             }
                             Row {
                                 anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
@@ -452,7 +453,7 @@ Item {
                         objectName: "high"
                         visible: plane.high >= 0
                         width: parent.width; height: 78; title: "High resolution"; on: plane.high === 1; enabled: !plane.mapOn && !plane.sizeOn && !plane.tileOn && plane.live < 1
-                        sub: plane.high === 2 ? "It did not go well. Tap to try again" : !enabled ? "Turn the driver map and CarPlay off first" : "Finer, and more room. The driver map is slower"
+                        sub: plane.high === 2 ? "It did not go well. Tap to try again" : !enabled ? "Turn the driver map and CarPlay off first" : "Finer, with more room, as in Mjolnir"
                         onTapped: plane.command(32, plane.high === 1 ? 0 : 1)
                     }
                     Option {
@@ -467,15 +468,23 @@ Item {
                         sub: plane.mapOn ? "Turn Driver map off first" : plane.sizeOn ? "Turn Size button off first" : plane.high === 1 && !plane.tileOn ? "Turn High resolution off first" : plane.tileOn && plane.resizing < 0 ? "It did not start. Restart your head unit" : "CarPlay stays on in the open tile"
                         onTapped: plane.command(26, plane.tileOn ? 0 : 1)
                     }
-                    Option {
-                        objectName: "menuLight"
-                        width: parent.width; height: 78; title: "Nordlys menu"; value: plane.menu === 1 ? "Light" : "Dark"
-                        onTapped: { plane.menu = plane.menu === 1 ? 0 : 1; plane.command(28, plane.menu) }
+                    Option {                      // view/player.c. It counts at once; the iPhone hears at its next connection to leave the place free
+                        objectName: "player"
+                        width: parent.width; height: 78; title: "Song on driver map"; sub: "What CarPlay plays, below the map"; on: plane.player
+                        onTapped: { plane.player = !plane.player; plane.command(33, plane.player ? 1 : 0) }
                     }
-                    Option {
-                        objectName: "accent"
-                        width: parent.width; height: 78; title: "Accent color"; value: T.names[plane.accent]
-                        onTapped: { plane.accent = (plane.accent + 1) % 4; plane.command(29, plane.accent) }
+                    Row {
+                        width: parent.width; height: 78; spacing: 10
+                        Option {
+                            objectName: "menuLight"
+                            width: (parent.width - parent.spacing) / 2; height: 78; title: "Menu"; value: plane.menu === 1 ? "Light" : "Dark"
+                            onTapped: { plane.menu = plane.menu === 1 ? 0 : 1; plane.command(28, plane.menu) }
+                        }
+                        Option {
+                            objectName: "accent"
+                            width: (parent.width - parent.spacing) / 2; height: 78; title: "Color"; value: T.names[plane.accent]
+                            onTapped: { plane.accent = (plane.accent + 1) % 4; plane.command(29, plane.accent) }
+                        }
                     }
                     Key {
                         objectName: "saveLogs"
@@ -491,7 +500,7 @@ Item {
                 }
                 Words {
                     x: 36; width: parent.width - 72; anchors.bottom: parent.bottom; anchors.bottomMargin: 14
-                    horizontalAlignment: Text.AlignHCenter; text: "After the first four, connect your iPhone again."; color: plane.c.text2; font.pixelSize: 22
+                    horizontalAlignment: Text.AlignHCenter; text: "After a change, connect your iPhone again."; color: plane.c.text2; font.pixelSize: 22
                 }
             }
         }

@@ -13,6 +13,7 @@
  *
  * The chip itself is not touched. The unit's display driver, DTD1:, reads and writes a register for whoever gives it the register's number: that is how the unit's own GraphicsLib.dll
  * does it (read in this car's file, December 2026), and it maps pictures through PhysicalMemory.dll, as is done here. Only two registers are ever written: lead(). */
+#include "player.h"
 #include "unit.h"
 
 #define DRIVER L"DTD1:"
@@ -573,6 +574,14 @@ static void draw_row(int n, u32 r, u64 which, const u8 *y, const u8 *u, const u8
     live.written += e - g;
   }
 }
+/* The song's line, see player.h: over each picture before it is shown, whoever has drawn that. And at once into the one on show when it changes, as an iPhone sends nothing while its map stands still */
+static u32 player_was; static u8 has_player[3];        /* which of our pictures have it */
+static void add_player(int n, volatile u32 *va)
+{
+  const u32 *s = player_strip();
+  has_player[n] = s != 0;
+  if (s && va) for (u32 r = 0; r < PLAYER_H; r++) copy_groups((u32 *)va + (TOP + PLAYER_Y + r) * DIM_W + PLAYER_X, s + r * PLAYER_W, PLAYER_W / GROUP);
+}
 static int rest(u32 *t)                                /* until the display has let go of the picture that was there before ours. 0: the car wants its layer */
 {
   u32 all = dim_quick ? REST_QUICK_MS : REST_MS;
@@ -586,6 +595,7 @@ static int rest(u32 *t)                                /* until the display has 
 static int show_next(u32 t)                            /* the picture that nobody sees yet is ready */
 {
   int n = live.next, layer = live.map.layer;
+  add_player(n, live.va[n]);
   __sync_synchronize();                                /* all of it is in the memory before the display is led there */
   t = took(TOOK_WRITE, t);
   if (!still_ours(1)) return DRAW_OVER;                /* once more: the car may have set its addresses while this was drawn, and they would be lost */
@@ -604,9 +614,11 @@ int dim_live_draw(const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, in
   int is_new = something_new(y, u, v, row, uv_row);
   live.all += GAUGE_H * GROUPS; live.all_values = all_values;
   t = took(TOOK_COMPARE, t);
-  if (!is_new && !live.first && !live.chip_shows && t - live.last < SAME_MS) return DRAW_SAME;      /* what is on show has all of it */
+  int goes = !player_strip() && has_player[!n];        /* the song's line is on show, and is not to be there any more */
+  if (!is_new && !live.first && !live.chip_shows && !goes && t - live.last < SAME_MS) return DRAW_SAME;      /* what is on show has all of it */
   u32 turn = live.round[n]++ % ANYWAY;
   if (!rest(&t)) return DRAW_OVER;
+  if (has_player[n]) for (u32 r = PLAYER_Y / 2; r < (PLAYER_Y + PLAYER_H) / 2; r++) live.due[n][r] = EVERY_GROUP;      /* the map is not there under it */
   for (u32 r = 0; r < PAIRS; r++) {
     u64 which = r % ANYWAY == turn ? EVERY_GROUP : live.due[n][r];
     if (!which) continue;
@@ -718,11 +730,21 @@ const volatile u32 *dim_live_dots(int next)            /* what is between the ga
   volatile u32 *va = place_va(n);
   return va ? va + TOP * DIM_W : 0;
 }
+void dim_live_player(void)                             /* often, on the thread that draws */
+{
+  u32 is = player_changes();
+  if (is == player_was || live.first || fade.since) return;
+  player_was = is;
+  if (!player_strip()) return;                         /* it goes with the next picture */
+  int n = live.third ? live.last_place : !live.next;
+  add_player(n, place_va(n));
+}
 static int fast(dim_writer *write, void *about, u32 t)
 {
   int n = free_place();
   if (n < 2) chip_draws(n);
   if (!write(place_at(n) + TOP * DIM_W * DOT, about)) return DRAW_SAME;
+  add_player(n, place_va(n));
   __sync_synchronize();
   t = took(TOOK_WRITE, t);
   if (t - live.last < REFRESH_MS) Sleep(REFRESH_MS - (t - live.last));

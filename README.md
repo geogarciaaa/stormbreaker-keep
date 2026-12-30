@@ -15,8 +15,9 @@ Nordlys (Norwegian for *northern lights*, called Storm Keep before 0.2.0) is a c
 | Driver map | Maps from your iPhone between the gauges | Yes |
 | Keep driver map on | The map starts with the app, and comes back by itself if it stops. Called "Start map with the car" before 0.6.0 | Not confirmed |
 | Open with the car | Since 0.6.0. The head unit opens Nordlys about 75 seconds after you start the car, with CarPlay and the driver map. Off at first | Not yet on a 3.0. The same way works in another app on a 3.2 |
+| Song on driver map | Since 0.7.0. Song, artist and time below the driver map | Not yet |
 | Settings are kept | View, arrival time, compass, icon bar and light or dark stay as you left them after a restart. Since 0.4.0 | Not confirmed |
-| High resolution | Since 0.6.0. CarPlay sends 940 × 1080 pixels, with smaller writing and more room, as in Mjolnir. The driver map then runs at 15 a second | Not here. Yes in the Mjolnir author's car |
+| High resolution | Since 0.6.0. CarPlay sends 940 × 1080 pixels, with smaller writing and more room, as in Mjolnir. With Map speed 30 and 60 since 0.7.0 | Not here. Yes in the Mjolnir author's car |
 | Map speed | 15 to 25 by the processor, 30 and 60 by the video chip | **31 a second seen** with 0.4.0 at 60: all that the iPhone sent |
 | Smoother CarPlay | Called Solvind here: the "Odinforce" drawing of Mjolnir. It is off at first | Not confirmed here. In the Mjolnir author's car: about 55 pictures a second while scrolling, not 30 |
 | Size button | Your iPhone's own two-arrow button for a smaller or larger CarPlay. It cannot be on together with the driver map | Yes |
@@ -42,6 +43,11 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 **Map speed** and **Large text** count from the next time that you turn the driver map on *and* connect the iPhone again. **Smoother CarPlay** counts from the next time that you open CarPlay.
 
 ## What was changed
+
+**0.7.0** (on the branch `mini-player` only, no car has run it)
+- **Song on driver map**, on the page **More**, off at first. A line below the driver map shows the song, the artist and how long it has played. The title and artist are read where the car's own CarPlay program keeps them for the car's media page, and nothing is written there. That program is not told the time, so Nordlys counts it: it shows from the first song that begins while Nordlys is open, and does not notice a jump within a song. Letters of European languages only.
+- **High resolution and Map speed 30 or 60 together.** The video chip now takes both pictures in the finer size. CarPlay itself is then asked for 30 pictures a second, so that the chip can keep up. If it cannot, the processor draws the map with 15, as in 0.6.0.
+- Everything in 0.6.0.
 
 **0.6.0** (on the branch `auto-start` only, no car has run it)
 - **Open with the car**, on the page **More**. The head unit starts a small program, `NordlysStart.exe`, which asks it to open Nordlys once the home screen is up, never over the reversing camera or a call. The way is klusekP's (SensusCarPlay) and aaayd's (SPAppstore). It is careful: that program first takes itself off the list and comes back on it only when Nordlys has really opened. After two bad starts it turns itself off. A file on a USB stick with a name that begins with `Nordlys-off` turns it off as well.

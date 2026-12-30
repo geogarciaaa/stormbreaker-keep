@@ -363,7 +363,7 @@ static void one(u8 *p, u32 n, u32 came, int is_settings, int missing, int is_who
     return;
   }
   u32 now = GetTickCount(), old = now - came;
-  if (pic.w == FULL_W && pic.h == FULL_H && part[2]) take_part(&pic);
+  if (part[2] && pic.w >= (int)(part[0] + part[2]) && pic.h >= (int)(part[1] + part[3]) && pic.w > (int)part[2]) take_part(&pic);
   if (!smooth_takes(pic.w, pic.h)) { LOGE("[gauge] the iPhone's map is %d x %d, and that size was not asked for", pic.w, pic.h); fail(GAUGE_NO_DECODER); return; }
   blind = 0; still_since = 0; gauge_ask_now = 0; gauge_needs_whole = late || second_wants_whole();
   sum.came++; sum.bytes += n; sum.decode += now - t;
@@ -425,7 +425,7 @@ static DWORD gauge_thread(void *unused)
       if (display && !dim_live_look()) fail(GAUGE_NO_DISPLAY);
       gauge_hidden = display && dim_live_hidden();
       t = GetTickCount();
-      if (display) look_for_label(t);
+      if (display) { dim_live_player(); look_for_label(t); }
       if (expects) { expects = 0; drawn_at = 0; if (display && !still_since) still_since = t | 1; }
       if (still_since && (int)(t - still_since) > STILL_MS) { still_since = 0; give_display_back(); }
       if (t - sum.since >= SAY_MS) log_sums(t);

@@ -21,6 +21,7 @@
  *
  * It ends with a second tap, with the app, or by itself if something is not as expected: then the iPhone is told the full area once more, and the pointers are the car's own again.
  * All of this runs on the thread of carplay.c, except what the page calls. */
+#include "player.h"
 #include "unit.h"
 #include "install30.h"
 #include "keep.h"
@@ -50,7 +51,7 @@ enum { MAP_W = GAUGE_W, MAP_H = GAUGE_H, MAP_WIDE_MM = 115, MAP_HIGH_MM = 69, MA
 enum { MAP_FPS_KNOWN = 30 };             /* pictures a second, at most; else those of rate.h. With 30 it sent 22 on average, the head unit drew 16 of them, and in the end it could not keep up (in the car, 28 December 2026). If no map comes with 15, the next test asks for 30 */
 /* The unit's decoder can have the map, too (second.c), and then 30 are asked for. It has one stream for both videos, so the map's picture has to be as large as CarPlay's: the iPhone is told to draw in a part of it. That is in the middle,
  * near enough: an iPhone that does not know of such a part would draw in all of it, and the car's place on the map would still be in what is shown */
-enum { MAP_MIDDLE_X = 368, MAP_MIDDLE_Y = 432 };
+enum { MAP_MIDDLE_X = 368, MAP_MIDDLE_Y = 432, HIGH_MIDDLE_X = 464, HIGH_MIDDLE_Y = 544 };      /* HIGH_: with High resolution, for which both videos are larger */
 enum { MAP_COMES_MS = 60000, MAP_SAYS_MS = 5000 };     /* so long the iPhone may take for its first map after CarPlay is on show, and gauge.c for the first picture between the gauges after that; how often the log says how many came */
 enum { HIDDEN_MS = 3000, BACK_WITHIN_MS = 2000 };      /* so long the car has not shown its map when the iPhone is told to stop drawing its own; a whole picture is asked for if none has come so long after it was told to go on */
 enum { MAP_EACH = 16, WHOLE_AGAIN_MS = 10000, HEX_LINE = 32 };       /* pictures at each look; an iPhone is asked for a whole picture no more often than that: in Sensus-CarPlay-Core's cars it sometimes ended CarPlay's own picture then */
@@ -604,14 +605,16 @@ static u32 look_told;                                  /* which of the owner's c
 static int no_wide;                     /* no map has come from an iPhone that was told of the large picture, or of so many: the next test asks in another way */
 static void size_map(void)
 {
-  int quarters = look_is(LOOK_LARGE) ? 3 : 4, wide = !no_wide && second_may() && carplay_high != HIGH_ON;      /* 3: of the dots each way, see smooth.c */
-  u32 w = (u32)(MAP_W * quarters / 4), h = (u32)(MAP_H * quarters / 4), x = wide ? MAP_MIDDLE_X - w / 2 : 0, y = wide ? MAP_MIDDLE_Y - h / 2 : 0;
-  const u32 area[4] = { x, y, w, h }, safe[4] = { x + (u32)(MAP_X * quarters / 4), y + (u32)(MAP_Y * quarters / 4), (u32)(MAP_SEEN_W * quarters / 4), (u32)(MAP_SEEN_H * quarters / 4) }, none[4] = { 0 };
+  int quarters = look_is(LOOK_LARGE) ? 3 : 4, wide = !no_wide && second_may(), fine = carplay_high == HIGH_ON;      /* 3: of the dots each way, see smooth.c */
+  u32 w = (u32)(MAP_W * quarters / 4), h = (u32)(MAP_H * quarters / 4), all_w = fine ? HIGH_W : FULL_W, all_h = fine ? HIGH_H : FULL_H;
+  u32 x = wide ? (fine ? HIGH_MIDDLE_X : MAP_MIDDLE_X) - w / 2 : 0, y = wide ? (fine ? HIGH_MIDDLE_Y : MAP_MIDDLE_Y) - h / 2 : 0;
+  u32 seen_h = look_is(LOOK_PLAYER) ? PLAYER_Y - MAP_Y - 4 : MAP_SEEN_H;      /* the song has its line below it */
+  const u32 area[4] = { x, y, w, h }, safe[4] = { x + (u32)(MAP_X * quarters / 4), y + (u32)(MAP_Y * quarters / 4), (u32)(MAP_SEEN_W * quarters / 4), seen_h * (u32)quarters / 4 & ~1u }, none[4] = { 0 };
   wishes *to = &want[MAP_TEST];
   memcpy(to->map_area, area, sizeof area); memcpy(to->map_safe, safe, sizeof safe);
-  to->map_width = wide ? FULL_W : w; to->map_height = wide ? FULL_H : h;
-  to->map_wide_mm = wide ? (MAP_WIDE_MM * FULL_W + w / 2) / w : MAP_WIDE_MM; to->map_high_mm = wide ? (MAP_HIGH_MM * FULL_H + h / 2) / h : MAP_HIGH_MM;      /* as many dots in a millimetre as before */
-  rate_now = wide || map_rate <= RATE_MOST ? map_rate : RATE_USUAL;      /* the unit's decoder has one size for both videos, and no time for two of the finer one: so with High resolution the processor has the map */
+  to->map_width = wide ? all_w : w; to->map_height = wide ? all_h : h;
+  to->map_wide_mm = wide ? (MAP_WIDE_MM * all_w + w / 2) / w : MAP_WIDE_MM; to->map_high_mm = wide ? (MAP_HIGH_MM * all_h + h / 2) / h : MAP_HIGH_MM;      /* as many dots in a millimetre as before */
+  rate_now = wide || map_rate <= RATE_MOST ? map_rate : RATE_USUAL;
   strikes = 0;      /* not in between: an iPhone hears it when it connects, and one that was told of another number is not taken for ours */
   to->map_fps = !wide && ask_known ? MAP_FPS_KNOWN : (u32)rate_now;
   map_told = (int)to->map_fps; map_now = map_best = map_chips = map_made = 0; dim_quick = wide && rate_now >= RATE_FULL;
@@ -781,7 +784,9 @@ static void map_waits(const inside *n, int offered, u32 t)      /* nothing is re
   map.first_at = t | 1;                                /* it has all its time once more */
   if (map.no_settings && (!map.whole_at || since(map.whole_at, t) >= WHOLE_AGAIN_MS)) want_whole(t);
 }
-static int is_wide(void) { return want[MAP_TEST].map_width == FULL_W; }
+static int is_wide(void) { return want[MAP_TEST].map_width > MAP_W; }
+static int too_large(void) { return want[MAP_TEST].map_width == HIGH_W && carplay_high != HIGH_ON; }      /* the finer picture was given up, or turned off: the two would not fit together any more */
+int map_wide(void) { return phase == ON && mode == MAP_TEST ? is_wide() : wanted == MAP_TEST && !no_wide; }
 static int dropped(const inside *n, u32 t)             /* 1: that was one too many, and the test is over */
 {
   int runs = n->session != 0;
@@ -878,6 +883,7 @@ void resize_look(const resize_car *c)
   }
   if (alone_since && (int)(t - alone_since) >= alone_least && (car.library || t - alone_since >= ALONE_MS)) { alone_since = 0; alone_least = 0; }
   if (phase == OFF && wanted && !alone_since) begin(t);
+  if (phase == ON && mode == MAP_TEST && wanted == mode && too_large()) { LOG("[map] CarPlay's picture is of the usual size again: the map begins anew with it"); leave(RESIZE_OFF, t); }      /* it is wanted still, so it begins again at once */
   if (phase == ON && wanted != mode) {
     if (mode == MAP_TEST && map.pictures) log_map(t, "at the end");
     leave(mode == MAP_TEST && gauge_shown ? MAP_DONE : mode == BUTTON_TEST && shown ? RESIZE_DONE : RESIZE_OFF, t);

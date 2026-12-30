@@ -1,0 +1,87 @@
+/* song.c - which song CarPlay plays, for player.c. The car's own CarPlay program, DiPO.exe, gets the title and who it is by from the iPhone, for the car's own media page, and keeps the last five. They are only read there; nothing is
+ * asked of the iPhone or written.
+ *
+ * READ in the DiPO.exe of an IHU 3.0 (the one that carplay.c knows by its checksum; notifyTrackInfo at 2B240, setMediaTitle at 26850, setMediaArtistName at 26B78, notifyPlayStateChange at 2AF10): the number at INFO leads to
+ * a manager. In that are, first, what leads to the store, which of the five counts, and whether something plays. In the store five entries begin at ENTRIES, with a kind, and texts of eight bytes each: a table of functions, and
+ * where the text is. How a text begins there is in another library, which is not at hand. So that is found out in the car: it is one of a few ways, and only a title that reads like one settles it. */
+#include "unit.h"
+#include "player.h"
+
+enum { STORE = 0, WHICH = 0xC, PLAYS = 0x20, FROM_PHONE = 0x2F, ENTRIES = 44, EACH = 48, ENTRIES_MOST = 5 };      /* FROM_PHONE: a byte, the car's sound is CarPlay's */
+enum { KIND = 4, TITLE = 8, ARTIST = 16, TEXT_AT = 4, IS_MUSIC = 1 };
+enum { LOOK_MS = 500, SURE = 2, NOT_YET = -1, LEAST = 2 };
+enum { FAR = 5, AFTER_POINTER = 3, WAYS_ALL = FAR + AFTER_POINTER };      /* the text begins 0, 4, ... 16 bytes behind that place, or where one of the first three numbers there leads to */
+
+static int way = NOT_YET, sure, tried;
+static int text_by(int how, u32 at, u16 *to)           /* gives how long it is; -1: that is none */
+{
+  u16 t[SONG_ROOM];
+  int n = 0;
+  if (!at) return -1;
+  if (how < FAR) at += 4u * (u32)how; else if (!carplay_read(at + 4u * (u32)(how - FAR), &at, 4) || at < 0x10000) return -1;
+  /* it may end near the end of what can be read, so in pieces */
+  for (int done = 0; done < SONG_ROOM; done += 16) {
+    if (!carplay_read(at + 2u * (u32)done, t + done, 32)) { if (!done) return -1; t[done] = 0; break; }
+    int k = done;
+    while (k < done + 16 && t[k]) k++;
+    if (k < done + 16) break;
+  }
+  t[SONG_ROOM - 1] = 0;
+  for (; t[n]; n++) if (t[n] < 32 || (t[n] >= 0x7F && t[n] < 0xA0) || (t[n] >= 0xE000 && t[n] < 0xF900) || t[n] >= 0xFFF0) return -1;
+  memcpy(to, t, 2u * (u32)(n + 1));
+  return n;
+}
+static void learn(u32 title, u32 artist)               /* the way by which both read best. Twice the same, with other texts or the same ones, and it is that one */
+{
+  int best = NOT_YET, longest = 0;
+  u16 t[SONG_ROOM];
+  for (int i = 0; i < WAYS_ALL; i++) {
+    int a = text_by(i, title, t), b = text_by(i, artist, t);
+    if (a >= LEAST && b >= 0 && a + b > longest) { longest = a + b; best = i; }
+  }
+  if (best == NOT_YET) { if (!(tried++ % 60)) LOG("[song] there is a song, and its name cannot be read yet"); return; }
+  if (best == way) sure++; else { way = best; sure = 1; }
+  if (sure == SURE) LOG("[song] names begin in way %d of %d", way, WAYS_ALL);      /* and not what it says: that is nobody's business */
+}
+static int read_song(song *s)                          /* 0: there is none now, or it cannot be read */
+{
+  u32 manager = 0, m[12], entry[6];
+  u32 at = carplay_manager();
+  if (!at || !carplay_read(at, &manager, 4) || !manager || !carplay_read(manager, m, sizeof m)) return 0;
+  u32 store = m[STORE], which = m[WHICH / 4];
+  if (!store || which >= ENTRIES_MOST || !(((const u8 *)m)[FROM_PHONE])) return 0;
+  if (!carplay_read(store + ENTRIES + EACH * which, entry, sizeof entry) || entry[KIND / 4] != IS_MUSIC) return 0;
+  u32 title = entry[(TITLE + TEXT_AT) / 4], artist = entry[(ARTIST + TEXT_AT) / 4];
+  if (sure < SURE) { learn(title, artist); if (sure < SURE) return 0; }
+  memset(s, 0, sizeof *s);
+  if (text_by(way, title, s->title) < 0) s->title[0] = 0;
+  if (text_by(way, artist, s->artist) < 0) s->artist[0] = 0;
+  s->plays = m[PLAYS / 4] == 1;
+  return s->title[0] || s->artist[0];
+}
+static void read_letters(void)
+{
+  enum { MOST = 262144 };
+  wchar_t path[300];
+  DWORD got = 0;
+  wsprintfW(path, L"%sapp\\letters.bin", g_base);
+  HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+  u8 *room = h != INVALID_HANDLE_VALUE ? ihu_alloc(MOST) : 0;
+  int ok = room && ReadFile(h, room, MOST, &got, 0) && player_letters(room, got);
+  if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+  if (!ok) LOGE("[song] the letters cannot be read, %u bytes", got);
+}
+void song_look(u32 now, int phone)                     /* on the thread of carplay.c, which alone reads in DiPO.exe's memory */
+{
+  static u32 looked;
+  static int letters_read, was;
+  song s;
+  if (now - looked < LOOK_MS) return;
+  looked = now;
+  if (!look_is(LOOK_PLAYER) || !phone) { player_song(0, now); was = 0; return; }
+  if (!letters_read) { letters_read = 1; read_letters(); }
+  int is = read_song(&s);
+  if (is != was) LOG("[song] %s", is ? "there is one" : "there is none now");
+  was = is;
+  player_song(is ? &s : 0, now);
+}

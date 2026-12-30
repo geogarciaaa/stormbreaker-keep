@@ -432,6 +432,8 @@ static int sizes(void)                                 /* does what the page has
     LOGE("[car] not the size that was expected, left alone: %ux%u, %ux%u mm, %x, %u a second", v[0], v[1], v[2], v[3], v[4], v[5]);
     return -1;
   }
+  /* the unit's decoder has the driver map as well, in the same size: 26 to 30 of each a second are about what it did with the usual size (31 of the map in a car, 29 December 2026), and more of the finer one would be too many */
+  if (wish) high_size[FPS] = look_is(LOOK_SMOOTH) && map_wide() ? FPS_SAFE : FPS_WANTED;
   if (wish) {
     int as = wish > 0 ? chosen_as : AS_UNIT;
     if (is.told || is.session <= 1) new_size = 0;      /* or the first iPhone is just connecting: once more when it is noted down */
@@ -462,6 +464,8 @@ static int told_other;                                 /* our word at the end of
 static int passed_over(void) { return word(is.input + 0x38) == 1; }      /* the menu has said "CarPlay" since */
 
 static u32 client_dll(void);
+int carplay_read(u32 at, void *to, u32 n) { return peek(at, to, n); }      /* on the worker's thread only */
+u32 carplay_manager(void) { return unit && unit->rejoin ? unit->rejoin->info : 0; }      /* what has the song, and what the iPhone's calls are looked up by */
 static struct { u32 pictures, bytes, keys, most, freed; } count;      /* of the stream's pictures, since its beginning */
 static void look_for_call(int phone);
 static int look(void)                                  /* 0: DiPO.exe is not there any more */
@@ -499,6 +503,7 @@ static int look(void)                                  /* 0: DiPO.exe is not the
   carplay_hold = careful ? 2 : carplay_covered;
   carplay_link = refused ? LINK_CLOSED : phone ? LINK_PHONE : LINK_READY;
   second_tick(GetTickCount());
+  song_look(GetTickCount(), phone && !between);
   if (resize_due()) {
     const resize_car c = { dipo, client_dll(), peek, poke, wanted && full && is.session > DIPO_ALONE, carplay_covered, count.pictures, count.keys };
     resize_look(&c);

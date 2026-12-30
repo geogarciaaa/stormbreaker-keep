@@ -242,7 +242,20 @@ def main():
         t = Turns_with(car[0]); check("nor a second one that keeps too many", t.picture(SECOND, made["car8"][0]) is None and t.picture(MAIN, car[1])); settings_later(made["car8"], car, plan_); keeps_all = by_name(car[:12], ends_none=True); t = Turns(); got = [t.picture(MAIN, p) is not None for p in keeps_all]; check("a video that keeps more and more pictures than it said is not taken from then on", got == [True] * 4 + [False] * 8, got); t = Turns_with(car[0]); assert t.picture(SECOND, plan_[0]) and t.picture(MAIN, car[1])
         check("no room, no picture, and it can be tried again", t.picture(MAIN, car[2], room=40) is None and t.picture(MAIN, car[2]))
         joints(car); joints(made["longcar"]); stands_still(car, made["mapkey"], made["carkey"]); long_still(made["longcarkey"], made["longmapkey"]); refused_long(made["longcar"]); broken(car, plan_); broken(made["longcar"], made["longmap"])
+        finer(folder)
     print("%d checks, %d FAILED" % tuple(SEEN)); return SEEN[1] != 0
+
+
+def finer(folder):
+    """the same with both videos as large as High resolution has them"""
+    global SIZE, W, H
+    was = SIZE, W, H; W, H = 940, 1080; SIZE = W * H * 3 // 2
+    moving, plan = "testsrc2=s=940x1080:r=30:d=4", "mandelbrot=s=640x384:r=30:start_scale=2:end_scale=0.4:end_pts=60"; dice = random.Random(11); some = [0, 0, 0] + dice.sample([0] * 40 + [1] * 30, 70)
+    made = {"car": encode(folder, "finecar", moving, (W, H)), "map": encode(folder, "mapfine", plan, (W, H)), "carkey": encode(folder, "finecarkey", moving, (W, H), 4, ":keyint=11:min-keyint=11"), "mapkey": encode(folder, "mapfinekey", plan, (W, H), 4, ":keyint=9:min-keyint=9")}
+    alone = {k: raw(folder, "fine" + k, v)[0] for k, v in made.items()}; check("(the finer videos are there)", all(len(x) == PICTURES and len(x[0]) == SIZE for x in alone.values()), {k: len(v) for k, v in alone.items()})
+    for name, order, a, b in (("in turns", [i % 2 for i in range(2 * PICTURES)], "car", "map"), ("in any order", some, "car", "map"), ("whole pictures in between", some, "carkey", "mapkey")):
+        ok, more = same(folder, "fine-both", order, made[a], made[b], (alone[a], alone[b])); check("940 x 1080, both are right: " + name, ok, more)
+    SIZE, W, H = was
 
 
 def Turns_with(first): t = Turns(); assert t.picture(MAIN, first); return t

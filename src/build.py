@@ -227,6 +227,7 @@ def package():
     night_sky().save(os.path.join(PKG, "qml", "night.png"), optimize=True)
     night_sky(light=True).save(os.path.join(PKG, "qml", "day.png"), optimize=True)
     for i in range(len(GLOWS)): glow(i).save(os.path.join(PKG, "qml", "glow%d.png" % i), optimize=True)
+    shutil.copy(os.path.join(HERE, "view", "letters.bin"), PKG)      # the driver display's: tests/make_letters.py
     with open(os.path.join(PKG, "driver.bin"), "wb") as f: f.write(driver_picture().tobytes())
     for name in ("chip-main.bin", "chip-map.bin", "chip-both.bin"): shutil.copy(os.path.join(HERE, "tests", "data", name), PKG)      # the clips of the test with the unit's own decoder: tests/data/make_chip.py
     shutil.copy(exe, PKG)

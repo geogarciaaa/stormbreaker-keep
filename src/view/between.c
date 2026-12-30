@@ -94,6 +94,9 @@ static void read_strips(const dot *dots, const bet_move *m, u8 to[STRIPS][ROWS][
 }
 static void read_band(const dot *dots, int b, u8 to[BAND_ROWS][BET_W]) { for (int r = 0; r < BAND_ROWS; r++) greens(dots + at_most(b * BAND * BLOCK + r, BET_H - 1) * BET_W, to[r], BET_W); }
 
+static bet_box cover;
+void between_cover(bet_box b) { cover = b; }
+static int covered_rows(int from, int to) { return cover.h && from < cover.y + cover.h && to > cover.y; }
 static unsigned char changed[STRIPS][(ROWS - 2 * UP) / BLOCK];      /* the pieces of the strips in which anything is different: the others say nothing about a movement */
 enum { PIECES = (ROWS - 2 * UP) / BLOCK };
 static int mark_changed(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS][STRIP])
@@ -101,6 +104,7 @@ static int mark_changed(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS
   int n = 0;
   for (int s = 0; s < strips; s++) for (int p = 0; p < PIECES; p++) {
     int is = 0;
+    if (covered_rows(TOP + p * BLOCK, TOP + UP + (p + 1) * BLOCK + UP)) { changed[s][p] = 0; continue; }      /* with as much above and below it as the map may have moved */
     for (int r = UP + p * BLOCK; r < UP + (p + 1) * BLOCK && !is; r += 2) for (int i = SIDE; i < SIDE + INNER; i++) if (diff(a[s][r][i], b[s][r][i]) > NOISE) { is = 1; break; }
     changed[s][p] = (u8)is; n += is;
   }
@@ -164,6 +168,7 @@ static void look_at_band(const u8 a[BAND_ROWS][BET_W], const u8 b[BAND_ROWS][BET
 {
   for (int r = 0; r < BAND; r++) for (int c = 0; c < ACROSS; c++) {
     int stays = 0, moves = 0;
+    if (covered_rows((at * BAND + r) * BLOCK - UP, (at * BAND + r + 1) * BLOCK + UP) && (c + 1) * BLOCK + UP > cover.x && c * BLOCK - UP < cover.x + cover.w) { still[at * BAND + r][c] = 0; continue; }
     float mx = (float)(c * BLOCK + BLOCK / 2), my = (float)((at * BAND + r) * BLOCK + BLOCK / 2);
     /* each of the two may have been drawn moved: then the map has gone another way there than in the iPhone's pictures. What stands still is where it was all the same */
     int x = near(side_at(now, mx, my) + side_at(shown, mx, my) - side_at(shown_before, mx, my)), y = near(down_at(now, my) + down_at(shown, my) - down_at(shown_before, my));

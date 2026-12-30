@@ -57,3 +57,15 @@ def starterbad(): by_the_unit_itself(tries=2); advance(60000); check("two bad st
 
 def starterstick():
     put("\\UH2\\Nordlys-off.txt", b""); by_the_unit_itself(well=True); advance(60000); check("the stick turns it off", not asked and letter() == ";" and not mark("start"), (asked, letter()))
+
+
+def bootsong():
+    """the song that CarPlay plays, read in DiPO.exe's memory: a manager, its store, and texts of eight bytes"""
+    store, text = Car.CALLS + 0x100, 0x2A0000
+    def words(at, t): Car.put(at, 1); Car.put(at + 4, len(t)); Car.mem[at + 8:at + 8 + 2 * len(t) + 2] = t.encode("utf-16le") + b"\0\0"
+    def plays(which, title, artist, does=1):
+        e = store + 44 + 48 * which; words(text + 0x400 * which, title); words(text + 0x400 * which + 0x200, artist); Car.put(e + 4, 1); Car.put(e + 12, text + 0x400 * which); Car.put(e + 20, text + 0x400 * which + 0x200)
+        Car.put(Car.CALLS + 0xC, which); Car.put(Car.CALLS + 0x20, does); Car.mem[Car.CALLS + 0x2F] = 1
+    connected(); plays(0, "Blinding Lights", "The Weeknd"); advance(2000); check("off: nobody looks", "[song]" not in the_log()); n = len(Car.written)
+    press(33, 1); advance(4000); log = the_log(); check("on: how names begin is found out, and there is a song", "names begin in way 2" in log and "there is one" in log, [l for l in log.splitlines() if "song" in l]); check("and its name is not in the log", "Blinding" not in log)
+    check("nothing is written for it", not any(Car.CALLS <= a < Car.CALLS + 0x400 for a, _ in Car.written[n:])); Car.unplug(); advance(2000); check("the iPhone is gone, and so is the song", "there is none now" in the_log() or the_log().count("there is one") == 1)

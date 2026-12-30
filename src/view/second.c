@@ -11,9 +11,11 @@
 #include "graph30.h"
 #include "scaler.h"
 #include "between.h"
+#include "player.h"
 
-#define REFUSED L"two-no-" APP_VERSION
-#define PROVEN L"two-ok-" APP_VERSION
+static int fine;                                       /* High resolution: both pictures are larger. What this unit does with one size says nothing about the other */
+#define REFUSED (fine ? L"two-fine-no-" APP_VERSION : L"two-no-" APP_VERSION)
+#define PROVEN (fine ? L"two-fine-ok-" APP_VERSION : L"two-ok-" APP_VERSION)
 #define TRIED L"two-try"
 #define TRIED_AGAIN L"two-try-2"
 enum { EACH = 8, RIGHT_MOST = 5, RIGHT_AGAIN = 2 };    /* one picture in so many is compared; so many have to be right: at first, and once it has been so in this version */
@@ -54,8 +56,10 @@ static void refuse_for(int good, const char *why)
 static void refuse(const char *why) { refuse_for(1, why); }
 static void look(void)                                 /* once: what earlier starts have left */
 {
-  if (looked) return;
-  looked = 1;
+  int is_fine = carplay_high == HIGH_ON;
+  if (looked && (is_fine == fine || wanted)) return;
+  if (looked && is_fine != fine) refused = 0;
+  looked = 1; fine = is_fine;
   if (is_there(REFUSED)) { refused = 1; LOG("[second] this version has found that the unit's chips do not draw the driver display"); }
   else if (is_there(TRIED_AGAIN)) { trial = 1; refuse("two starts have ended while it was new"); }
   is.proven = !refused && is_there(PROVEN);
@@ -127,6 +131,7 @@ static bet_move moved_now(unsigned number)
 }
 static int is_same(bet_move a, bet_move b) { return a.tilt == b.tilt && a.x == b.x && a.y16 == b.y16; }
 static int in_still(const bet_part *p, int map, int n, int x, int y) { for (int i = map; i < n; i++) if (x >= p[i].to_x && x < p[i].to_x + p[i].w && y >= p[i].to_y && y < p[i].to_y + p[i].h) return 1; return 0; }
+static int in_player(int x, int y) { return x >= PLAYER_X && x < PLAYER_X + PLAYER_W && y >= PLAYER_Y - PROOF_BESIDE && y < PLAYER_Y + PLAYER_H && player_strip() != 0; }      /* the song's line lies over the map in what was shown before, and is not drawn yet in the new one */
 static int differs(u32 a, u32 b) { for (int k = 0; k < 24; k += 8) { int d = (int)(a >> k & 255) - (int)(b >> k & 255); if (d > PROOF_NEAR || d < -PROOF_NEAR) return 1; } return 0; }
 /* The same picture of the iPhone is on the display already, moved as `was` says. So each dot of the new one is there as well, at a place that is known: that the scaler does with a part of a picture, and with a place of its own for
  * it, what we think, is not taken for granted. Only dots count beside which
@@ -146,6 +151,7 @@ static int is_right(const bet_part *p, int map, int n, bet_move is_at, bet_move 
       if (from_x < 0 || from_y < 0 || from_x >= GAUGE_W || from_y >= GAUGE_H || in_still(p, map, n, from_x, from_y)) continue;
     }
     if (from_x < PROOF_BESIDE || from_y < PROOF_BESIDE) continue;
+    if (in_player(to_x, to_y) || in_player(from_x, from_y)) continue;
     u32 b = before[from_y * GAUGE_W + from_x];
     if (!differs(b, before[from_y * GAUGE_W + from_x - PROOF_BESIDE]) && !differs(b, before[(from_y - PROOF_BESIDE) * GAUGE_W + from_x])) continue;
     all[still]++; wrong[still] += differs(now[to_y * GAUGE_W + to_x], b);
@@ -279,7 +285,7 @@ int second_draw(u32 *came)
     is.undrawn = 0;
     u32 t = GetTickCount();
     const volatile u32 *dots = may_make() ? dim_live_dots(0) : 0;
-    if (dots) { between_saw((const volatile unsigned *)dots, d.at, came_of(is.seen)); sum.look += GetTickCount() - t; sum.looks++; }
+    if (dots) { between_cover((bet_box){ PLAYER_X, PLAYER_Y, PLAYER_W, player_strip() ? PLAYER_H : 0 }); between_saw((const volatile unsigned *)dots, d.at, came_of(is.seen)); sum.look += GetTickCount() - t; sum.looks++; }
     if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_LEAN_MS && !own.lean) { LOG("[second] looking at a picture takes %u ms: from now on at half of it", sum.look / sum.looks); own.lean = 1; between_lean(1); sum.look = sum.looks = 0; }
     if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_MOST_MS) { LOGE("[second] looking at a picture takes %u ms: too long here, so there are no pictures of our own in this run", sum.look / sum.looks); own.state = -2; }
   }
