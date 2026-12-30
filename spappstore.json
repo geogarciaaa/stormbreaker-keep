@@ -1,144 +1,22 @@
 {
-  "format": 1,
-  "name": "Nordlys",
-  "discoverable": false,
-  "apps": [
-    {
-      "id": "0x000000EC",
-      "name": "Nordlys",
-      "version": "0.12.1",
-      "versionCode": 36,
-      "summary": "Test app: iPhone Maps on the driver display, kept on. Changed Stormbreaker 0.1.13. No car has run it yet. Test it while parked.",
-      "author": "mazzarin, changed",
-      "url": "packages/0x000000EC-0.12.1.zip",
-      "size": 913504,
-      "sha256": "1a107f23baf6444d801e190ecf02ffbb979d44c5ef74f06741a2b7add5b2f8f5",
-      "ihu": [
-        "3.0"
-      ],
-      "icon": "images/0x000000EC.png",
-      "versions": [
-        {
-          "version": "0.11.2",
-          "versionCode": 34,
-          "url": "packages/0x000000EC-0.11.2.zip",
-          "size": 910863,
-          "sha256": "8e364384cc6ee59292c87f2df66645cacb509924a67725ad24bdba0cb0c7f240",
-          "ihu": [
-            "3.0"
-          ]
-        },
-        {
-          "version": "0.11.0",
-          "versionCode": 32,
-          "url": "packages/0x000000EC-0.11.0.zip",
-          "size": 910322,
-          "sha256": "aad047584c2913afc886755b9256411f93c4de810662b7354582fe07ed8759dd",
-          "ihu": [
-            "3.0"
-          ]
-        },
-        {
-          "version": "0.10.0",
-          "versionCode": 31,
-          "url": "packages/0x000000EC-0.10.0.zip",
-          "size": 908650,
-          "sha256": "cf69bfc3b7518c6908b0450681630b0fb7b07bdec2d90bbf5253c0b740776e86",
-          "ihu": [
-            "3.0"
-          ]
-        },
-        {
-          "version": "0.9.2",
-          "versionCode": 30,
-          "url": "packages/0x000000EC-0.9.2.zip",
-          "size": 903474,
-          "sha256": "d0de34e002abb9f486fe813d34830d58813c7aa38831fb3bdd5ae69fd944bf24",
-          "ihu": [
-            "3.0"
-          ]
-        },
-        {
-          "version": "0.9.1",
-          "versionCode": 29,
-          "url": "packages/0x000000EC-0.9.1.zip",
-          "size": 903264,
-          "sha256": "207cf11b34bb73af9c1e60a46be365e6bef6e99fe7a59d144786fb5282673fbb",
-          "ihu": [
-            "3.0"
-          ]
-        },
-        {
-          "version": "0.9.0",
-          "versionCode": 28,
-          "url": "packages/0x000000EC-0.9.0.zip",
-          "size": 902744,
-          "sha256": "64fe3a20687c1c1e3a218c4b3b9a91ef13d1bfcdc6618e77b822868d2ffec2b2",
-          "ihu": [
-            "3.0"
-          ]
-        },
-        {
-          "version": "0.8.1",
-          "versionCode": 27,
-          "url": "packages/0x000000EC-0.8.1.zip",
-          "size": 898098,
-          "sha256": "78fd62f65118fe7c69b2c09c3d03df0fe0515ba2eef9dbeb1ec4c2eb27acec5c",
-          "ihu": [
-            "3.0"
-          ]
-        },
-        {
-          "version": "0.8.0",
-          "versionCode": 26,
-          "url": "packages/0x000000EC-0.8.0.zip",
-          "size": 897910,
-          "sha256": "da9a3f4ff395f69035edd2c1a5bb05bb5da55b3e3725461aadc36411fda7df13",
-          "ihu": [
-            "3.0"
-          ]
-        },
-        {
-          "version": "0.7.0",
-          "versionCode": 25,
-          "url": "packages/0x000000EC-0.7.0.zip",
-          "size": 1125265,
-          "sha256": "eaeaa16e79e4014fab3031480819a071104c6c6e7745e6d4e5da3f3d8054f8c0",
-          "ihu": [
-            "3.0"
-          ]
-        },
-        {
-          "version": "0.6.0",
-          "versionCode": 24,
-          "url": "packages/0x000000EC-0.6.0.zip",
-          "size": 1092981,
-          "sha256": "f4fd16840e6b1fd7a57a2c7e9706f3cd0cc283dc2ad60f536cd15cb86f27610a",
-          "ihu": [
-            "3.0"
-          ]
-        },
-        {
-          "version": "0.5.0",
-          "versionCode": 23,
-          "url": "packages/0x000000EC-0.5.0.zip",
-          "size": 1079896,
-          "sha256": "557bff745dc0e468309fb4c8452450b452493a1ffb03ab1dd55a7331b8b26844",
-          "ihu": [
-            "3.0"
-          ]
-        },
-        {
-          "version": "0.4.0",
-          "versionCode": 22,
-          "url": "packages/0x000000EC-0.4.0.zip",
-          "size": 987483,
-          "sha256": "9eab9bc8be0d8ba30af06988ca454c56b8510c33a7dee97bd7f55b3040ec2bc4",
-          "ihu": [
-            "3.0"
-          ]
-        }
-      ]
-    }
-  ]
+ "format": 1,
+ "name": "Nordlys",
+ "discoverable": false,
+ "apps": [
+  {
+   "id": "0x000000EC",
+   "name": "Nordlys",
+   "version": "0.12.1",
+   "versionCode": 36,
+   "summary": "Test app: iPhone Maps on the driver display, kept on. Changed Stormbreaker 0.1.13. No car has run it yet. Test it while parked.",
+   "author": "mazzarin, changed",
+   "url": "packages/0x000000EC-0.12.1.zip",
+   "size": 913504,
+   "sha256": "1a107f23baf6444d801e190ecf02ffbb979d44c5ef74f06741a2b7add5b2f8f5",
+   "ihu": [
+    "3.0"
+   ],
+   "icon": "images/0x000000EC.png"
+  }
+ ]
 }
