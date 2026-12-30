@@ -28,7 +28,7 @@ Nordlys (Norwegian for *northern lights*, called Storm Keep before 0.2.0) is a c
 
 ## Install
 
-1. In Homebrew on the car's screen, open **Repositories**, tap **Add repository**, and enter `mortymortmort/stormkeep@stable`.
+1. In Homebrew on the car's screen, open **Repositories**, tap **Add repository**, and enter `mortymortmort/Nordlys@stable`.
 2. Install **Nordlys** (northern lights). If Storm Keep is installed, Homebrew warns that both have the same ID. Tap **Replace**: only Storm Keep goes, with its settings.
 3. Restart the head unit.
 
