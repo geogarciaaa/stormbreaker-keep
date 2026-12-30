@@ -113,7 +113,7 @@ void player_song(const song *s, u32 now)
   if (other) {
     /* its name may come before who it is by: that is no other song */
     int more = now_on.any && same(s->title, now_on.is.title) && s->title[0] && !now_on.is.artist[0];
-    if (!more) { now_on.begun = now_on.any; now_on.ms = 0; now_on.plays_since = now; now_on.side = 0; now_on.side_at = now; }
+    if (!more) { now_on.begun = now_on.any; now_on.ms = SONG_LATE_MS; now_on.plays_since = now; now_on.side = 0; now_on.side_at = now; }
     int plays = now_on.is.plays;
     now_on.is = *s;
     if (more) now_on.is.plays = plays;

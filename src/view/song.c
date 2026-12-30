@@ -43,20 +43,24 @@ static void learn(u32 title, u32 artist)               /* the way by which both 
   if (best == way) sure++; else { way = best; sure = 1; }
   if (sure == SURE) LOG("[song] names begin in way %d of %d", way, WAYS_ALL);      /* and not what it says: that is nobody's business */
 }
-static int read_song(song *s)                          /* 0: there is none now, or it cannot be read */
+/* What the iPhone does: 0 stopped, 1 plays, 2 paused, 3 and 4 it is wound. READ at 2E094 (requestStartAudioSource), where 1, 3 and 4 are one case */
+static int goes_on(u32 state) { return state == 1 || state == 3 || state == 4; }
+static int read_song(song *s, int *plays)              /* 0: there is none now, or it cannot be read; plays: the iPhone plays something, whatever is known of it */
 {
   u32 manager = 0, m[12], entry[6];
   u32 at = carplay_manager();
+  *plays = 0;
   if (!at || !carplay_read(at, &manager, 4) || !manager || !carplay_read(manager, m, sizeof m)) return 0;
   u32 store = m[STORE], which = m[WHICH / 4];
-  if (!store || which >= ENTRIES_MOST || !(((const u8 *)m)[FROM_PHONE])) return 0;
+  *plays = goes_on(m[PLAYS / 4]);
+  if (!store || which >= ENTRIES_MOST || (!((const u8 *)m)[FROM_PHONE] && !*plays)) return 0;
   if (!carplay_read(store + ENTRIES + EACH * which, entry, sizeof entry) || entry[KIND / 4] != IS_MUSIC) return 0;
   u32 title = entry[(TITLE + TEXT_AT) / 4], artist = entry[(ARTIST + TEXT_AT) / 4];
   if (sure < SURE) { learn(title, artist); if (sure < SURE) return 0; }
   memset(s, 0, sizeof *s);
   if (text_by(way, title, s->title) < 0) s->title[0] = 0;
   if (text_by(way, artist, s->artist) < 0) s->artist[0] = 0;
-  s->plays = m[PLAYS / 4] == 1;
+  s->plays = *plays;
   return s->title[0] || s->artist[0];
 }
 static void read_letters(void)
@@ -71,16 +75,28 @@ static void read_letters(void)
   if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
   if (!ok) LOGE("[song] the letters cannot be read, %u bytes", got);
 }
+/* DiPO.exe empties a song's place in the middle of it: when its picture does not come over whole (NotifyFileTransferGetSize, 2C074, and GetData, 2C450), or a state cannot be read (2AFF0). And its note that the sound is CarPlay's goes
+ * with each change of the source (2DF58). In a car the line was gone after some minutes, 29 December 2026. So the last song stays while the iPhone plays, until another one is there, and a little longer if it does not */
+enum { KEPT_MS = 8000 };
 void song_look(u32 now, int phone)                     /* on the thread of carplay.c, which alone reads in DiPO.exe's memory */
 {
   static u32 looked;
-  static int letters_read, was;
+  static int letters_read, was, kept, held;
+  static u32 lost_at;
+  static song last;
   song s;
+  int plays;
   if (now - looked < LOOK_MS) return;
   looked = now;
-  if (!look_is(LOOK_PLAYER) || !phone) { player_song(0, now); was = 0; return; }
+  if (!look_is(LOOK_PLAYER) || !phone) { player_song(0, now); was = kept = 0; return; }
   if (!letters_read) { letters_read = 1; read_letters(); }
-  int is = read_song(&s);
+  int is = read_song(&s, &plays);
+  if (is) { last = s; kept = 1; held = 0; }
+  else if (kept) {
+    if (!held || plays) lost_at = now;
+    if (!held) { held = 1; LOG("[song] its place is empty, and the iPhone %s: the last one stays", plays ? "plays" : "does not play"); }
+    if (now - lost_at < KEPT_MS) { s = last; s.plays = plays; is = 1; } else kept = 0;
+  }
   if (is != was) LOG("[song] %s", is ? "there is one" : "there is none now");
   was = is;
   player_song(is ? &s : 0, now);

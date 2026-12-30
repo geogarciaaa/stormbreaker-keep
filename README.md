@@ -45,6 +45,10 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.8.1** (on the branch `clean-look` only, no car has run it)
+- **Correction: the song line went away after some minutes.** The car's own program sometimes empties a song's place while it plays, for example when its cover does not arrive whole. The line now stays for as long as the iPhone plays.
+- **Correction: the time was 3 to 4 seconds behind.** The car hears of a new song late, so the count begins at 3 seconds. That is an estimate from one car.
+
 **0.8.0** (on the branch `clean-look` only, no car has run it)
 - **Correction: the driver map was lost with High resolution.** The video chip takes CarPlay and the map in one size only. When High resolution was turned on while the map was on, the map kept the smaller size, and the chip refused both. Now the map begins anew in the new size.
 - **Correction: the driver map did not come back after a short drive.** Turning the car off within a minute of the map's start was taken for a crash, so the next start left it off and went back to 15 pictures a second. Now that takes two in a row.
