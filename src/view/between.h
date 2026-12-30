@@ -13,6 +13,10 @@ typedef struct { unsigned seen, moved, lost, wide; } bet_sums;      /* pictures 
 void between_anew(void);                               /* another stream, another size: nothing is known */
 /* A new picture of the iPhone is on the display: dots, BET_W to a row, four bytes each, green in the second. was: how far it was moved when it was drawn; came: when it came, ms */
 void between_saw(const volatile unsigned *dots, bet_move was, unsigned came);
+void between_lean(int on);                              /* 1: half of the strips are looked at, for a processor that takes too long with all of them */
+/* why there is no movement to go by, for the page: 0 there is one */
+enum { BET_MOVES, BET_STILL, BET_LEARNS, BET_WIDE, BET_TURNS };
+int between_says(void);
 int between_moves(void);                               /* 1: the movement is known, and what stands still, too */
 bet_move between_shift(unsigned age);                   /* so far the map has moved since a picture came, `age` ms ago */
 int between_none(bet_move m);                          /* 1: that is no movement */

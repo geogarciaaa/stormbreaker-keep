@@ -30,7 +30,7 @@ static void check(const char *what, int ok) { checks++; if (!ok) fails++; printf
 enum { OURS = 0x10000, RING = 0x400000 };
 static inside there_is;
 static u8 ring_is[INSIDE_RING], room_is[1 << 20];
-volatile int gauge_state, gauge_shown, gauge_needs_whole, gauge_hidden, gauge_ask_now, carplay_size, carplay_live, carplay_w, carplay_h;
+volatile int gauge_state, gauge_shown, gauge_needs_whole, gauge_hidden, gauge_ask_now, carplay_size, carplay_live, carplay_w, carplay_h, carplay_high;
 static int gauge_on, begins, ends, puts_, marks[8], large, smooth, chips_refused, part_wide, night_is, mark_writes, removed, decoder_bad;
 int gauge_begin(void) { begins++; if (decoder_bad) return 0; gauge_on = 1; gauge_state = GAUGE_OFF; gauge_shown = 0; gauge_needs_whole = 0; return 1; }
 void gauge_end(void) { if (gauge_on) ends++; gauge_on = 0; }
@@ -157,7 +157,10 @@ int main(void)
   app(1, 0, 1); run(5000); check("the last start ended badly: nothing begins by itself", phase == OFF && !wanted);
   app(1, 0, 0); the_car.library = 0; run(20000); check("the car's library is not there yet: it waits", phase == OFF && wanted == MAP_TEST && !map_state); the_car.library = 0x100000; run(400); check("and begins when it is", phase == ON);
   app(1, 0, 0); the_car.library = 0; run(61000); check("it never comes: said after a minute", phase == OFF && !wanted && map_state == RESIZE_OTHER_CAR);
-  app(1, 0, 0); run(400); plug(); run(400); resize_gone(); check("DiPO.exe has ended: off, without a mark", phase == OFF && !wanted && !marks[1]);
+  app(1, 0, 0); run(400); plug(); run(400); check("the iPhone that connects next hears of the map", resize_placed());
+  for (int i = 0; i < 2; i++) { resize_gone(); check("DiPO.exe has ended: the map is kept on, and there is no mark", phase == OFF && wanted == MAP_TEST && !marks[1] && !resize_placed()); unplug(); run(3000); check("not at once", phase == OFF); run(6000); check("it begins with the new one", phase == ON && resize_placed()); plug(); run(400); }
+  resize_gone(); check("a third time it is off, without a mark", phase == OFF && !wanted && !marks[1] && resize_placed());
+  ended = 0; carplay_high = HIGH_ON; app(1, 0, 0); map_rate = RATE_FULL; run(400); check("with High resolution the processor has the map, and the usual number is asked for", want[MAP_TEST].map_width != FULL_W && map_told <= RATE_MOST && !dim_quick); carplay_high = HIGH_OFF;
   app(1, 0, 0); run(400); plug(); run(400); resize_end(); check("the app is closed in the first minute: no mark is left", !marks[1] && marks[0]);
   app(0, 0, 0); map_keep(1); run(400); check("the switch begins it", phase == ON && marks[0]); map_keep(0); plug(); run(400); check("switched off: this one goes on", map_state == MAP_SHOWS && !marks[0]); fail_with = GAUGE_NO_DECODER; run(400); check("but does not come back", phase == OFF);
   app(1, 0, 0); run(400); plug(); run(2000); gauge_shown = 0; fail_with = GAUGE_NO_DECODER; run(200); decoder_bad = 1; run(10000); check("the decoder cannot begin again: it ends", phase == OFF && map_state == GAUGE_NO_DECODER);

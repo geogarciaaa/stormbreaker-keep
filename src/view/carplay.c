@@ -372,7 +372,8 @@ static u32 usual_size[] = { FULL_W, FULL_H, 134, 153, 8, FPS_SAFE };      /* the
 /* More points on the same millimetres, which the renderer makes smaller again. The unit's decoder takes 80 to 1920 x 80 to 1080 (READ in its DecoderFilterH264.dll), and the renderer
  * wants multiples of 4: 940 x 1080 fills the place, 0.4 % out of shape. From kaamo5's Lysview. Seen in a car (0.1.16 to 0.1.19):
  * with 30 a second asked for 26 come and are shown while something is scrolled, as in the usual size. With 60 some 52 come and 28 are shown, and none piles up (0.1.20). */
-static u32 high_size[] = { HIGH_W, HIGH_H, 134, 153, 8, FPS_WANTED };
+/* Since 0.6.0 it is told as larger, too, as Mjolnir does since 0.1.26: an iPhone takes 2 or 3 pixels for a point, by how close they are, so that there is more room and smaller writing, and not only finer lines */
+static u32 high_size[] = { HIGH_W, HIGH_H, 177, 203, 8, FPS_WANTED };
 enum { SIZE_WORDS = sizeof unit_size / sizeof *unit_size };
 enum { AS_UNKNOWN = -1, AS_UNIT, AS_USUAL, AS_HIGH };
 static const u32 *size_as(int as) { return as == AS_HIGH ? high_size : as == AS_USUAL ? usual_size : unit_size; }
@@ -624,6 +625,7 @@ static int take(u32 no_after)                          /* no_after: see phone_to
 {
   said = is.status;
   if (unit->terms && word(STATUS) != said) return 1;
+  if (unit->terms) poke(ASK, &no, 1);                  /* the menu has said "CarPlay" while the iPhone was away: that question would go out with the next word, and get in the way of ours */
   int may = let_go(no_after);
   if (ending || word(STATUS) != said) return 1;        /* the menu has said something since: worker() begins anew */
   if (!may) return unit->terms && word(is.screen + 0x1C) == OWNER_FORCED;      /* 1: the camera, a call */
@@ -675,20 +677,40 @@ static int take_back(void)                             /* 0: DiPO.exe has not ta
   return wait_status(SAID_OTHER, SAID_CARPLAY) || word(STATUS) != SAID_CARPLAY;
 }
 
-static void lent_end(void)                             /* this page goes meanwhile: the menu's next word is to count as ever, and one that was passed over as well */
+/* This page goes meanwhile: the menu's next word is to count as ever, and one that was passed over as well. If the iPhone's session has ended, that has made the car the owner, though the camera is still there */
+static void lent_end(void)
 {
   if (!lent) return;
   lent = 0;
-  if (word(STATUS) != SAID_CARPLAY) return;
-  if (word(is.screen + 0x1C) != OWNER_FORCED) {        /* the iPhone's session has ended meanwhile, and that has made the car the owner; the camera is still there, unless the menu has said so */
-    if (!passed_over()) poke_word(STATUS, lent_word);
-    return;
-  }
+  u32 owner = word(is.screen + 0x1C);
+  if (word(STATUS) != SAID_CARPLAY || (owner != OWNER_FORCED && owner != OWNER_CAR)) return;
+  if (owner == OWNER_CAR && carplay_link != LINK_PHONE && !passed_over() && (calls || find_calls()) && !calls->data[0] && calls->data[1] == SAID_CARPLAY) return;      /* it is over: without an iPhone DiPO.exe leaves no mark, but the menu's last call is still to be seen */
   poke_word(STATUS, lent_word);
   Sleep(20);                                           /* the mark comes a moment after the word */
   int again = passed_over() && word(STATUS) == lent_word;
   LOG("[car] the menu's word is noted again: %u%s", lent_word, again ? "; it has said CarPlay since" : "");
   if (again) say(SAID_CARPLAY, lent_word);
+}
+
+/* An iPhone whose session ends during the camera or a call makes the car the owner of the screen, and may be back soon: it comes and goes some times within seconds (seen in a car), and the quiet connecting once more
+ * does it, too. The menu's word still says who is there, but nobody lends any more, and after it the car's own page comes. So the screen is noted as the camera's once more, already while the iPhone is away, as it
+ * may be back only a moment before the camera is over. Not at once, as DiPO.exe notes the owner some moments before the word. */
+static void still_on(u32 now)
+{
+  enum { SURE_MS = 100 };
+  static u32 since;
+  u32 at = is.screen + 0x1C, noted = word(STATUS);
+  if (carplay_link == LINK_CLOSED || is.status > SAID_CALL || is.owner != OWNER_CAR || !is.screen) { since = 0; return; }
+  if (!since) since = now | 1;
+  if ((int)(now - since) < SURE_MS || !poke_word(at, OWNER_FORCED)) return;
+  since = 0;
+  Sleep(20);
+  if (word(STATUS) != noted && word(STATUS) > SAID_CALL) {      /* over at the same moment */
+    if (word(at) == OWNER_FORCED) poke_word(at, OWNER_CAR);
+    return;
+  }
+  is.owner = word(at);
+  LOG("[car] the car is noted as the owner, but the menu still says %u: the camera or the call has the screen", is.status);
 }
 
 /* What has become of the loan, at each look. NOT: nothing new; LOOK: something, and all is to be looked at anew; OVER: the car has the screen, or whoever the menu named; DEAF: over, but DiPO.exe does not answer */
@@ -700,23 +722,37 @@ static int lent_goes(void)
   if (lent && is.status > SAID_CALL) {
     if (is.status == SAID_CARPLAY && is.owner == OWNER_FORCED && !take_back()) return ++rounds < ROUNDS ? LENT_LOOK : LENT_DEAF;
     lent = 0;
+    if (word(STATUS) == SAID_CARPLAY && word(is.screen + 0x1C) == OWNER_CAR) { poke_word(STATUS, SAID_OTHER); forced_now(); }      /* that is still our own note: "CarPlay" is to be news when the driver opens the car's own page */
     return LENT_OVER;
   }
   if (lent && word(STATUS) != SAID_CARPLAY) { lent = 0; return LENT_LOOK; }      /* the menu has said something else meanwhile, a call during the camera for one: it is looked at anew, and lent again before anything else */
   return LENT_NOT;
 }
-/* The app is open, with an iPhone, and CarPlay is not on show in it. The menu says "CarPlay" after the camera or a call all the same, also with no iPhone there (car logs), and with one that brings up the car's
- * own page, which ends this app: seen in a car three times, the last two on 29 December 2026. So the same is done as while CarPlay is on show; only nobody asks the phone afterwards. */
-static void page_stays(void)
+/* This app is open, with an iPhone, and does not show CarPlay: a message is to be read first, or it was stopped, or the home screen is there. The menu says "CarPlay" after the camera or a call all the same, and
+ * that brings up the car's own page, which ends this app within a second or so: seen in a car three times, the last two on 29 December 2026. So the same is done as while CarPlay is up; only nobody
+ * asks the phone afterwards. If the car's own page had the picture before the camera, or was about to get it, it is that page's, and nothing is done. */
+static int deaf;                                       /* DiPO.exe has not answered after the camera or a call: left alone until somebody else has the screen */
+static int by_the_unit;                                /* it has started the app itself, in the background */
+static int page_stays(u32 now)                         /* 1: all is to be looked at anew at once, before the menu's next word comes */
 {
-  static int deaf;                                     /* it is left alone until the camera or the call is over */
+  enum { ANSWERS_MS = 2000 };                          /* the car stays the owner until the iPhone has answered: the menu's "CarPlay" of longer ago is out of date */
+  static int theirs = -1;                              /* the car's own page has the picture, or had it when the camera came */
+  static u32 since;                                    /* the menu's "CarPlay" */
+  if (theirs < 0) theirs = by_the_unit;                /* the camera may be there already, over the car's own page */
+  if (is.status != SAID_CARPLAY) since = 0; else if (!since) since = now | 1;
   if (is.owner != OWNER_FORCED) deaf = 0;
-  if (carplay_link != LINK_PHONE) { lent_end(); return; }
-  if (deaf) return;
-  if (!lent && is.owner == OWNER_FORCED && is.status <= SAID_CALL) { LOG("[car] the camera or a call, while CarPlay is not on show here"); lend(); return; }
+  if (is.status > SAID_CALL && is.owner != OWNER_FORCED) theirs = since && (is.owner != OWNER_CAR || (int)(now - since) < ANSWERS_MS);
+  if (carplay_link != LINK_PHONE) { lent_end(); return 0; }
+  if (deaf || (theirs && !full && !lent)) return 0;    /* full: then it is this page that is there */
+  if (!lent && is.owner == OWNER_FORCED && is.status <= SAID_CALL) {
+    lend();
+    if (lent) LOG("[car] CarPlay is not on show here, and this page is to stay");
+    return 0;
+  }
   int how = lent_goes();
   if (how == LENT_OVER) LOG("[car] it is over, and this page stays: the menu says %u", is.status);
-  if (how == LENT_DEAF) { LOGE("[car] DiPO.exe does not answer: the car's own page may come"); lent = 0; deaf = 1; }
+  if (how == LENT_DEAF) { LOGE("[car] DiPO.exe does not answer: the car's own page may come"); lent_end(); deaf = 1; }
+  return how == LENT_LOOK;
 }
 
 static void give_back(void)
@@ -1481,9 +1517,19 @@ static void log_answers(void)
   LOG("[car] as the phone says: the screen %u, the sound %u. It was told: screen %u %u %u %u %u, sound %u %u %u %u %u; still to be told: %x", a[0], b[0], a[2], a[3], a[4], a[5], a[6], b[2], b[3], b[4], b[5], b[6], unsent);
 }
 
+/* The iPhone hears of the driver map only when it connects. If it was there before the app, as when all starts with the car, this one time that it is made to connect once more has to come after our code for the map is in place:
+ * else the map would wait for the cable. Not for ever: CarPlay comes first */
+static int all_told(void)
+{
+  enum { TOLD_MS = 12000 };
+  static u32 since;
+  if (resize_placed()) { since = 0; return 1; }
+  if (!since) { since = GetTickCount() | 1; LOG("[car] the iPhone is not made to connect once more before the map is there to be offered"); }
+  return (int)(GetTickCount() - since) > TOLD_MS;
+}
 static int rejoin_due(void)                            /* the iPhone has the unit's size and the next one would get ours, or it is silent; and nothing important is going on */
 {
-  return unit->rejoin && !lent && rejoins > 0 && !by_note && (carplay_size == 1 || since_then == SILENT) && !ending && is.status != SAID_CAMERA && !graph30_covered() && session_state() == RUNS && !in_a_call();
+  return unit->rejoin && !lent && rejoins > 0 && !by_note && (carplay_size == 1 || since_then == SILENT) && !ending && is.status != SAID_CAMERA && !graph30_covered() && session_state() == RUNS && !in_a_call() && all_told();
 }
 
 /* ---- the thread that does all this ---- */
@@ -1543,7 +1589,7 @@ static DWORD worker(void *unused)
     static int went;
     if (go != went) { went = go; looked = 0; }         /* the camera may have come since the last look, and then full view is left in another way, see below */
     if (ready && now - listed > 2000) { listed = now; programs(); }
-    if (now - looked >= (state || lent || !ready || resize_quick() ? 40u : 250u) || (ready && taken && is.owner == OWNER_PHONE && says_no())) {
+    if (now - looked >= (state || lent || is.status <= SAID_CALL || !ready || resize_quick() ? 40u : 250u) || (ready && taken && is.owner == OWNER_PHONE && says_no())) {
       looked = now;
       graph30_tidy();
       static u32 searched;
@@ -1576,17 +1622,18 @@ static DWORD worker(void *unused)
       }
     }
     if (!ready) continue;
+    if (direct_asked) direct_choose();
     resize_glance(count.pictures, count.keys);
     if (high_asked) high_choose();
-    if (direct_asked) direct_choose();
     if (is.session <= DIPO_ALONE) { if (since_then == UNPROVEN && wanted && full && pausing != FROM_OURS) pause_was(0); pausing = NO_PAUSE; since_then = FINE; by_note = AS_UNIT; if (is.session == DIPO_ALONE) awake(); }      /* unplugged: the next connection is a real one. Before anything came: the driver may not have wanted to wait any longer. That is no proof, and a pause can take it, but not `ours` */
     if (carplay_link != LINK_PHONE) phone_since = 0; else if (!phone_since) phone_since = now | 1;
     if (is.session == DIPO_STARTED && session_was != DIPO_STARTED) started_at = session_was >= 0 ? now | 1 : 0;
     session_was = (int)is.session;
     static int opened;
     if (!opened && carplay_link == LINK_PHONE) { opened = 1; open_ring(); }
+    if (unit->terms && looked == now) still_on(now);
     if (!state) {
-      if (unit->terms && looked == now) page_stays();
+      if (unit->terms && looked == now && page_stays(now)) { looked = 0; continue; }
       int early = !go && soon() && !careful && (is.status == SAID_OTHER || is.status == SAID_MEDIA) && is.owner == OWNER_CAR && !is.stream;
       if (!go) { if (carplay_live > 0) carplay_live = LIVE_NO; if (!early) continue; }
       if (carplay_link != LINK_PHONE) continue;
@@ -1638,7 +1685,7 @@ static DWORD worker(void *unused)
     if (unit->terms && looked == now) {
       int how = lent_goes();
       if (how) looked = 0;
-      if (how == LENT_DEAF) { LOGE("[car] given up: DiPO.exe does not answer"); wanted = 0; state = 0; end_live(LIVE_NO_ANSWER); }
+      if (how == LENT_DEAF) { LOGE("[car] given up: DiPO.exe does not answer"); wanted = 0; state = 0; end_live(LIVE_NO_ANSWER); deaf = 1; }
       if (how == LENT_OVER) { tries = 0; changed = GetTickCount() - (QUIET_MS - QUIET_OURS_MS); }
       if (how) continue;
     }
@@ -1846,7 +1893,7 @@ static DWORD fingers(void *unused)
   return 0;
 }
 
-void carplay_start(int opened) { graph30_check(); first_size(); map_first(careful); opened_at = opened ? GetTickCount() | 1 : 0; thread_start("carplay", worker, 0, 128 * 1024, 249); thread_start("fingers", fingers, 0, 0, 249); }
+void carplay_start(int opened, int unasked) { graph30_check(); first_size(); map_first(careful); by_the_unit = unasked; opened_at = opened ? GetTickCount() | 1 : 0; thread_start("carplay", worker, 0, 128 * 1024, 249); thread_start("fingers", fingers, 0, 0, 249); }
 void carplay_resize(void) { new_size = 1; }
 void carplay_choose_high(int on) { high_asked = on ? 1 : -1; }
 void carplay_show(int on)

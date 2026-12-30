@@ -40,7 +40,7 @@ extern "C" int ihu_main(void)
   wsprintfW(path, L"%s\\main.qml", qdir);
 
   choices_load();
-  carplay_start(0);                                                          /* before Qt, which takes up to ten seconds while the unit starts: the iPhone may connect meanwhile. 0: CarPlay does not open by itself here */
+  carplay_start(0, !args_opened(&args));                                                          /* before Qt, which takes up to ten seconds while the unit starts: the iPhone may connect meanwhile. 0: CarPlay does not open by itself here */
   dim_start();
 
   /* Qt objects live for the whole process: allocated generously, never freed */

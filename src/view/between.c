@@ -13,7 +13,24 @@ typedef unsigned char u8;
 typedef volatile unsigned dot;
 
 enum { STRIPS = 4, STRIP = 32, INNER = 16, SIDE = (STRIP - INNER) / 2, TOP = 16, ROWS = 352, UP = 14 };      /* so many strips, so wide; the middle of each is looked for, up to SIDE to the left and right, and up to UP up and down */
-static const int STRIP_AT[STRIPS] = { 112, 232, 376, 496 };
+static const int STRIP_AT[STRIPS] = { 112, 376, 232, 496 };      /* the first two are those of between_lean() */
+static int strips = STRIPS;
+void between_lean(int on) { strips = on ? STRIPS / 2 : STRIPS; between_anew(); }
+/* The display's memory has no cache in front of it: word by word each one is a journey of its own. Eight at once take little longer than one */
+static inline void eight(const dot *from, unsigned *to)
+{
+#ifdef __arm__
+  register const dot *f __asm__("r0") = from; register unsigned *t __asm__("r1") = to;
+  __asm__ volatile("ldmia r0!, {r2, r3, r4, r5}\n ldmia r0!, {r8, r9, r10, r12}\n stmia r1!, {r2, r3, r4, r5}\n stmia r1!, {r8, r9, r10, r12}" : "+r"(f), "+r"(t) : : "r2", "r3", "r4", "r5", "r8", "r9", "r10", "r12", "memory");
+#else
+  for (int i = 0; i < 8; i++) to[i] = from[i];
+#endif
+}
+static void greens(const dot *from, u8 *to, int n)     /* n: a multiple of 8 */
+{
+  unsigned w[8];
+  for (; n > 0; n -= 8, from += 8, to += 8) { eight(from, w); for (int i = 0; i < 8; i++) to[i] = (u8)(w[i] >> 8); }
+}
 enum { BLOCK = 16, ACROSS = BET_W / BLOCK, DOWN = BET_H / BLOCK, BAND = 2, BANDS = DOWN / BAND, STEP = 2, BAND_ROWS = BAND * BLOCK + STEP };      /* what stands still is looked for in squares, two rows of them at a time */
 enum { NOISE = 10, CAP = 24, LEAST_BLOCKS = 10, SURE_OF_100 = 62 };      /* NOISE: a change by more is one; CAP: one dot says no more than this; SURE: what is left of the difference once the map is moved */
 enum { SMOOTH = 6, MOST_AGE = 70, MOST_SHIFT = 12, GAP_MS = 250, LONE = 2, PASSES = 3 };      /* the movement is the mean of so many; no picture is moved on for longer, or farther; no picture for so long: it stood still; so often a block has to be found still */
@@ -69,20 +86,20 @@ static void read_strips(const dot *dots, const bet_move *m, u8 to[STRIPS][ROWS][
     int y = TOP + r, from = near((float)y + down_at(m, (float)y));
     from = from < 0 ? 0 : at_most(from, BET_H - 1);
     const dot *row = dots + from * BET_W;
-    for (int s = 0; s < STRIPS; s++) {
+    for (int s = 0; s < strips; s++) {
       int x = STRIP_AT[s] + near(side_at(m, (float)(STRIP_AT[s] + STRIP / 2), (float)y));
-      for (int i = 0; i < STRIP; i++) to[s][r][i] = (u8)(row[x + i] >> 8);
+      greens(row + x, to[s][r], STRIP);
     }
   }
 }
-static void read_band(const dot *dots, int b, u8 to[BAND_ROWS][BET_W]) { for (int r = 0; r < BAND_ROWS; r++) for (int c = 0; c < BET_W; c++) to[r][c] = (u8)(dots[at_most(b * BAND * BLOCK + r, BET_H - 1) * BET_W + c] >> 8); }
+static void read_band(const dot *dots, int b, u8 to[BAND_ROWS][BET_W]) { for (int r = 0; r < BAND_ROWS; r++) greens(dots + at_most(b * BAND * BLOCK + r, BET_H - 1) * BET_W, to[r], BET_W); }
 
 static unsigned char changed[STRIPS][(ROWS - 2 * UP) / BLOCK];      /* the pieces of the strips in which anything is different: the others say nothing about a movement */
 enum { PIECES = (ROWS - 2 * UP) / BLOCK };
 static int mark_changed(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS][STRIP])
 {
   int n = 0;
-  for (int s = 0; s < STRIPS; s++) for (int p = 0; p < PIECES; p++) {
+  for (int s = 0; s < strips; s++) for (int p = 0; p < PIECES; p++) {
     int is = 0;
     for (int r = UP + p * BLOCK; r < UP + (p + 1) * BLOCK && !is; r += 2) for (int i = SIDE; i < SIDE + INNER; i++) if (diff(a[s][r][i], b[s][r][i]) > NOISE) { is = 1; break; }
     changed[s][p] = (u8)is; n += is;
@@ -96,7 +113,7 @@ static int error_of(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS][ST
     float row = (float)(TOP + UP + p * BLOCK + half * BLOCK / 2 + BLOCK / 4);
     int y = near(down_at(m, row));
     if (y > UP || y < -UP) return 0x7FFFFFFF;
-    for (int s = 0; s < STRIPS; s++) {
+    for (int s = 0; s < strips; s++) {
       if (!changed[s][p]) continue;
       int x = near(side_at(m, (float)(STRIP_AT[s] + STRIP / 2), row));
       if (x > SIDE || x < -SIDE) return 0x7FFFFFFF;
@@ -118,7 +135,7 @@ enum { NOISE_OF_ALL = 600 };
 static int movement(const u8 a[STRIPS][ROWS][STRIP], const u8 b[STRIPS][ROWS][STRIP], bet_move *is)      /* from a to b. 1: it is sure; 0: there is none; -1: something else has happened */
 {
   enum { ANY = 0x7FFFFFFF, FINE = 2, ROUGH = 4 };
-  if (mark_changed(a, b) < LEAST_BLOCKS) { *is = (bet_move){ 0, 0, 0 }; return 0; }
+  if (mark_changed(a, b) < LEAST_BLOCKS * strips / STRIPS) { *is = (bet_move){ 0, 0, 0 }; return 0; }
   bet_move best = { 0, 0, 0 };
   int least = ANY, now = npast ? past[0].m.tilt : -1;
   for (int dy = -UP + 1; dy < UP; dy += 2) for (int dx = -SIDE + 2; dx < SIDE; dx += 2) { bet_move m = { 0, dx, dy * 16 }; int e = error_of(a, b, &m, ROUGH, least); if (e < least) { least = e; best = m; } }
@@ -230,6 +247,7 @@ static void find_boxes(void)
   for (int i = 0; i < n; i++) box[nbox++] = all[i];
 }
 
+static int turning;                                    /* how many of the last pictures had no single movement */
 static void keep_going(void) { have = 1; npast = 0; band_have = 0; }
 void between_saw(const dot *dots, bet_move drawn, unsigned came)
 {
@@ -241,6 +259,7 @@ void between_saw(const dot *dots, bet_move drawn, unsigned came)
   cur = !cur;
   if (!have || ms > GAP_MS || !ms) { keep_going(); return; }
   int how = movement((const u8 (*)[ROWS][STRIP])strip[!cur], (const u8 (*)[ROWS][STRIP])strip[cur], &is);
+  turning = how < 0 ? at_most(turning + 1, 8) : turning > 0 ? turning - 1 : 0;
   if (how < 0) { sums.lost++; keep_going(); return; }
   sums.moved += (unsigned)how;
   if (how > 0 && npast && past[0].m.tilt != is.tilt && !between_none(past[0].m)) npast = 0;      /* another view */
@@ -273,15 +292,18 @@ static bet_move sum_of(unsigned *ms)
   if (m.x * 96 < (m.y16 < 0 ? -m.y16 : m.y16) && m.x * 96 > -(m.y16 < 0 ? -m.y16 : m.y16)) m.x = 0;      /* less than a sixth of the way down: noise, on a map that turns with the car */
   return m;
 }
-int between_moves(void)
+int between_says(void)
 {
   unsigned ms;
   bet_move m = sum_of(&ms);
-  if (npast < 3 || covered < PASSES * BANDS || settled < BANDS || between_none(m)) return 0;
-  if (wide) { sums.wide++; return 0; }
-  if (!m.tilt) for (int i = 0; i < BANDS; i++) if (!known[i]) return 0;
-  return 1;
+  if (npast < 3) return turning > 2 ? BET_TURNS : BET_STILL;
+  if (between_none(m)) return BET_STILL;
+  if (covered < PASSES * BANDS || settled < BANDS) return BET_LEARNS;
+  if (wide) return BET_WIDE;
+  if (!m.tilt) for (int i = 0; i < BANDS; i++) if (!known[i]) return BET_LEARNS;
+  return BET_MOVES;
 }
+int between_moves(void) { int is = between_says(); sums.wide += is == BET_WIDE; return is == BET_MOVES; }
 static int part_of(int all, unsigned age, unsigned ms) { int v = all * (int)age, half = (int)ms / 2; return v < 0 ? -((-v + half) / (int)ms) : (v + half) / (int)ms; }
 static int within(int v, int most) { return v > most ? most : v < -most ? -most : v; }
 bet_move between_shift(unsigned age)

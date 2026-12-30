@@ -40,6 +40,7 @@ static DWORD stick_thread(void *unused)
   int n = 0, well = 0;
   (void)unused;
   box_step("the logs are to be saved on a stick");
+  wireless_look();
   log_sync();
   if (!find_stick(folder)) { stick_state = STICK_NONE; return 0; }
   u8 *room = ihu_alloc(PIECE);
@@ -63,6 +64,8 @@ static DWORD stick_thread(void *unused)
     well += copy_one(from, to, room);
   }
   wsprintfW(from, L"%sbox.log", g_data); wsprintfW(to, L"%s\\box.log", folder);
+  if (GetFileAttributesW(from) != INVALID_FILE_ATTRIBUTES) copy_one(from, to, room);
+  wsprintfW(from, L"%sout\\start.log", g_data); wsprintfW(to, L"%s\\start.log", folder);
   if (GetFileAttributesW(from) != INVALID_FILE_ATTRIBUTES) copy_one(from, to, room);
   LocalFree(room);
   LOG("[stick] %d of %d logs are on the stick", well, n);

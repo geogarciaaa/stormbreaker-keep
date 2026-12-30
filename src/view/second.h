@@ -24,6 +24,8 @@ void second_check(const soft_picture *p, unsigned number);      /* our own drawi
 int second_new(void);                                  /* RUNS: there is a picture that has not been drawn */
 int second_moved(void);                                /* RUNS: the map has moved on since the last picture, so that one is to be drawn again, moved */
 int second_soon(void);                                 /* and that may be so again in a moment */
+int second_own(void);                                  /* why there are none, OWN_ */
+enum { OWN_NOT, OWN_GO, OWN_STILL, OWN_LEARNS, OWN_WIDE, OWN_TURNS, OWN_SLOW, OWN_REFUSED, OWN_SOLID };      /* NOT: not asked for, or the chips do not draw */
 unsigned second_made(void);                            /* pictures of our own so far */
 int second_draw(u32 *came);                            /* gives DRAW_ */
 int second_stalls(void);                               /* RUNS: many pictures went in, and none was drawn */

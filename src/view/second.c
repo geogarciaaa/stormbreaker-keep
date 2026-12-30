@@ -27,7 +27,7 @@ static const u32 ORDERS[] = { 0xC, 0xF };              /* of the bytes: the rend
 static volatile int wanted, refused, trial, looked;    /* trial: a mark is on the disk */
 static volatile u32 trial_since;
 static u32 cut[4];
-static struct { int state, proofs; bet_move at; u32 made; } own;      /* state: 0 not looked yet, 1 may, -1 not in this version, -2 not in this run; at: how far the last picture was moved */
+static struct { int state, proofs, lean; bet_move at; u32 made; } own;      /* state: 0 not looked yet, 1 may, -1 not in this version, -2 not in this run; at: how far the last picture was moved */
 static HANDLE tell;
 static struct {
   int state, feeding, solid, proven;
@@ -113,7 +113,7 @@ unsigned second_give(const u8 *sets, u32 nsets, const u8 *p, u32 n, int is_whole
 
 /* ---- pictures of our own between those of the iPhone, see between.c. Only with the highest speed, and only while the scaler draws ---- */
 #define MADE_REFUSED L"made-no-" APP_VERSION
-enum { PROOFS = 6, PROOF_DOTS = 900, PROOF_NEAR = 12, PROOF_LEAST = 24, PROOF_BESIDE = 4, LOOKS_JUDGED = 40, LOOK_MOST_MS = 14 };      /* so many of them are compared with what was on the display before, at so many places */
+enum { PROOFS = 6, PROOF_DOTS = 900, PROOF_NEAR = 12, PROOF_LEAST = 24, PROOF_BESIDE = 4, LOOKS_JUDGED = 40, LOOK_LEAN_MS = 12, LOOK_MOST_MS = 18 };      /* so many of them are compared with what was on the display before, at so many places */
 static int may_make(void)
 {
   if (!own.state) own.state = is_there(MADE_REFUSED) ? -1 : 1;
@@ -280,6 +280,7 @@ int second_draw(u32 *came)
     u32 t = GetTickCount();
     const volatile u32 *dots = may_make() ? dim_live_dots(0) : 0;
     if (dots) { between_saw((const volatile unsigned *)dots, d.at, came_of(is.seen)); sum.look += GetTickCount() - t; sum.looks++; }
+    if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_LEAN_MS && !own.lean) { LOG("[second] looking at a picture takes %u ms: from now on at half of it", sum.look / sum.looks); own.lean = 1; between_lean(1); sum.look = sum.looks = 0; }
     if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_MOST_MS) { LOGE("[second] looking at a picture takes %u ms: too long here, so there are no pictures of our own in this run", sum.look / sum.looks); own.state = -2; }
   }
   *came = again ? GetTickCount() : came_of(is.seen);
@@ -296,7 +297,14 @@ void second_log(void)
 {
   if (sum.given || sum.drawn) LOG("[second] %u pictures went into the unit's decoder, %u were drawn by its scaler, %u ms each, at most %u; %u times it could not be had, %u pictures were replaced meanwhile", sum.given, sum.drawn, sum.drawn ? sum.ms / sum.drawn : 0, sum.most, sum.not_now, sum.replaced);
   bet_sums b = between_sums();
+  if (dim_quick) LOG("[made] pictures of our own: state %d (1 on, 2 the map stands still, 3 it learns, 4 too much stands still, 5 the map turns, 6 this unit is too slow, 7 they were wrong, 8 the fourth bytes)%s", second_own(), own.lean ? ", with half of the strips" : "");
   if (sum.looks) LOG("[made] %u of those were our own, the last one moved by %d,%d with tilt %d; of %u of the iPhone's %u had a movement that was sure, %u had none that explains them; much of it stood still %u times; looking at one took %u ms", sum.made, own.at.x, own.at.y16 / 16, own.at.tilt, b.seen, b.moved, b.lost, b.wide, sum.look / sum.looks);
   memset(&sum, 0, sizeof sum);
 }
 unsigned second_made(void) { return own.made; }
+int second_own(void)
+{
+  static const int SAYS[] = { [BET_MOVES] = OWN_GO, [BET_STILL] = OWN_STILL, [BET_LEARNS] = OWN_LEARNS, [BET_WIDE] = OWN_WIDE, [BET_TURNS] = OWN_TURNS };
+  if (is.state != SECOND_RUNS || !dim_quick) return OWN_NOT;
+  return own.state == -1 ? OWN_REFUSED : own.state == -2 ? OWN_SLOW : is.solid ? OWN_SOLID : SAYS[between_says()];
+}

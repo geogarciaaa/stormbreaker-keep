@@ -62,6 +62,7 @@ static int mode;                                       /* the one that is on, or
 volatile int map_keeps;                                /* "Keep driver display on": it begins with the app, and comes back by itself */
 static keeping keeps;
 static int risky, proven;                              /* KEEP_TRY is on the disk: the map has only just begun; proven: the display has gone well for RISK_MS since the last failure */
+static int alone_least, ended;                          /* it waits for at least so many ms; ended: how often DiPO.exe has ended with the map on, see resize_gone() */
 static u32 risky_since, alone_since;                   /* alone_since: 0, or since when the test waits to begin by itself, with the app */
 enum { RISK_MS = 60000, ALONE_MS = 60000 };            /* ALONE: so long the car may take to load its library when it has just been started */
 #define RATE_20  L"map-20"                            /* the choice of rate.h; neither file: the usual one */
@@ -380,7 +381,8 @@ static void begin(u32 t)
   phase = ON; say(RESIZE_WAITS); night_there = NIGHTS;
   if (mode == MAP_TEST) size_map();
   own_icon(&want[mode]);
-  want[mode].dock = mode == PINCH_MODE ? DOCK_BY_IPHONE : (u32)look_is(LOOK_DOCK); want[mode].fingers_on = mode == PINCH_MODE || look_is(LOOK_FINGERS);
+  want[mode].dock = mode == PINCH_MODE || carplay_high == HIGH_ON ? DOCK_BY_IPHONE :      /* its place is told in dots of the usual size */
+    (u32)look_is(LOOK_DOCK); want[mode].fingers_on = mode == PINCH_MODE || look_is(LOOK_FINGERS);
   if (want[mode].fingers_on) LOG("[touch] the iPhone is to hear of two fingers");
   if (mode == MAP_TEST) want[mode].resize_on = want[mode].dock != DOCK_BY_IPHONE;      /* the dock's place is told with the two areas for the size. Without a wish for it the iPhone hears nothing of them, as in 0.1.9; with one, CarPlay stays in the full one */
   if (want[mode].dock) LOG("[resize] CarPlay's dock is to be %s", want[mode].dock == DOCK_BELOW ? "at the bottom" : "at the driver's side");
@@ -397,11 +399,13 @@ static int failure(int is)                             /* what the page says abo
     default: return RESIZE_NO_ROOM;                    /* no memory; not whole; crooked */
   }
 }
+static int placed;                                     /* our code is where the iPhone's next connection finds it */
 static void put_in_place(u32 t)
 {
   outside o = windows();
   int is = still30(&o, car.library, there);
-  if (is == 1 || (!is && !first)) { trouble_since = 0; return; }
+  if (is == 1 || (!is && !first)) { trouble_since = 0; placed = is == 1; return; }
+  placed = 0;
   if (!carplay_size) {                                 /* install30 would not refuse: the small area fits into the unit's own size as well */
     if (!small_since) small_since = t | 1;
     if ((int)(t - small_since) < SIZE_MS) return;
@@ -415,7 +419,7 @@ static void put_in_place(u32 t)
   is = install30(&o, car.library, &want[mode], &there, work_room);
   first = 0;
   if (is == IN_NOT_YET) return;
-  if (is == IN_PLACE) { LOG("[resize] our code is at %x%s, and the server leads there", there, there == before ? " as before" : ""); trouble_since = 0; return; }
+  if (is == IN_PLACE) { placed = 1; LOG("[resize] our code is at %x%s, and the server leads there", there, there == before ? " as before" : ""); trouble_since = 0; return; }
   if (!trouble_since) { trouble_since = t | 1; LOG("[resize] it cannot be put in place yet: %d", is); }
   if ((is == IN_NO_ACCESS || is == IN_SOMEONE_ELSE || is == IN_BAD_WISH) && (int)(t - trouble_since) < TROUBLE_MS) return;
   LOGE("[resize] our code cannot be put in place: %d", is);
@@ -600,14 +604,15 @@ static u32 look_told;                                  /* which of the owner's c
 static int no_wide;                     /* no map has come from an iPhone that was told of the large picture, or of so many: the next test asks in another way */
 static void size_map(void)
 {
-  int quarters = look_is(LOOK_LARGE) ? 3 : 4, wide = !no_wide && second_may();      /* 3: of the dots each way, see smooth.c */
+  int quarters = look_is(LOOK_LARGE) ? 3 : 4, wide = !no_wide && second_may() && carplay_high != HIGH_ON;      /* 3: of the dots each way, see smooth.c */
   u32 w = (u32)(MAP_W * quarters / 4), h = (u32)(MAP_H * quarters / 4), x = wide ? MAP_MIDDLE_X - w / 2 : 0, y = wide ? MAP_MIDDLE_Y - h / 2 : 0;
   const u32 area[4] = { x, y, w, h }, safe[4] = { x + (u32)(MAP_X * quarters / 4), y + (u32)(MAP_Y * quarters / 4), (u32)(MAP_SEEN_W * quarters / 4), (u32)(MAP_SEEN_H * quarters / 4) }, none[4] = { 0 };
   wishes *to = &want[MAP_TEST];
   memcpy(to->map_area, area, sizeof area); memcpy(to->map_safe, safe, sizeof safe);
   to->map_width = wide ? FULL_W : w; to->map_height = wide ? FULL_H : h;
   to->map_wide_mm = wide ? (MAP_WIDE_MM * FULL_W + w / 2) / w : MAP_WIDE_MM; to->map_high_mm = wide ? (MAP_HIGH_MM * FULL_H + h / 2) / h : MAP_HIGH_MM;      /* as many dots in a millimetre as before */
-  rate_now = wide || map_rate <= RATE_MOST ? map_rate : RATE_USUAL; strikes = 0;      /* not in between: an iPhone hears it when it connects, and one that was told of another number is not taken for ours */
+  rate_now = wide || map_rate <= RATE_MOST ? map_rate : RATE_USUAL;      /* the unit's decoder has one size for both videos, and no time for two of the finer one: so with High resolution the processor has the map */
+  strikes = 0;      /* not in between: an iPhone hears it when it connects, and one that was told of another number is not taken for ours */
   to->map_fps = !wide && ask_known ? MAP_FPS_KNOWN : (u32)rate_now;
   map_told = (int)to->map_fps; map_now = map_best = map_chips = map_made = 0; dim_quick = wide && rate_now >= RATE_FULL;
   LOG("[map] the iPhone is to send %u x %u, %u a second, and to draw in %u,%u %ux%u of it", to->map_width, to->map_height, to->map_fps, x, y, w, h);
@@ -871,7 +876,7 @@ void resize_look(const resize_car *c)
     foreign = there && !same30(&o, car.library, there);
     if (there) { LOGE("[resize] an earlier run has left its code in use, at %x%s: it is taken out", there, foreign ? ", of another version" : ""); leave(RESIZE_OFF, t); }
   }
-  if (alone_since && (car.library || t - alone_since >= ALONE_MS)) alone_since = 0;
+  if (alone_since && (int)(t - alone_since) >= alone_least && (car.library || t - alone_since >= ALONE_MS)) { alone_since = 0; alone_least = 0; }
   if (phase == OFF && wanted && !alone_since) begin(t);
   if (phase == ON && wanted != mode) {
     if (mode == MAP_TEST && map.pictures) log_map(t, "at the end");
@@ -892,6 +897,7 @@ void resize_glance(u32 pictures, u32 keys)
 }
 int resize_stuck(void) { int is = begin_anew && phase == ON; begin_anew = 0; return is; }
 int resize_quick(void) { return wanted || phase != OFF; }
+int resize_placed(void) { return phase == OFF ? !wanted : phase != ON || placed; }
 int resize_due(void) { return !checked || resize_quick(); }
 void resize_gone(void)
 {
@@ -900,7 +906,11 @@ void resize_gone(void)
   if (resize_quick()) { LOG("[resize] DiPO.exe has ended, and our code with it"); say(RESIZE_CAR_ENDED); }
   gauge_end(); second_end();
   if (look_is(LOOK_FINGERS)) look_choose(LOOK_FINGERS, 0);
-  resize_both = 0; phase = OFF; wanted = NO_TEST; checked = 0; tile_area = NO_AREA; pinch = 0;                /* `there` is looked for anew in the next one */
+  /* "Keep driver map on": the unit starts its CarPlay program anew, and the map goes on with that one. Not again and again, as it may be the map that ends it */
+  enum { ANEW_MOST = 2, ANEW_MS = 6000 };
+  int goes_on = map_keeps && wanted == MAP_TEST && ended < ANEW_MOST;
+  if (goes_on) { ended++; alone_least = ANEW_MS; alone_since = GetTickCount() | 1; LOG("[keep] the map goes on when it is there again, %d of %d", ended, ANEW_MOST); }
+  resize_both = 0; phase = OFF; wanted = goes_on ? MAP_TEST : NO_TEST; checked = 0; placed = 0; tile_area = NO_AREA; pinch = 0;                /* `there` is looked for anew in the next one */
 }
 void resize_end(void)
 {

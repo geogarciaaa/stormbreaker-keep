@@ -44,6 +44,7 @@ def write_manifest(c, out):
          "EnableMaximizedTile     = %s" % c.get("MaximizedTile", "1"),
          'LegacyName              = "%s"' % name]
     L += ['ServiceProcessName%d\t\t= "%s"' % (i, c["ServiceProcess%d" % i]) for i in range(1, 5) if "ServiceProcess%d" % i in c]
+    if "SleepingService" in c: L.append(';erviceProcessName1 = "%s"' % c["SleepingService"])      # a comment, until the app changes its first letter: view/boot.c
     L.append("")
     for lang in NAME_LANGS:
         L += ["[ApplicationName%s]" % lang, 'ApplicationName                       = "%s"' % name]

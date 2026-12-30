@@ -71,7 +71,13 @@ def program():
     colours = os.path.join(view, "convert.c")
     c = compile_all(tc.cc, flags, [s for s in sources if s != colours], objdir) + compile_all(tc.cc, flags + [VECTOR], [colours], objdir) + decoder(tc, flags)
     cxx = compile_all(tc.cxx, flags + tc.cxxflags, sorted(glob.glob(view + "/*.cpp")), objdir)
-    return tc.link(CONF["ViewProcess"], c + cxx, ["coredll", "qt"])
+    exe = tc.link(CONF["ViewProcess"], c + cxx, ["coredll", "qt"])
+    # what the unit starts by itself, once "Open with the car" is on: start/, and the switch's own file
+    sdir = os.path.join(OUT, "start"); shutil.rmtree(sdir, ignore_errors=True); os.makedirs(sdir)
+    tc.cxx_imports("qtcore", os.path.join(HERE, "start", "qtcore.imports"))
+    small = [f for f in flags if f != "-DEMULATED"] + ["-DNORDLYS_START"]
+    objs = compile_all(tc.cc, small, [os.path.join(HERE, "start", n) for n in ("service.c", "open.c", "camera.c")] + [os.path.join(view, n) for n in ("boot.c", "util.c")], sdir) + compile_all(tc.cxx, small + tc.cxxflags, [os.path.join(HERE, "start", "main.cpp")], sdir)
+    return exe, tc.link("NordlysStart.exe", objs, ["coredll", "qtcore"])
 
 
 def rounded(corners, steps=14):
@@ -211,7 +217,7 @@ def glow(which=0, w=240, h=120, round_=24):
 
 
 def package():
-    exe = program()
+    exe, starter = program()
     shutil.rmtree(PKG, ignore_errors=True)
     shutil.copytree(os.path.join(HERE, "qml"), os.path.join(PKG, "qml"))
     for name, side, share in (("app_pane", 84, 0.68), ("icon", 84, 0.68), ("mini", 80, 0.8), ("tile_icon", 176, 0.8)):
@@ -224,6 +230,7 @@ def package():
     with open(os.path.join(PKG, "driver.bin"), "wb") as f: f.write(driver_picture().tobytes())
     for name in ("chip-main.bin", "chip-map.bin", "chip-both.bin"): shutil.copy(os.path.join(HERE, "tests", "data", name), PKG)      # the clips of the test with the unit's own decoder: tests/data/make_chip.py
     shutil.copy(exe, PKG)
+    shutil.copy(starter, PKG)
     os.makedirs(os.path.join(PKG, "licenses"))
     shutil.copy(os.path.join(HERE, "LICENSE"), os.path.join(PKG, "licenses", "GPL-2.0.txt"))
     shutil.copy(os.path.join(HERE, "ihu", "openihu", "LICENSE"), os.path.join(PKG, "licenses", "openihu.txt"))

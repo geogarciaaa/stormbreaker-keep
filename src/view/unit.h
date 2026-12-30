@@ -108,7 +108,7 @@ extern volatile int carplay_unseen;                    /* 1: there is a picture,
 extern volatile int carplay_covered;                   /* 1: the camera or a call has the screen, also after a start that ended badly */
 extern volatile int carplay_x, carplay_y, carplay_w, carplay_h;      /* where the picture is. carplay_w 0: there is none */
 int carplay_tell(char *to, int cap);                   /* one line about this unit and how reconnects have gone */
-void carplay_start(int opened);                        /* 1: somebody has opened the app, so that full view comes in some seconds */
+void carplay_start(int opened, int unasked);                        /* 1: somebody has opened the app, so that full view comes in some seconds */
 void carplay_resize(void);                             /* the full size, for the next iPhone that connects; carplay_start does it too */
 void carplay_show(int on);                             /* SHOW_: it is shown whenever the app is in full view, until SHOW_NOT or until it fails */
 void carplay_full(int on);                             /* whether the app has a place where CarPlay may be: full view, or the open tile on the home screen */
@@ -137,6 +137,7 @@ typedef struct {
   u32 pictures, keys;                                  /* how many of CarPlay's own pictures have come in this stream, and how many of them were whole */
 } resize_car;
 int resize_due(void);                                  /* resize_look has something to do */
+int resize_placed(void);                               /* 1: an iPhone that connects now hears of all that is wanted, or nothing is */
 int resize_quick(void);                                /* and wants to do it often */
 void resize_look(const resize_car *c);                 /* on the thread of carplay.c, like the next two */
 void resize_glance(u32 pictures, u32 keys);            /* between two of these, whenever carplay.c goes round: right after a change it looks closer. The two are as in resize_car */
@@ -249,6 +250,7 @@ void gauge_close(void);                                /* before the app ends; t
 /* ---- stick.c: the logs to a USB stick ---- */
 enum { STICK_FAILED = -2, STICK_NONE, STICK_NOTHING, STICK_SAVING, STICK_SAVED };
 extern volatile int stick_state;
+void wireless_look(void);                              /* wireless.c: what this unit has that CarPlay without a cable would need, for the log */
 void stick_save(void);
 /* ---- video.c ---- */
 extern volatile int video_failed;                      /* 1: the decoder cannot be had */

@@ -23,7 +23,10 @@ RESIZE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resize_storie
 DIM = os.path.join(os.path.dirname(RESIZE), "dim_stories.py")                                   # and of the test picture on the driver display
 GAUGE = os.path.join(os.path.dirname(RESIZE), "gauge_stories.py")                               # and of the iPhone's map there, which needs both
 CHIP = os.path.join(os.path.dirname(RESIZE), "chip_stories.py")                                 # and of the test with the unit's own decoder
-STORIES += [s + "@3.0" for at, name in ((RESIZE, "resize"), (DIM, "dim"), (GAUGE, "gauge"), (CHIP, "chip")) for s in re.findall(r"^def (%s\w*)\(\):" % name, open(at).read(), re.M)]
+STAY = os.path.join(os.path.dirname(RESIZE), "stay_stories.py")                                 # and of the camera and calls, and whose page is there after them
+STORIES += [s + "@3.0" for s in re.findall(r"^def ((?:stays|theirs|camera)\w*)\((?:\w+=[^()]*)?\):", open(STAY).read(), re.M) if s + "@3.0" not in STORIES]
+BOOT = os.path.join(os.path.dirname(RESIZE), "boot_stories.py")                                 # and of "Open with the car"
+STORIES += [s + "@3.0" for at, name in ((BOOT, "starter"), (BOOT, "boot"), (RESIZE, "resize"), (DIM, "dim"), (GAUGE, "gauge"), (CHIP, "chip")) for s in re.findall(r"^def (%s\w*)\(\):" % name, open(at).read(), re.M)]
 if len(sys.argv) < 2 or sys.argv[1] not in STORIES:
     with ThreadPoolExecutor(min(len(STORIES), os.cpu_count() or 1)) as pool:       # each story is a program of its own
         done = list(pool.map(lambda s: subprocess.run([sys.executable, __file__, s] + sys.argv[1:], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT), STORIES))
@@ -38,7 +41,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "build", "pkg")
 UNIT = os.path.join(ROOT, "build", "test", sys.argv[1])
 HOME = "\\HDD3\\Qt\\0x000000EC\\"
-EXE = "Nordlys.exe"
+EXE = "NordlysStart.exe" if STORY.startswith("starter") else "Nordlys.exe"      # what the unit starts by itself, start/: boot_stories.py
 STUBS, HEAP, HEAP_SIZE, STACKS, STACK, BACK, SHARED = 0x70000000, 0x20000000, 0x08000000, 0x60000000, 0x100000, 0x700FFF00, 0x58000000
 R = [UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3]
 NEVER = float("inf")
@@ -192,7 +195,7 @@ props, links, timers, drawn, updates, tiles, frames_seen = {}, {}, {}, {}, 0, []
 no_file, at_once, flushed = [], set(), set()           # names that cannot be written; those that were opened to be written at once, and those that were flushed
 layout = (0, 0, 0, 0, 0, 0, 0)
 running, free_mb = ["nk.exe", "QtArbiter.exe", "DiPO.exe", EXE], 2000
-MAY_WRITE = re.compile(r"\\HDD3\\homebrew|\\HDD3\\Qt\\0x000000EC\\(data|app\\log\.txt)|\\UH2\\lysview\\", re.I)
+MAY_WRITE = re.compile(r"\\HDD3\\homebrew|\\HDD3\\Qt\\0x000000EC\\(data|app\\log\.txt|app\\ManifestFile\.ini)|\\UH2\\lysview\\", re.I)
 
 
 class Decoder:
@@ -366,7 +369,7 @@ def on_call(_uc, at, _size, _):
         a, size = arg(1), arg(3); assert files[arg(0)] == "DiPO.exe"
         assert a >= (0xB8000 if MODEL else 0xC0000) and not any(at <= a < at + 0x400 for at in (Car.STOP, Car.START)), "it writes into the code: %x" % a
         if Car.before_write: Car.before_write(a, uc.mem_read(arg(2), size))
-        if Car.lives and STORY != "refused": Car.mem[a:a + size] = uc.mem_read(arg(2), size); Car.written.append((a, size)); w32(arg(4), size); r = 1
+        if Car.lives and STORY != "refused" and not Car.denies: Car.mem[a:a + size] = uc.mem_read(arg(2), size); Car.written.append((a, size)); w32(arg(4), size); r = 1
         if Car.crossed and a == Car.KEY and Car.get(a) != Car.BUTTON:                                   # the menu says something right now: it does not ask for the lock
             Car.crossed = False; w32(Car.QUEUE + 20, 0, Car.get(Car.STATUS)); w32(Car.QUEUE + 8, 8, 0, 1); Car.woken = Car.signalled = True
             soon_done.append((now + 40, lambda: (w32(Car.QUEUE + 16, 0), setattr(Car, "signalled", True), setattr(Car, "woken", True))))      # it has its answer
@@ -527,6 +530,7 @@ class Car:
     shared = {"UI_FUNCDB_SHAREDINFO_MEMORY": SHARED, "UI_FUNCDB_QUEUE_FUNCTION_07": SHARED + 0x8000, "DIPOQUEUEMEM": SHARED + 0x20000}
     LISTED, QUEUE, DATA = SHARED + 4, SHARED + 0x8000, SHARED + 0x20000
 
+    denies = False                                                                   # nothing can be written into DiPO.exe
     def get(a): return struct.unpack_from("<I", Car.mem, a)[0]
     def put(a, *v): struct.pack_into("<%dI" % len(v), Car.mem, a, *v)
 
@@ -2283,7 +2287,7 @@ def dueahead():
     Car.write = write; check("each picture has its times", Graph.get(Graph.WAY + 4) >= Graph.get(3) - 3, (Graph.get(Graph.WAY + 4), Graph.get(3)))
 
 
-HIGH = (940, 1080, 134, 153)
+HIGH = (940, 1080, 177, 203)
 hmarks = lambda: " ".join(n for n in ("high", "high-ok", "high-try") if os.path.exists(real(HOME + "data\\" + n)))
 joined = lambda: tuple(Graph.get(i) for i in range(10, 16))                    # w, h, the first column, how many, the place
 def high_up(ms=9000): return until(lambda: now_is("live", "size", "high") == (2, 2, 1) and joined() == (940, 1080, 0, 940, 748, 856), ms)
@@ -2921,6 +2925,8 @@ def refused():
     Car.connect(); advance(700); press(2, 1); advance(3000); check("not by Show CarPlay either", not Car.says and props["live"] == 0)
 
 
+exec(compile(open(STAY).read(), STAY, "exec"))
+if STORY.startswith(("starter", "boot")): exec(compile(open(BOOT).read(), BOOT, "exec"))
 if STORY.startswith(("resize", "gauge")) or STORY == "dimresize": exec(compile(open(RESIZE).read(), RESIZE, "exec"))
 if STORY.startswith(("dim", "gauge")): exec(compile(open(DIM).read(), DIM, "exec"))
 if STORY.startswith("gauge"): exec(compile(open(GAUGE).read(), GAUGE, "exec"))

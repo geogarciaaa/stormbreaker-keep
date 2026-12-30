@@ -1,0 +1,4 @@
+# What NordlysStart.exe takes from the unit's Qt (MSVC-mangled)
+@dll Qt5Core.dll
+??0QCoreApplication@@QAA@AAHPAPADH@Z
+?exec@QCoreApplication@@SAHXZ

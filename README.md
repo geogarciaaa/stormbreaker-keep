@@ -13,8 +13,11 @@ Nordlys (Norwegian for *northern lights*, called Storm Keep before 0.2.0) is a c
 |---|---|---|
 | CarPlay in full view | 748 × 856 pixels, not the car's 748 × 480 | Yes |
 | Driver map | Maps from your iPhone between the gauges | Yes |
-| Start map with the car | The map starts with the app, and comes back by itself if it stops | Not confirmed |
-| Map speed | 15, 20 or 25 pictures a second. It goes down one step if the head unit cannot keep up | Not confirmed |
+| Keep driver map on | The map starts with the app, and comes back by itself if it stops. Called "Start map with the car" before 0.6.0 | Not confirmed |
+| Open with the car | Since 0.6.0. The head unit opens Nordlys about 75 seconds after you start the car, with CarPlay and the driver map. Off at first | Not yet on a 3.0. The same way works in another app on a 3.2 |
+| Settings are kept | View, arrival time, compass, icon bar and light or dark stay as you left them after a restart. Since 0.4.0 | Not confirmed |
+| High resolution | Since 0.6.0. CarPlay sends 940 × 1080 pixels, with smaller writing and more room, as in Mjolnir. The driver map then runs at 15 a second | Not here. Yes in the Mjolnir author's car |
+| Map speed | 15 to 25 by the processor, 30 and 60 by the video chip | **31 a second seen** with 0.4.0 at 60: all that the iPhone sent |
 | Smoother CarPlay | Called Solvind here: the "Odinforce" drawing of Mjolnir. It is off at first | Not confirmed here. In the Mjolnir author's car: about 55 pictures a second while scrolling, not 30 |
 | Size button | Your iPhone's own two-arrow button for a smaller or larger CarPlay. It cannot be on together with the driver map | Yes |
 | Live numbers | The page shows how many pictures a second the map and CarPlay really get | Not yet |
@@ -39,6 +42,15 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 **Map speed** and **Large text** count from the next time that you turn the driver map on *and* connect the iPhone again. **Smoother CarPlay** counts from the next time that you open CarPlay.
 
 ## What was changed
+
+**0.6.0** (on the branch `auto-start` only, no car has run it)
+- **Open with the car**, on the page **More**. The head unit starts a small program, `NordlysStart.exe`, which asks it to open Nordlys once the home screen is up, never over the reversing camera or a call. The way is klusekP's (SensusCarPlay) and aaayd's (SPAppstore). It is careful: that program first takes itself off the list and comes back on it only when Nordlys has really opened. After two bad starts it turns itself off. A file on a USB stick with a name that begins with `Nordlys-off` turns it off as well.
+- An iPhone that was connected before Nordlys opened gets the driver map without its cable being pulled, if it takes the reconnection.
+- The driver map goes on after the car's own CarPlay program has restarted.
+- **High resolution**, as in Mjolnir 0.1.26 and newer.
+- **Extra pictures at 60**: looking at each picture takes much less time, a slow unit looks at half of it instead of giving up, and the page says why there are no extra ones just now.
+- The reversing camera correction of Stormbreaker 0.1.14.
+- **Wireless CarPlay does not work yet**, and this version does not have it. On a 3.2, klusekP's app gets as far as the iPhone joining the car's hotspot, from where it does not reach the head unit. **Save logs to USB** now also notes what your 3.0 has for it, without addresses, names or passwords. A wireless adapter is the way for now.
 
 **0.5.0** (on the branch `more-features` only, no car has run it)
 - **Map speed 60** makes pictures of its own between those of the iPhone. An iPhone sends about 26 of its map in a second. The app measures how the map moves, flat or tilted, and has the head unit's scaler draw the newest picture again, moved on to where the map is by then. The card with the next turn and the arrow stay where they are. On the computer: 48 to 56 a second on straight roads and in bends that are wide, and only the iPhone's own in turns. Before it goes on with that, the app compares its first pictures with the iPhone's, dot by dot. If they are not right, or if it takes too long, it stops by itself.
