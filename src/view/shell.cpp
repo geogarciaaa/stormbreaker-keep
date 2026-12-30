@@ -336,7 +336,7 @@ private:
 #ifdef EMULATED
     set("again", carplay_again);
 #endif
-    set("high", carplay_high); set("boot", boot_state); set("own", second_own()); set("logs", logs_size);
+    set("high", carplay_high); set("highApart", fine_apart > 0); set("boot", boot_state); set("own", second_own()); set("logs", logs_size);
     set("door", door_state); set("doorHits", door_hits); set("doorSpeed", door_speed);
     { static const char *const AT[DOORS] = { "doorAt0", "doorAt1", "doorAt2", "doorAt3" }; for (int i = 0; i < DOORS; i++) set(AT[i], door_at[i]); }
     set("tileOn", tile_on());                          /* first: the two sizes are the tile's then, and not the size button's */

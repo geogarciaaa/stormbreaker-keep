@@ -45,6 +45,7 @@ Item {
     // How the map from the iPhone is to be, view/look.c. view: 0 the map with the next turn, 1 the map, 2 the next turn. largeMap and dock count from the next time that the map is turned on
     property int view: 0
     property bool arrival: true
+    property int highApart: 0                    // with High resolution the processor draws the driver map
     property int cardAt: 0                       // where the iPhone puts the next turn and the arrival time: 0 it finds a place, 1 top, 2 left, 3 right
     property bool compass: false
     property bool largeMap: false
@@ -466,7 +467,7 @@ Item {
                         objectName: "high"
                         visible: plane.high >= 0
                         width: parent.width; height: 80; title: "High resolution"; on: plane.high === 1; enabled: plane.calm
-                        sub: plane.high === 3 ? "Off: your driver map did not come with it" : plane.high === 2 ? "It did not go well. Tap to try again" : "Finer, with more room"
+                        sub: plane.high === 3 ? "Off: your driver map did not come with it" : plane.high === 2 ? "It did not go well. Tap to try again" : plane.highApart ? "Finer. Your driver map is less smooth with it" : "Finer, with more room"
                         onTapped: plane.command(32, plane.high === 1 ? 0 : 1)
                     }
                     Option {                      // view/direct.c, which is called Solvind: the solar wind, which makes the northern lights. Mjolnir's name for it is Odinforce

@@ -45,6 +45,10 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.9.2** (on the branch `high-res` only, no car has run it)
+- **High resolution with the driver map, another way.** Until now the unit's video chip had to take both large videos, and in a car that brought no map. If it fails again, Nordlys leaves the chip to CarPlay alone and lets the processor draw the driver map, in the small picture with 15 a second, as it was before 0.4.0. High resolution stays on. Nordlys remembers that, until you choose a **Map speed** again.
+- Only if that brings no map either, High resolution goes off by itself.
+
 **0.9.1** (on the branch `arrival-time` only, no car has run it)
 - **Arrival time and miles**: they were not there in a car, with the song line at the very bottom either, so it did not cover them. Until now the iPhone was told to put the turn at the top. Now iOS finds the place, as in klusekP's SensusCarPlay, and a little more room is free for it. **Turn and arrival** in the tab **Map** changes that at once: Automatic, Top, Left or Right.
 - **High resolution and the driver map**: in a car the map did not come with it, with 0.9.0 either. Now the map gets 30 pictures a second with it, not 60, which is less work for the video chip. If the map does not come within 25 seconds after CarPlay, High resolution goes off by itself, and the map comes in the usual size.

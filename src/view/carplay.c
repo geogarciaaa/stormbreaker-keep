@@ -1036,8 +1036,9 @@ static void high_is(int as, int says)
 {
   chosen_as = as; carplay_high = says; by_note = AS_UNIT;
   if (!ending && (carplay_size == 1 || carplay_size == 2)) new_size = 1;      /* only if ours is wanted at all, see careful */
-  if (!since_then && !careful) rejoins = unit->rejoin && (is.session <= DIPO_ALONE || (!needs_cable() && rejoin_known()));      /* a connected iPhone gets it without the cable */
+  carplay_rejoin();
 }
+void carplay_rejoin(void) { if (!since_then && !careful) rejoins = unit->rejoin && (is.session <= DIPO_ALONE || (!needs_cable() && rejoin_known())); }      /* a connected iPhone gets it without the cable */
 static void high_ends(const char *why, int says)
 {
   LOGE("[car] %s: from the next connection on the iPhone is asked for the usual one again", why);

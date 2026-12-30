@@ -31,7 +31,7 @@ enum { OURS = 0x10000, RING = 0x400000 };
 static inside there_is;
 static u8 ring_is[INSIDE_RING], room_is[1 << 20];
 volatile int gauge_state, gauge_shown, gauge_needs_whole, gauge_hidden, gauge_ask_now, carplay_size, carplay_live, carplay_w, carplay_h, carplay_high;
-static int gauge_on, begins, ends, puts_, marks[9], large, smooth, chips_refused, part_wide, night_is, mark_writes, removed, decoder_bad;
+static int gauge_on, begins, ends, puts_, marks[10], large, smooth, chips_refused, part_wide, night_is, mark_writes, removed, decoder_bad;
 int gauge_begin(void) { begins++; if (decoder_bad) return 0; gauge_on = 1; gauge_state = GAUGE_OFF; gauge_shown = 0; gauge_needs_whole = 0; return 1; }
 void gauge_end(void) { if (gauge_on) ends++; gauge_on = 0; }
 void gauge_stream(void) {}
@@ -48,7 +48,7 @@ static int peek(u32 at, void *to, u32 n)
   return 0;
 }
 static int poke(u32 at, const void *from, u32 n) { if (at < OURS || at + n > OURS + sizeof there_is) return 0; memcpy((u8 *)&there_is + (at - OURS), from, n); return 1; }
-static int which(const wchar_t *n) { const wchar_t *const all[] = { KEEP_ON, KEEP_TRY, RATE_20, RATE_25, LARGE_ON, NO_FILL, RATE_30, RATE_60, KEEP_TRY_2 }; for (int i = 0; i < 9; i++) { int k = 0; while (all[i][k] && all[i][k] == n[k]) k++; if (all[i][k] == n[k]) return i; } abort(); }
+static int which(const wchar_t *n) { const wchar_t *const all[] = { KEEP_ON, KEEP_TRY, RATE_20, RATE_25, LARGE_ON, NO_FILL, RATE_30, RATE_60, KEEP_TRY_2, FINE_APART }; for (int i = 0; i < 10; i++) { int k = 0; while (all[i][k] && all[i][k] == n[k]) k++; if (all[i][k] == n[k]) return i; } abort(); }
 int carplay_mark(const wchar_t *n, int on) { marks[which(n)] = on; mark_writes++; return 1; }
 int carplay_marked(const wchar_t *n) { return marks[which(n)]; }
 void carplay_resize(void) { carplay_size = 2; }
@@ -56,7 +56,8 @@ int same30(const outside *o, u32 lib, u32 at) { (void)o; (void)lib; (void)at; re
 static int player_is; int look_is(int what) { return what == LOOK_LARGE ? large : what == LOOK_SMOOTH ? smooth : what == LOOK_NIGHT ? night_is : what == LOOK_PLAYER ? player_is : 0; }
 int second_may(void) { return smooth && !chips_refused; }
 int second_state(void) { return 0; }
-static int no_map_said;
+static int no_map_said, rejoined;
+void carplay_rejoin(void) { rejoined++; }
 void carplay_high_no_map(const char *why) { no_map_said++; carplay_high = HIGH_NO_MAP; }      /* as carplay.c does it, and it lets the iPhone connect again */
 void second_begin(const u32 part[4]) { (void)part; }
 void second_end(void) {}
@@ -176,8 +177,13 @@ int main(void)
   carplay_high = HIGH_OFF; run(20000); check("turned off again: the usual size", phase == ON && hw->map_width == FULL_W && resize_placed());
   carplay_high = HIGH_ON; app(1, 0, 0); map_rate = RATE_FULL; look_choose(LOOK_SMOOTH, 1); run(400); no_map_said = 0; tells_fps = 30; plug(); run(3000); check("(the map is there beside High resolution)", map_state == MAP_SHOWS && hw->map_width == HIGH_W); sending = 0; run(120000); check("it goes on for minutes, also if it stands still", !no_map_said && carplay_high == HIGH_ON); unplug(); run(1000);
   carplay_high = HIGH_ON; app(1, 0, 0); map_rate = RATE_FULL; look_choose(LOOK_SMOOTH, 1); run(400); run(60000); check("nobody is connected: High resolution stays", !no_map_said); tells_fps = 30; plug(); sending = 0; run(20000); check("CarPlay is there, and no map yet: it has its time", !no_map_said && carplay_high == HIGH_ON); run(8000);
-  check("NO MAP COMES WITH HIGH RESOLUTION: that goes off by itself, once", no_map_said == 1 && carplay_high == HIGH_NO_MAP); run(2000); check("and the map waits for the next connection, in the usual size", phase == ON && resize_placed() && hw->map_width == FULL_W && map_told == RATE_FULL); unplug(); run(1000); tells_fps = 60; plug(); run(3000); check("and there it is", map_state == MAP_SHOWS && no_map_said == 1); unplug();
-  carplay_high = HIGH_ON; app(1, 0, 0); map_rate = RATE_FULL; look_choose(LOOK_SMOOTH, 1); run(400); no_map_said = 0; tells_fps = 30; plug(); run(200); chips_refused = 1; run(200); check("the chips refuse the two: it goes off at once", no_map_said == 1); chips_refused = 0; unplug(); tells_fps = 0; carplay_high = HIGH_OFF; app(1, 0, 0); map_rate = RATE_FULL; look_choose(LOOK_SMOOTH, 1); run(400);
+  check("NO MAP COMES WITH BOTH IN THE DECODER: High resolution stays, and the iPhone is to connect again", !no_map_said && carplay_high == HIGH_ON && rejoined == 1 && marks[9]); check("but not before the map is ready for it", phase != ON ? !resize_placed() : 1); run(2000);
+  check("the map is the small one now, by the processor", phase == ON && resize_placed() && hw->map_width == MAP_W && hw->map_height == MAP_H && map_told == RATE_USUAL && !map_wide()); int begun = begins; unplug(); run(1000); tells_fps = 15; plug(); run(3000); check("AND THERE IT IS, beside High resolution", map_state == MAP_SHOWS && carplay_high == HIGH_ON); run(120000); check("and stays", map_state == MAP_SHOWS && begins <= begun + 1 && !no_map_said && rejoined == 1);
+  carplay_high = HIGH_OFF; run(2000); check("High resolution is turned off: the large picture for both again", phase == ON && hw->map_width == FULL_W && map_told == RATE_FULL && map_wide()); unplug(); carplay_high = HIGH_ON; run(2000); check("and on again: at once the way that is known to go", phase == ON && hw->map_width == MAP_W);
+  fine_apart = -1; app(1, 0, 0); map_rate = RATE_FULL; look_choose(LOOK_SMOOTH, 1); marks[9] = 1; run(400); check("the next start knows it", hw->map_width == MAP_W); tells_fps = 15; plug(); sending = 0; run(35000); check("no map that way either: it has its time", !no_map_said); run(10000); check("then High resolution goes off by itself, once", no_map_said == 1 && carplay_high == HIGH_NO_MAP); run(2000); check("and the map is to come in the usual size", phase == ON && hw->map_width == FULL_W && resize_placed());
+  unplug(); run(1000); tells_fps = 60; plug(); run(3000); check("and there it is", map_state == MAP_SHOWS && no_map_said == 1); unplug();
+  map_choose_rate(RATE_FULL); check("a speed is chosen: all is tried anew", !fine_apart && !marks[9]);
+  carplay_high = HIGH_ON; app(1, 0, 0); map_rate = RATE_FULL; look_choose(LOOK_SMOOTH, 1); run(400); no_map_said = rejoined = 0; tells_fps = 30; plug(); run(200); chips_refused = 1; run(200); check("the chips refuse the two: the other way at once", !no_map_said && rejoined == 1 && marks[9]); chips_refused = 0; unplug(); fine_apart = 0; marks[9] = 0; tells_fps = 0; carplay_high = HIGH_OFF; app(1, 0, 0); map_rate = RATE_FULL; look_choose(LOOK_SMOOTH, 1); run(400);
   u32 all_of_it = hw->map_safe[3]; look_choose(LOOK_PLAYER, 1); run(20000); check("what is free is high enough for iOS to place the turn and the arrival time by itself, also beside the song's line", (PLAYER_Y - MAP_Y) * 0.3 * MAP_WIDE_MM / MAP_W > 115 * 0.153 && all_of_it >= PLAYER_Y - MAP_Y);
   check("the song's line is turned on while the map is on: the next connection knows of it", phase == ON && hw->map_safe[3] == PLAYER_Y - MAP_Y && resize_placed()); look_choose(LOOK_PLAYER, 0); run(20000); check("and off", hw->map_safe[3] == all_of_it); unplug();
   u32 seen = hw->map_safe[3]; carplay_high = HIGH_OFF; look_choose(LOOK_PLAYER, 1); app(1, 0, 0); map_rate = RATE_FULL; look_choose(LOOK_SMOOTH, 1); run(400); check("the song's line has its place below what is to be read", hw->map_safe[3] < seen && hw->map_safe[1] - hw->map_area[1] + hw->map_safe[3] <= PLAYER_Y && PLAYER_Y + PLAYER_H <= MAP_H); look_choose(LOOK_PLAYER, 0); look_choose(LOOK_SMOOTH, 0);

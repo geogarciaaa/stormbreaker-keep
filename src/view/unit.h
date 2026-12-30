@@ -96,7 +96,9 @@ extern volatile int carplay_size;                      /* 0: the unit's own; 1: 
 extern volatile int carplay_live;                      /* below 0: why it ended */
 extern volatile int carplay_high;                      /* HIGH_: whether the iPhone is to send the finer picture. NOT: not on this unit; FAILED: off, as it did not go well */
 enum { HIGH_NOT = -1, HIGH_OFF, HIGH_ON, HIGH_FAILED, HIGH_NO_MAP };      /* NO_MAP: off, as the driver map did not come with it */
-void carplay_high_no_map(const char *why);             /* from resize_look */
+void carplay_high_no_map(const char *why);             /* these two from resize_look */
+void carplay_rejoin(void);                             /* a connected iPhone is to connect once more, if that goes without the cable */
+extern volatile int fine_apart;                        /* 1: with High resolution the processor draws the driver map, see resize.c */
 enum { SMOOTH_OFF, SMOOTH_WAITS, SMOOTH_NOT_YET, SMOOTH_ON, SMOOTH_HALF };      /* WAITS: another trial came first, so it begins the next time that CarPlay opens; NOT_YET: it was to begin, and has not; HALF: only each second picture */
 extern volatile int carplay_smooth, carplay_best;      /* for the page: how direct drawing went since CarPlay was opened last, and the most pictures on the screen within a second */
 extern volatile int carplay_direct;                    /* CHOICE_: the pictures go into the display directly, see direct.c. NOT: not on this unit; FAILED: off again, as it did not go well */
