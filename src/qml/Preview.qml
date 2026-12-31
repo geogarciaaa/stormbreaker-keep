@@ -1,5 +1,6 @@
 // Nordlys - what the driver display will show, small: the map between two gauges, with what is chosen on the page beside it. A drawing, not the iPhone's map.
 import QtQuick 2.0
+import "Theme.js" as T
 
 Item {
     id: preview
@@ -35,10 +36,11 @@ Item {
             Words { anchors.centerIn: parent; text: "500 ft   Main St"; color: "#ffffff"; font.pixelSize: plane.view === 2 ? 24 : 18; strong: true }
         }
         Rectangle {                               // the song
-            visible: plane.player; width: parent.width; height: 28; anchors.bottom: parent.bottom; color: "#101626"
-            Rectangle { width: parent.width; height: 2; color: plane.c.primary }
-            Words { x: 12; anchors.verticalCenter: parent.verticalCenter; text: "Song " + "\u2013" + " Artist"; color: "#ffffff"; font.pixelSize: 16 }
-            Words { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: "1:24"; color: "#a9b4d6"; font.pixelSize: 16 }
+            visible: plane.player; width: parent.width; height: 28; anchors.bottom: parent.bottom; color: look.ground; property var look: T.line(plane.lineStyle, plane.accent)
+            Rectangle { width: parent.width; height: 3; color: plane.bar ? parent.look.track : parent.look.edge }
+            Rectangle { objectName: "previewBar"; visible: plane.bar; width: parent.width * 0.4; height: 3; color: parent.look.edge }
+            Words { x: 12; anchors.verticalCenter: parent.verticalCenter; text: "Song " + "\u2013" + " Artist"; color: parent.look.words; font.pixelSize: 16 }
+            Words { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: (plane.gauge ? "60    " : "") + "1:24"; color: parent.look.soft; font.pixelSize: 16 }
         }
     }
 }

@@ -1,6 +1,14 @@
 # Nordlys
 
-Full-screen CarPlay **and your iPhone's map between the gauges**, on a Volvo with the older Sensus head unit (**IHU 3.0**). Tested on a 2017 XC90.
+Full-screen CarPlay **and your iPhone's map between the gauges**, on a Volvo with Sensus. This is the **stable version for all head units**: one address, and Homebrew offers the one that fits your car.
+
+| Head unit | Version | Seen in a car |
+|---|---|---|
+| **IHU 3.0** | Nordlys 0.17.1 | Yes, in a 2017 XC90 with earlier versions. This build: not yet |
+| **IHU 3.2** | Nordlys 0.2.0 | Its core, [Sensus CarPlay Core](https://github.com/nis057489/Sensus-CarPlay-Core), yes. This app: not yet |
+| **IHU 3.1** | Nordlys 0.2.0 | Not yet. If your car is not a known one, it changes nothing and shows a number |
+
+"Stable" says what is in it: only what has worked in a car, and corrections. It is no promise that nothing goes wrong. What is new and not yet seen in a car is in the beta, `mortymortmort/Nordlys@beta` (IHU 3.0). The rest of this page is about the IHU 3.0; for the others see the [branch ihu32](../../tree/ihu32).
 
 Nordlys (Norwegian for *northern lights*, called Storm Keep before 0.2.0) is a changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensus-apps) 0.1.10. It has its own app number, so **it installs next to the original** and does not replace it.
 
@@ -29,7 +37,7 @@ Nordlys (Norwegian for *northern lights*, called Storm Keep before 0.2.0) is a c
 ## Install
 
 1. In Homebrew on the car's screen, open **Repositories**, tap **Add repository**, and enter `mortymortmort/Nordlys@stable`.
-2. Install **Nordlys** (northern lights). If Storm Keep is installed, Homebrew warns that both have the same ID. Tap **Replace**: only Storm Keep goes, with its settings.
+2. Install the **Nordlys** (northern lights) that is not grey. If Storm Keep is installed, Homebrew warns that both have the same ID. Tap **Replace**: only Storm Keep goes, with its settings.
 3. Restart the head unit.
 
 Leave **Stormbreaker Keep** (blue axe) alone. It is an old version that takes the place of the original Stormbreaker.
@@ -45,6 +53,14 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 **Map speed** and **Large text** count from the next time that you turn the driver map on *and* connect the iPhone again. **Smoother CarPlay** counts from the next time that you open CarPlay.
 
 ## What was changed
+
+**0.17.1** (on the branch `stable` only, no car has run it)
+- **The song line comes back after you connect the iPhone again.** Sometimes it was gone until the next song: the car empties the name when the iPhone goes, and passes over the first song that it is told after each new connection. Now the song from before stays, without a time, or the line says "Music", until the next song.
+- **Save settings**, at the top of Settings. Each choice was always kept at once. This writes all of them again, reads them back, and says "Saved" or "Not saved". They are also safe if the car goes off in the middle of the writing.
+- **Wireless adapters**: Nordlys stays open when an iPhone connects through one. This is mazzarin's work in Mjolnir 0.1.33.
+- **Eight themes** for the app and the song line.
+- **IHU 3.1 and 3.2** are in the same list now.
+- Still without High resolution, Sound, map speed 60, Open with the car, the wireless check, and the beta's additions to the song line.
 
 **0.13.1** (on the branch `stable` only, no car has run it)
 - **CarPlay comes back after a phone call in more cases**, as in 0.13.0. Before, many drivers had to open it by hand.

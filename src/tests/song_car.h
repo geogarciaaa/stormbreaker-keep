@@ -1,21 +1,48 @@
 /* song_car.h - for player_test.c: DiPO.exe's memory as view/song.c expects it, with each of the ways in which a text may begin */
 #include <ihu/ihu.h>
+#ifndef GENERIC_READ
+#define GENERIC_READ 0x80000000
+#endif
+#include "../view/unit.h"
 static u8 mem[65536]; enum { BASE = 0x300000, GLOBAL = 0, MANAGER = 0x100, STORE_AT = 0x400, TEXTS = 0x1000 };
 int carplay_read(u32 at, void *to, u32 n) { if (at < BASE || at + n > BASE + sizeof mem) return 0; memmove(to, mem + at - BASE, n); return 1; }
 u32 carplay_manager(void) { return BASE + GLOBAL; }
-static int player_on = 1; int look_is(int what) { return player_on; }
+static int player_on = 1, extra[LOOK_CHOICES]; int look_is(int what) { return what >= LOOK_BAR || what == LOOK_ACCENT ? extra[what] : player_on; }
+volatile int map_now; volatile char car_says[64];
+static u8 disk[2][40000]; static u32 disk_n[2]; static int disk_there[2], disk_bad, saves;      /* 0: the file, 1: the new one */
+HANDLE thread_start(const char *name, DWORD (*f)(void *), void *arg, u32 stack, int prio) { f(arg); return (HANDLE)(intptr_t)9; }
 const wchar_t *g_data = L""; wchar_t g_base[260];
 #undef ReadFile
 #undef CreateFileW
 #undef CloseHandle
 #undef wsprintfW
+#undef WriteFile
+#undef FlushFileBuffers
+#undef DeleteFileW
+#undef MoveFileW
+#undef GetLastError
 static int read_letters_file(void *to, unsigned n, DWORD *got) { FILE *f = fopen("view/letters.bin", "rb"); *got = fread(to, 1, n, f); fclose(f); return 1; }
-#define CreateFileW(...) ((HANDLE)(intptr_t)5)
-#define ReadFile(h, to, n, got, o) read_letters_file(to, n, got)
-#define CloseHandle(h) 1
-#define wsprintfW(...) 0
+static int path_new, path_songs;
+static HANDLE open_it(u32 how) { if (!path_songs) return (HANDLE)(intptr_t)5; if (how & 0x40000000) { disk_n[path_new] = 0; disk_there[path_new] = 1; return (HANDLE)(intptr_t)(6 + path_new); } return disk_there[path_new] ? (HANDLE)(intptr_t)(6 + path_new) : INVALID_HANDLE_VALUE; }
+static int read_it(HANDLE h, void *to, unsigned n, DWORD *got) { int k = (int)(intptr_t)h - 6; if (k < 0) return read_letters_file(to, n, got); *got = disk_n[k] < n ? disk_n[k] : n; memmove(to, disk[k], *got); return 1; }
+static int write_it(HANDLE h, const void *p, u32 n, DWORD *put) { int k = (int)(intptr_t)h - 6; if (disk_bad) return 0; memmove(disk[k], p, n); disk_n[k] = n; *put = n; saves++; return 1; }
+static int path_is(int more) { path_songs = 1; path_new = more; return 0; }
+#define CreateFileW(p, how, ...) ((void)(p), open_it(how))
+#define ReadFile(h, to, n, got, o) read_it(h, to, n, got)
+#define WriteFile(h, p, n, put, o) write_it(h, p, n, put)
+#define FlushFileBuffers(h) 1
+#define DeleteFileW(p) ((void)(p), disk_there[path_new] = 0, 1)
+#define MoveFileW(a, b) (memmove(disk[0], disk[1], sizeof disk[0]), disk_n[0] = disk_n[1], disk_there[0] = 1, disk_there[1] = 0, 1)
+#define GetLastError() 0
+#define CloseHandle(h) (path_songs = 0, 1)
+#define wsprintfW(to, f, ...) path_of(f, #__VA_ARGS__)
+
+#undef wsprintfW
+#define wsprintfW(to, f, ...) path_of(sizeof #__VA_ARGS__ > 14, ##__VA_ARGS__, L"", L"")
+static int path_of(int three, const wchar_t *a, const wchar_t *b, const wchar_t *c, ...) { return b && b[0] == 's' ? path_is(c && c[0] == '.') : 0; }
 void *ihu_alloc(size_t n) { return calloc(1, n); }
-void log_line(int level, const char *f, ...) { }
+#include <stdarg.h>
+void log_line(int level, const char *f, ...) { char t[600]; va_list a; va_start(a, f); vsnprintf(t, sizeof t, f, a); va_end(a); told_name += strstr(t, "555") || strstr(t, "Anna") || strstr(t, "Weeknd"); (void)is_logged; }
 #include "../view/song.c"
 static void w32(u32 at, u32 v) { memmove(mem + at, &v, 4); }
 static void text_at(u32 field, u32 room, int how, const char *t)      /* a text of eight bytes at `field`, whose letters are at `room` */
@@ -34,9 +61,28 @@ static void car_song(int which, int how, const char *title, const char *artist, 
   w32(e + KIND, 1); text_at(e + TITLE, TEXTS + 0x400 * which, how, title); text_at(e + ARTIST, TEXTS + 0x400 * which + 0x200, how, artist);
 }
 static int says(const char *title, const char *artist) { u16 a[SONG_ROOM], b[SONG_ROOM]; return player_strip() && same(now_on.is.title, wide(a, title)) && same(now_on.is.artist, wide(b, artist)); }
+/* the cable is taken out and put in again: DiPO.exe has emptied the place, and passes over the first song that it is told */
+static void in_again(u32 *t, u32 away) { w32(STORE_AT + ENTRIES + EACH * *(u32 *)(mem + MANAGER + WHICH) + KIND, 0); w32(MANAGER + PLAYS, 0); mem[MANAGER + FROM_PHONE] = 0; for (u32 k = 0; k < away; k += 500) song_look(*t += 500, 0); }
+static void on(u32 *t, int n) { for (; n; n--) song_look(*t += 250, 1); }
+static void connected_again(void)
+{
+  u32 t = 40000000; int always = 1, gone = 1;
+  way = NOT_YET; sure = 0; memset(mem, 0, sizeof mem); car_song(1, 2, "Harbor", "The Pier", 1); on(&t, 200); check("again: a song", says("Harbor", "The Pier"));
+  for (int k = 0; k < 50; k++) {
+    in_again(&t, 1000 + 997 * k); gone &= !player_strip(); on(&t, 4); w32(MANAGER + PLAYS, 1); on(&t, 12); always &= says("Harbor", "The Pier") && !now_on.begun; on(&t, 400); always &= says("Harbor", "The Pier") && !now_on.begun;
+    if (k % 3 == 0) { car_song(1, 2, "Harbor", "The Pier", 1); on(&t, 3); always &= says("Harbor", "The Pier"); }
+  }
+  check("again: fifty times out and in, and the car is told nothing: the line is there each time, without a time", always); check("again: and none without an iPhone", gone);
+  car_song(2, 2, "Lanterns", "Kite", 1); on(&t, 3); check("again: the next song, with its time", says("Lanterns", "Kite") && now_on.begun);
+  in_again(&t, 3000); w32(MANAGER + PLAYS, 1); on(&t, 14); car_song(3, 2, "Other One", "Kite", 1); on(&t, 3); check("again: another name soon after: that one, and no wrong time", says("Other One", "Kite") && !now_on.begun);
+  in_again(&t, 700000); w32(MANAGER + PLAYS, 1); on(&t, 14); check("again: after a long time: only that there is music", says("Music", "")); on(&t, 80); car_song(4, 2, "Morning", "Kite", 1); on(&t, 3); check("again: and then the next song", says("Morning", "Kite") && now_on.begun);
+  in_again(&t, 3000); on(&t, 40); check("again: it does not play: no line", !player_strip()); w32(MANAGER + PLAYS, 1); on(&t, 12); check("again: it plays later", says("Morning", "Kite")); w32(MANAGER + PLAYS, 2); on(&t, 60); check("again: it stops for long: no line", !player_strip());
+  in_again(&t, 3000);
+}
 static void in_the_car(void)
 {
-  u32 t = 5000000; int well = 0, goes = 0;
+  connected_again();
+  u32 t = 50000000; int well = 0, goes = 0;
   for (int how = 0; how < WAYS_ALL; how++) {
     way = NOT_YET; sure = 0; memset(mem, 0, sizeof mem); song_look(t += 500, 1);
     car_song(0, how, "Blinding Lights", "The Weeknd", 1); for (int i = 0; i < 4; i++) song_look(t += 500, 1);

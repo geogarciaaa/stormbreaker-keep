@@ -30,7 +30,7 @@ jobs:
         run: set -o pipefail; python build.py 2>&1 | tee /tmp/logs/build.txt
       - name: Keep the driver display on
         working-directory: src
-        run: set -o pipefail; python tests/keep.py 2>&1 | tee /tmp/logs/keep.txt; python tests/sound_arm.py 2>&1 | tee -a /tmp/logs/keep.txt
+        run: set -o pipefail; python tests/keep.py 2>&1 | tee /tmp/logs/keep.txt; python tests/sound_arm.py 2>&1 | tee -a /tmp/logs/keep.txt; python tests/fourth_arm.py 2>&1 | tee -a /tmp/logs/keep.txt
       - name: Two videos in one decoder, dot by dot
         working-directory: src
         run: set -o pipefail; python tests/turns_test.py 2>&1 | tee /tmp/logs/turns.txt

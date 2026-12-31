@@ -41,6 +41,8 @@ unsigned graph30_second_run(void);                     /* 0: it cannot be taken 
 int graph30_second_give(unsigned run, const unsigned char *sets, unsigned nsets, const unsigned char *p, unsigned n, unsigned number);      /* a picture, its units with their lengths in front; before a whole one its settings, in the same shape. Copies. number: not 0. 0: it is not taken */
 void graph30_second_tell(void *event);                 /* set whenever one has been decoded */
 int graph30_second_done(unsigned number, unsigned *at);      /* where the decoded picture with this number lies, 0: the newest one. Gives its number; 0: it is not there yet, or not any more */
+extern volatile int graph30_mirrors;                   /* 1: each new picture of CarPlay itself sets that event as well */
+int graph30_first_done(unsigned number, unsigned *at); /* the same for CarPlay's own newest picture: it stays while at most one newer one has come. Only while the second video runs */
 int graph30_second_never(void);                        /* 1: it does not take a second video, and that does not change until the app is opened anew, or CarPlay's video */
 void graph30_second_bad(void);                         /* what is decoded is not the video: CarPlay begins anew, and is alone until the app is opened anew */
 typedef int renderer_use(void *renderer, int (*readable)(const unsigned char *, unsigned), void *about);

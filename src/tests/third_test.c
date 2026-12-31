@@ -6,7 +6,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <ihu/ihu.h>
-static unsigned now_ms = 100000;
+static unsigned now_ms = 100000; static int slow_ms;
 static unsigned test_clock(void) { return now_ms; }
 #undef GetTickCount
 #define GetTickCount test_clock
@@ -47,8 +47,10 @@ static void check(const char *what, int ok) { checks++; if (!ok) fails++; printf
 /* ---- the unit: its memory, its registers, and a display that takes new addresses over at each refresh ---- */
 enum { LAYER_MAP = 2, LAYER_FREE = 5, CARS = 0x100000 };
 static u8 *memory_is;                                  /* below 4 GB, so that an address fits into a word */
+static int bit_refused, bit_writes, through, slow_bytes; static int mark_passes, mark_not;
 static u32 at_map[2], at_free[2], regs[0x400], showing, torn, late, refreshes, last_refresh, no_driver;
-static void refresh(void) { u32 at = regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + PICTURE_1]; refreshes++; showing = at; }
+static void seen_through(u32 at);
+static void refresh(void) { u32 at = regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + PICTURE_1]; refreshes++; showing = at; seen_through(at); }
 static void later(unsigned ms) { while (ms--) { now_ms++; if ((now_ms * 60) / 1000 != last_refresh) { last_refresh = (now_ms * 60) / 1000; refresh(); } } }
 static BOOL device(HANDLE h, DWORD what, const void *in, DWORD n, void *out, DWORD m, DWORD *got, void *o)
 {
@@ -57,7 +59,7 @@ static BOOL device(HANDLE h, DWORD what, const void *in, DWORD n, void *out, DWO
   if (no_driver) return 0;
   if (what == CALL_VERSION) { if (out) *(u32 *)out = 1; return 1; }
   if (what == CALL_READ) { *(u32 *)out = regs[w[0]]; return 1; }
-  if (what == CALL_WRITE) { for (u32 i = 0; i < w[0]; i++) regs[w[1 + 3 * i]] = w[2 + 3 * i]; return 1; }
+  if (what == CALL_WRITE) { for (u32 i = 0; i < w[0]; i++) { u32 *q = &regs[w[1 + 3 * i]]; if (bit_refused && w[3 + 3 * i] == LOOKS_THROUGH) return 0; *q = (*q & ~w[3 + 3 * i]) | (w[2 + 3 * i] & w[3 + 3 * i]); bit_writes += w[3 + 3 * i] == LOOKS_THROUGH; } return 1; }
   return 0;
 }
 static BOOL ask(HANDLE h, DWORD what, void *in, DWORD n, void *out, DWORD m, DWORD *got) { (void)h; (void)n; (void)m; (void)got; if (what == MAP_IT) *(u32 *)out = *(u32 *)in; return 1; }
@@ -81,9 +83,11 @@ void *ihu_alloc(size_t n) { return aligned_alloc(64, (n + 63) & ~(size_t)63); }
 void *fake_function(HANDLE dll, const wchar_t *name) { (void)dll; (void)name; return 0; }
 void log_line(int level, const char *f, ...) { (void)level; (void)f; }
 void box_step(const char *f, ...) { (void)f; }
-int carplay_mark(const wchar_t *n, int on) { (void)n; (void)on; return 1; }
+int carplay_mark(const wchar_t *n, int on) { int is_not = n[5] == 'a' && n[10] == '-'; if (is_not) mark_not = on; else mark_passes = on; return 1; }
+int carplay_marked(const wchar_t *n) { return n[10] == '-' ? mark_not : mark_passes; }
 HANDLE thread_start(const char *n, DWORD (*f)(void *), void *a, unsigned s, int p) { (void)n; (void)f; (void)a; (void)s; (void)p; return 0; }
 void row_colours(u32 *to, const u8 *y, const u8 *u, const u8 *v, int n, int all) { (void)u; (void)v; (void)all; for (int i = 0; i < n; i++) to[i] = BLACK | y[i] * 0x10101u; }
+void fill_fourth(u32 *at, u32 n) { slow_bytes++; later(slow_ms); for (u32 i = 0; i < n * GROUP; i++) at[i] |= 0xFF000000; }
 void copy_groups(u32 *to, const u32 *from, u32 n) { memcpy(to, from, n * GROUP * 4); }
 u64 rows_new(const u8 *const now[4], u8 *const was[4], int n) { (void)now; (void)was; (void)n; return ~(u64)0; }
 void mix(u8 *to, const u8 *a, const u8 *b, int share, u32 n) { (void)b; (void)share; memcpy(to, a, n); }
@@ -91,19 +95,21 @@ void mix(u8 *to, const u8 *a, const u8 *b, int share, u32 n) { (void)b; (void)sh
 static u32 *words(u32 at) { return (u32 *)(uintptr_t)at; }
 static u32 sum(u32 at, u32 bytes) { u32 s = 1; for (u32 i = 0; i < bytes / 4; i++) s = (s ^ words(at)[i]) * 16777619u; return s; }
 static void set_layer(int n, u32 w, u32 h, u32 a, u32 b) { u32 *l = regs + LAYER_1 + n * NEXT_LAYER; l[MODE] = PLAIN; l[ROW] = l[WIDE] = w; l[HIGH] = h; l[PICTURE_1] = a; l[PICTURE_2] = b; }
-static u32 paint;
+static u32 paint; static int leaves_clear;
+static void seen_through(u32 at) { if (at && led_away && is_our(at, live.at) && regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + MODE] & LOOKS_THROUGH) for (u32 k = TOP * DIM_W; k < (TOP + GAUGE_H) * DIM_W; k += 4099) if (words(at)[k] >> 24 != 255) { through++; break; } }
 static int draws(u32 to, void *about)                  /* what the scaler does: 5 ms. Never into what the display shows */
 {
   (void)about;
   u32 base = to - TOP * DIM_W * DOT;
   torn += base == showing || base == regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + PICTURE_1];
   u32 *p = words(to); paint++;
-  for (u32 i = 0; i < GAUGE_W * GAUGE_H; i++) p[i] = BLACK | paint;
+  for (u32 i = 0; i < GAUGE_W * GAUGE_H; i++) p[i] = (leaves_clear ? 0 : BLACK) | paint;
   later(5);
   torn += base == showing;
   return 1;
 }
 /* as gauge.c does it: while a soft change goes on nothing else is drawn */
+static int show_clear(void) { leaves_clear = 1; int is = dim_live_scaled(draws, 0, 1) == DRAW_DONE; leaves_clear = 0; return is; }
 static int show_one(void) { while (dim_live_fades()) { dim_live_fade(); later(5); } return dim_live_scaled(draws, 0, 0) == DRAW_DONE; }
 static u8 grey[GAUGE_W * GAUGE_H];
 int main(void)
@@ -144,6 +150,36 @@ int main(void)
     check("and all of the borrowed memory is as it was, to the last dot", sum(base, 2 * bytes) == was && sum(at_map[0], 2 * BYTES) == car);
     later(100);
   }
+  /* the scaler leaves the fourth bytes at 0, as in each car: Stormbreaker's way, the display passes over them */
+  u32 *mode = &regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + MODE]; dim_quick = 1;
+#ifdef STABLE
+  enum { TRIES = 0 };                                  /* the stable version leaves the display as it is */
+#else
+  enum { TRIES = 1 };
+#endif
+  for (int how = 0; how < 6; how++) {
+    static const char *const HOW[] = { "it stays", "the car sets the bit with its own picture, soon", "the car sets it a minute later", "the driver refuses it", "the car has the layer in another way", "the app breaks" };
+    *mode = how == 4 ? PLAIN | 0x4000 : PLAIN | AS_THE_MAP; mark_not = mark_passes = 0; bit_refused = how == 3; bit_writes = through = slow_bytes = 0; slow_ms = 12; dying = 0;
+    { extern int forget_refusal; forget_refusal = 1; }
+    if (dim_live_open() != DIM_OFF) { check("open", 0); break; }
+    for (int i = 0; i < 4; i++) { dim_live_draw(grey, grey, grey, GAUGE_W, GAUGE_W / 2, 1); later(20); }
+    u32 end = now_ms + 4000, n = 0; while (now_ms < end) n += show_clear(); int early = slow_bytes; check(how == 0 ? "bytes: they are set for the first five seconds" : HOW[how], early >= (int)n && !through);
+    if (how == 1) { *mode |= LOOKS_THROUGH; *mode ^= SECOND_ONE; }
+    end = now_ms + 4000; while (now_ms < end) show_clear();
+    n = 0; slow_bytes = 0; end = now_ms + 10000; while (now_ms < end) n += show_clear(); printf("      %s: %u a second, %d pictures needed the processor\n", HOW[how], n / 10, slow_bytes);
+    if (!how && !TRIES) check("bytes: stable: the display is left as it is", !bit_writes && slow_bytes >= (int)n && dim_passes() == SOLID_BY_HAND);
+    if (!how && TRIES) { check("bytes: then not any more, and 55 a second and more are there", n / 10 >= 55 && !slow_bytes && !dim_solid_ms() && dim_passes() == SOLID_BY_DISPLAY && !(*mode & LOOKS_THROUGH) && mark_passes); }
+    if (how == 1 || how == 3 || how == 4) check("bytes: set for each picture, as before", slow_bytes >= (int)n && dim_passes() == SOLID_BY_HAND);
+    if (how == 1 && TRIES) check("bytes: noted, so that it is not tried again", mark_not && !mark_passes);
+    if (how == 4) check("bytes: nothing is touched", !bit_writes);
+    if (how == 2 && TRIES) { *mode |= LOOKS_THROUGH; *mode ^= SECOND_ONE; through = 0; show_clear(); show_clear(); int moment = through; for (int i = 0; i < 100; i++) show_clear(); check("bytes: they are back at once, seen for a refresh or two", through <= 3 && through == moment && dim_passes() == SOLID_BY_HAND && mark_not); }
+    if (how == 5 && TRIES) { dim_crash(); check("bytes: it breaks: the bit and the layer are the car's, at once", *mode & LOOKS_THROUGH && regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + PICTURE_1] == led.was[0] && !is_our(led.was[0], live.at) && mark_passes); dying = 0; }
+    int closed = dim_live_close(); check("bytes: at the end the layer is as the car had it", closed && (*mode & HOW_THROUGH) == (how == 4 ? 0x4000 : AS_THE_MAP) && (how == 5 || !mark_passes)); check("bytes: and the memory", sum(base, 2 * bytes) == was);
+    if (how != 2) check("bytes: nothing was seen through", !through);
+    later(200);
+  }
+  mode = &regs[LAYER_1 + 1 * NEXT_LAYER + MODE]; note_there = 0;      /* without a note it is the layer that it was in each car */
+  *mode = PLAIN | (AS_THE_MAP & ~LOOKS_THROUGH); mark_passes = 1; bit_refused = 0; open_driver(); int mended = repair(); close_driver(); check("bytes: the app was ended by force: the next start gives the bit back", mended == DIM_OFF && (*mode & LOOKS_THROUGH) && !mark_passes);
   printf("%d checks, %d failed\n", checks, fails);
   return fails != 0;
 }

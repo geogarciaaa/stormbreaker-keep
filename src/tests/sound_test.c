@@ -28,7 +28,7 @@ static char logged[65536];
 void log_line(int level, const char *f, ...) { va_list a; va_start(a, f); int n = (int)strlen(logged); if (n < 60000) { vsnprintf(logged + n, 2000, f, a); strcat(logged, "\n"); } va_end(a); }
 void *ihu_alloc(size_t n) { return calloc(1, n); }
 static int look[LOOK_CHOICES], saves, tries, wells;
-int look_is(int w) { return look[w]; } void look_choose(int w, int v) { look[w] = v; } void choices_save(void) { saves++; }
+int look_is(int w) { return look[w]; } void look_choose(int w, int v) { look[w] = v; } int choices_save(void) { return ++saves; }
 int carplay_marked(const wchar_t *n) { return !wcscmp(n, TRY) ? tries : wells; }
 int carplay_mark(const wchar_t *n, int on) { if (!wcscmp(n, TRY)) tries = on; else wells = on; return 1; }
 static u32 low_room(u32 n) { void *p = mmap(0, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0); return p == MAP_FAILED ? 0 : (u32)(uintptr_t)p; }

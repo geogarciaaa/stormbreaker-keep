@@ -75,6 +75,11 @@ void mix(u8 *to, const u8 *from, const u8 *with, int share, u32 n)      /* share
   }
 }
 
+void fill_fourth(u32 *at, u32 pieces)                  /* the fourth byte of each dot becomes 255, sixteen dots in one go */
+{
+  if (pieces) __asm__ volatile("vmov.i32 q8, #0xFF000000\n 1: vldmia %0, {d0-d7}\n vorr q0, q0, q8\n vorr q1, q1, q8\n vorr q2, q2, q8\n vorr q3, q3, q8\n vstmia %0!, {d0-d7}\n subs %1, %1, #1\n bne 1b"
+    : "+r"(at), "+r"(pieces) : : "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d16", "d17", "cc", "memory");
+}
 void copy_groups(u32 *to, const u32 *from, u32 pieces)  /* pieces of sixteen dots, each in one go: the memory of pictures is slow to write in small ones */
 {
   if (pieces) __asm__ volatile("1: vldmia %1!, {d0-d7}\n vstmia %0!, {d0-d7}\n subs %2, %2, #1\n bne 1b"
