@@ -605,7 +605,7 @@ static void want_whole(u32 t) { map.whole_at = t | 1; gauge_ask_now = 0; tell_ou
 static struct { u32 hidden_at, back_at, pictures; int on, never, asks; } pause;      /* on: the iPhone has been told to stop drawing its map; never: that ended its stream; asks: nothing came after the pause */
 static u32 look_told;                                  /* which of the owner's choices our code in DiPO.exe has; counted from 1 */
 static int no_wide;                     /* no map has come from an iPhone that was told of the large picture, or of so many: the next test asks in another way */
-static u32 seen_high(void) { return look_is(LOOK_PLAYER) ? PLAYER_Y - MAP_Y : MAP_SEEN_H; }      /* the song has its line below it */
+static u32 seen_high(void) { return look_is(LOOK_PLAYER) || look_is(LOOK_RATE) || look_is(LOOK_TRIP) ? PLAYER_Y - MAP_Y : MAP_SEEN_H; }      /* the song has its line below it */
 static u32 safe_high;                                  /* what the map that is on has of that */
 #define FINE_APART L"map-high-apart"
 #define FINE_MIDDLE L"map-high-middle"
@@ -626,7 +626,7 @@ static void quick_now(u32 t)                           /* the choice counts at o
 }
 static void size_map(void)
 {
-  int fine = carplay_high == HIGH_ON, middle = is_middle(), quarters = look_is(LOOK_LARGE) ? 3 : 4, may = !no_wide && second_may(), wide = may && !(fine && is_apart());      /* 3: of the dots each way, see smooth.c */
+  int fine = carplay_high == HIGH_ON, middle = is_middle(), quarters = look_is(LOOK_LARGE) ? 3 : 4, may = !no_wide && second_may(), wide = may && !(fine && is_apart() && !look_is(LOOK_FIRST));      /* 3: of the dots each way, see smooth.c */
   begun_apart = may && !wide;
   u32 w = (u32)(MAP_W * quarters / 4), h = (u32)(MAP_H * quarters / 4), all_w = !fine ? FULL_W : middle ? MID_W : HIGH_W, all_h = !fine ? FULL_H : middle ? MID_H : HIGH_H;
   u32 x = wide ? (!fine ? MAP_MIDDLE_X : middle ? MIDDLE_MIDDLE_X : HIGH_MIDDLE_X) - w / 2 : 0, y = wide ? (!fine ? MAP_MIDDLE_Y : middle ? MIDDLE_MIDDLE_Y : HIGH_MIDDLE_Y) - h / 2 : 0;
@@ -815,7 +815,7 @@ static void map_waits(const inside *n, int offered, u32 t)      /* nothing is re
 static int is_wide(void) { return want[MAP_TEST].map_width > MAP_W; }
 static int fits_high(void) { return !is_wide() || want[MAP_TEST].map_width == (is_middle() ? MID_W : HIGH_W); }
 static int other_size(void) { return is_wide() ? !fits_high() != (carplay_high != HIGH_ON) : begun_apart && carplay_high != HIGH_ON; }      /* High resolution was turned on, turned off or given up meanwhile: the decoder has one stream for both, so the two have to be of one size. Until 0.7.0 turning it on was forgotten here, and the map was lost */
-int map_wide(void) { return phase == ON && mode == MAP_TEST ? is_wide() : wanted == MAP_TEST && !no_wide && !(carplay_high == HIGH_ON && is_apart()); }
+int map_wide(void) { return phase == ON && mode == MAP_TEST ? is_wide() : wanted == MAP_TEST && !no_wide && !(carplay_high == HIGH_ON && is_apart() && !look_is(LOOK_FIRST)); }
 int map_middle(void) { return map_wide() && is_middle(); }
 static volatile int piles;
 void map_piles_up(void) { piles = 1; }
@@ -864,7 +864,8 @@ static int fine_ends(int offered, u32 t)               /* 1: something was given
   if (!why) return 0;
   LOGE("[map] High resolution, %s: %s. The map: offered %u times, asked for %u times, came %u, ended %u; %u pictures, gauge %d, chips %d", both ? "both in one decoder" : "the map by the processor", why, was.maps_offered, was.asked, was.came, was.ended, map.pictures, gauge_state, second_state());
   fine_anew();
-  if (both) { int middle = !never && !is_middle(); fine_middle = middle; carplay_mark(FINE_MIDDLE, middle); fine_apart = !middle; carplay_mark(FINE_APART, !middle); LOG("[map] %s", middle ? "both are to have a size in between now" : "the processor is to draw the map now"); leave(RESIZE_OFF, t); carplay_anew(); }      /* the map is wanted still: it begins anew, in another size, and High resolution stays */
+  if (both && look_is(LOOK_FIRST) && (never || is_middle())) { LOG("[map] the driver map comes first: High resolution goes"); carplay_high_no_map(why); }
+  else if (both) { int middle = !never && !is_middle(); fine_middle = middle; carplay_mark(FINE_MIDDLE, middle); fine_apart = !middle; carplay_mark(FINE_APART, !middle); LOG("[map] %s", middle ? "both are to have a size in between now" : "the processor is to draw the map now"); leave(RESIZE_OFF, t); carplay_anew(); }      /* the map is wanted still: it begins anew, in another size, and High resolution stays */
   else carplay_high_no_map(why);
   return 1;
 }

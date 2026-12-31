@@ -109,8 +109,8 @@ public:
   void show_report()
   {
     static char t[5200]; static wchar_t w[5200];
-    int n = fmt(t, sizeof t, "Nordlys %s | High %d, middle %d, apart %d | CarPlay size %d, best %d | map: asked %d, told %d, now %d, best %d, ours %d (%d), extra on %d, test %d, solid %d ms, chips %d, state %d | keep %d, again %d\n", APP_VERSION, carplay_high, fine_middle, fine_apart,
-      carplay_size, carplay_best, map_rate, map_told, map_now, map_best, map_made, second_own(), dim_quick, second_tested(), dim_solid_ms(), map_chips, resize_state, map_keeps, carplay_again);
+    int n = fmt(t, sizeof t, "Nordlys %s | High %d, middle %d, apart %d | CarPlay size %d, best %d | map: asked %d, told %d, now %d, best %d, ours %d (%d), extra on %d, test %d, solid %d ms (%d), chips %d, state %d | keep %d, again %d\n", APP_VERSION, carplay_high, fine_middle, fine_apart,
+      carplay_size, carplay_best, map_rate, map_told, map_now, map_best, map_made, second_own(), dim_quick, second_tested(), dim_solid_ms(), dim_passes(), map_chips, resize_state, map_keeps, carplay_again);
     n += log_report(t + n, (int)sizeof t - n);
     int i = 0;
     for (; i < n; i++) w[i] = (unsigned char)t[i];
@@ -188,6 +188,8 @@ public:
     else if (what == 40) carplay_anew();
     else if (what == 41) show_report();
     else if (what == 44) second_test();
+    else if ((what >= 45 && what <= 50) || (what >= 52 && what <= 54)) { static const int LINE[] = { LOOK_BAR, LOOK_NEXT, LOOK_RATE, LOOK_BREAK, LOOK_LINE, LOOK_BRIEF, 0, LOOK_MIRROR, LOOK_FIRST, LOOK_TRIP }; look_choose(LINE[what - 45], v); choices_save(); }
+    else if (what == 51) songs_forget();
     else if (what >= 37 && what <= 39) { sound_choose(LOOK_TONE + what - 37, v); choices_save(); }
     else if (what == 36) { look_choose(LOOK_PLACE, v); choices_save(); }
     else if (what == 33) { look_choose(LOOK_PLAYER, v); choices_save(); }
@@ -209,7 +211,7 @@ public:
   /* what choices.c has read: the page's keys begin with it */
   void kept_choices()
   {
-    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT }, { "player", LOOK_PLAYER }, { "cardAt", LOOK_PLACE }, { "tone", LOOK_TONE }, { "wide", LOOK_WIDE }, { "even", LOOK_EVEN }, { "calls", LOOK_CALLS }, { "pops", LOOK_POPS } };
+    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT }, { "player", LOOK_PLAYER }, { "cardAt", LOOK_PLACE }, { "tone", LOOK_TONE }, { "wide", LOOK_WIDE }, { "even", LOOK_EVEN }, { "calls", LOOK_CALLS }, { "pops", LOOK_POPS }, { "bar", LOOK_BAR }, { "upNext", LOOK_NEXT }, { "gauge", LOOK_RATE }, { "breaks", LOOK_BREAK }, { "lineStyle", LOOK_LINE }, { "brief", LOOK_BRIEF }, { "mirror", LOOK_MIRROR }, { "mapFirst", LOOK_FIRST }, { "trip", LOOK_TRIP } };
     for (unsigned i = 0; i < sizeof ONES / sizeof *ONES; i++) set(ONES[i].name, look_is(ONES[i].what));
   }
 
@@ -364,7 +366,7 @@ private:
     set("tileOn", tile_on());                          /* first: the two sizes are the tile's then, and not the size button's */
     set("resizing", resize_state); set("stick", stick_state); set("fills", resize_fills);
     set("mapPictures", map_pictures); set("keepMap", map_keeps); set("mapRate", map_rate); set("mapTold", map_told); set("mapNow", map_now); set("mapBest", map_best); set("smooth", carplay_smooth); set("carBest", carplay_best); set("largeMap", look_is(LOOK_LARGE)); set("mapping", map_says()); set("dimWay", dim_way); set("dim", dim_says());
-    set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home); set("fullTaps", resize_full); set("pinching", pinch_state); set("pinch", pinch_on()); set("chips", map_chips); set("mapMade", map_made); set("quick", dim_quick); set("tested", second_tested()); set("refused", map_refused);
+    set("chip", chip_says()); set("damaged", resize_damaged); set("homeTaps", resize_home); set("fullTaps", resize_full); set("pinching", pinch_state); set("pinch", pinch_on()); set("chips", map_chips); set("mapMade", map_made); set("quick", dim_quick); set("tested", second_tested()); car_tick(GetTickCount()); set("refused", map_refused);
   }
 
   void watch()

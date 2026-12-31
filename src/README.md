@@ -1,6 +1,6 @@
 # Stormbreaker
 
-> **This is a changed version, 0.15.0 (30 December 2026), of mazzarin's Stormbreaker 0.1.13.** No car has run it yet.
+> **This is a changed version, 0.16.0 (30 December 2026), of mazzarin's Stormbreaker 0.1.13.** No car has run it yet.
 >
 > - **An app of its own**: Nordlys (Storm Keep until 0.1.10-look5), number `0x000000EC`. It can be installed beside the original Stormbreaker and has its own folder and log (`logs\Nordlys`). Only one of them can run at a time. The text below still calls it Stormbreaker.
 > - **A new page**: one large key for CarPlay, one switch for the driver map, and all the rest behind **Settings**. The text below still uses the old names of the keys.
@@ -14,6 +14,7 @@
 > - **Open with the car** (`start/`, `view/boot.c`): the way is from klusekP's SensusCarPlay (GPL-3.0) and aaayd's SPAppstore; the code is this app's own. **High resolution** as in Mjolnir 0.1.30. The camera correction in `view/carplay.c` and `tests/stay_stories.py` are from Stormbreaker 0.1.14.
 > - **Song on driver map**: `view/song.c` reads the song in DiPO.exe, `view/player.c` draws the line, `add_player()` in `view/dim.c` puts it over each picture. `view/letters.bin` is made from DM Sans by `tests/make_letters.py`.
 > - An iPhone that connects through a wireless adapter (`phone_took_it()` in `view/carplay.c`, and the `dongle` stories in `tests/test_unit.py`) is from Mjolnir 0.1.33.
+> - That the display passes over the fourth bytes (`pass_over()` to `solid_begins()` in `view/dim.c`), and how the car's range and fuel use are read (`view/car.c`), are from Stormbreaker 0.3.1 by mazzarin (GPL-3.0).
 > - `view/wireless.c` writes what the unit has that CarPlay without a cable would need into the log. Nothing is opened or sent.
 > - **Not here**: sending logs (`report.c`, `net.c`, `gate.c`, `pack.c`, `permit.cpp`, `open.c`, BearSSL).
 > - **Size button** is on the page again (`resize_turn`). While CarPlay is large, every finger is the iPhone's; below a small one, a tap makes it large.

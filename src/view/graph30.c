@@ -807,6 +807,19 @@ static void places_left(u32 number)                    /* two.oldest is new */
 {
   for (int i = 0; i < two.places; i++) if (two.place[i].came && !two.place[i].left && (int)(two.place[i].came - 1 - two.oldest) < 0) two.place[i].left = number;
 }
+/* Where CarPlay's own pictures lie, for the driver display's mirror. The renderer still gets them as ever; the scaler only reads */
+enum { FIRST_KEPT = 4 };
+volatile int graph30_mirrors;
+static u32 first_at[FIRST_KEPT]; static volatile u32 first_came;
+int graph30_first_done(unsigned number, unsigned *at)
+{
+  u32 came = first_came; FENCE();
+  if (!came || !two.on || two.broken) return 0;
+  if (!number) number = came;
+  if (came - number > 1) return 0;
+  *at = first_at[number % FIRST_KEPT]; FENCE();
+  return first_came - number <= 1 ? (int)number : 0;
+}
 /* A picture comes out of the decoder. 1: it is not CarPlay's, or nobody knows whose it is; the renderer must not have it */
 static int two_took(void *sample)
 {
@@ -818,7 +831,11 @@ static int two_took(void *sample)
   two.out = a[0];
   u32 at = place_of(sample);
   if (at) places_seen(at, a[0], (int)two.slot[i].second);
-  if (!two.slot[i].second) { if ((int)(a[0] - two.anew) > 0) ADD(two.proven, 1); return 0; }
+  if (!two.slot[i].second) {
+    if (at) { first_at[(first_came + 1) % FIRST_KEPT] = at; FENCE(); first_came++; if (graph30_mirrors && two.tell) SetEvent(two.tell); }
+    if ((int)(a[0] - two.anew) > 0) ADD(two.proven, 1);
+    return 0;
+  }
   if (!at) { two_break("a picture of the second video has no address"); return 1; }
   two.done[two.came % TWO_SLOTS].number = two.slot[i].number; two.done[two.came % TWO_SLOTS].at = at; FENCE();
   lies_at(at, sample);
@@ -837,7 +854,7 @@ static void two_fresh(void)                            /* for new filters: what 
 {
   two_drop();
   two.in = two.out = two.given = two.came = two.level = two.held = two.oldest = 0;
-  two.places = 0; two.soonest = two.robbed = 0; two_anew();
+  two.places = 0; two.soonest = two.robbed = 0; first_came = 0; two_anew();
 }
 int graph30_second_give(unsigned run, const u8 *sets, u32 nsets, const u8 *p, u32 n, unsigned number)
 {

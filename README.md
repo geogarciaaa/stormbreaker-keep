@@ -46,6 +46,15 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.16.0, the beta** (on the branches `beta` and `more-fps`. No car has run it)
+- **The most likely reason for 30 on the driver map is out of the way.** The video chip leaves one of the four bytes of each dot empty, in each of six cars whose logs mazzarin has read, and to set it for each picture took the processor 35 to 40 ms. Now the display is told not to look at that byte. This is his "Faster DIM" from Stormbreaker 0.3.1, which ran in a car on 30 December. It is watched for five seconds first. If the car wants it back, it is given back, and it is never tried again with this version. The car's setting is put back when the map ends, when the app breaks, or at its next start.
+- **Mirror CarPlay** (Settings, Look, Driver display). The driver display shows the upper, middle or lower part of CarPlay itself, so also Waze or Google Maps, at CarPlay's own speed. On a PC: 58 a second.
+- **Driver map first** (Settings, CarPlay), on at first. If High resolution and the map are too much together, High resolution goes. Before, the map went down to 15 to 25 a second.
+- **Song line**: a progress bar, and what comes next in the last 10 seconds. The car is told neither how long a song is nor which one follows. So Nordlys learns both by listening, and shows them **from the second time** that you hear a song. The next song has a name only while a list plays in the order that it knows; otherwise it says "Next song in 0:08". What it has learned stays in the car, and one tap forgets it. Changes fade over softly.
+- **Themes**: eight colours for the app and the line, and three styles for the line: dark, light, or the colour itself.
+- **Also for the driver display**: a gauge for the map's pictures a second, range and fuel use while no music plays, a word after each two hours, and the song only when it changes. All of it can be turned off.
+- Nothing of this changes Volvo's own screens or the gauges. Your car has four themes of its own for those: Settings, My Car, Displays, Display Themes.
+
 **0.15.0** (on the branch `more-fps` only. 0.14.0 still showed 30 a second in a car)
 - **More that could hold the driver map at 30, without a word about it:**
   - If the video chip leaves the fourth byte of each dot empty (the car's own map would show through), Nordlys made no pictures of its own at all. Now it sets those bytes itself, in the quicker of two ways, which it measures in your car.

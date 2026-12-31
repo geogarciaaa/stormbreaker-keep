@@ -1,19 +1,45 @@
 /* song_car.h - for player_test.c: DiPO.exe's memory as view/song.c expects it, with each of the ways in which a text may begin */
 #include <ihu/ihu.h>
+#ifndef GENERIC_READ
+#define GENERIC_READ 0x80000000
+#endif
+#include "../view/unit.h"
 static u8 mem[65536]; enum { BASE = 0x300000, GLOBAL = 0, MANAGER = 0x100, STORE_AT = 0x400, TEXTS = 0x1000 };
 int carplay_read(u32 at, void *to, u32 n) { if (at < BASE || at + n > BASE + sizeof mem) return 0; memmove(to, mem + at - BASE, n); return 1; }
 u32 carplay_manager(void) { return BASE + GLOBAL; }
-static int player_on = 1; int look_is(int what) { return player_on; }
+static int player_on = 1, extra[LOOK_CHOICES]; int look_is(int what) { return what >= LOOK_BAR || what == LOOK_ACCENT ? extra[what] : player_on; }
+volatile int map_now; volatile char car_says[64];
+static u8 disk[2][40000]; static u32 disk_n[2]; static int disk_there[2], disk_bad, saves;      /* 0: the file, 1: the new one */
+HANDLE thread_start(const char *name, DWORD (*f)(void *), void *arg, u32 stack, int prio) { f(arg); return (HANDLE)(intptr_t)9; }
 const wchar_t *g_data = L""; wchar_t g_base[260];
 #undef ReadFile
 #undef CreateFileW
 #undef CloseHandle
 #undef wsprintfW
+#undef WriteFile
+#undef FlushFileBuffers
+#undef DeleteFileW
+#undef MoveFileW
+#undef GetLastError
 static int read_letters_file(void *to, unsigned n, DWORD *got) { FILE *f = fopen("view/letters.bin", "rb"); *got = fread(to, 1, n, f); fclose(f); return 1; }
-#define CreateFileW(...) ((HANDLE)(intptr_t)5)
-#define ReadFile(h, to, n, got, o) read_letters_file(to, n, got)
-#define CloseHandle(h) 1
-#define wsprintfW(...) 0
+static int path_new, path_songs;
+static HANDLE open_it(u32 how) { if (!path_songs) return (HANDLE)(intptr_t)5; if (how & 0x40000000) { disk_n[path_new] = 0; disk_there[path_new] = 1; return (HANDLE)(intptr_t)(6 + path_new); } return disk_there[path_new] ? (HANDLE)(intptr_t)(6 + path_new) : INVALID_HANDLE_VALUE; }
+static int read_it(HANDLE h, void *to, unsigned n, DWORD *got) { int k = (int)(intptr_t)h - 6; if (k < 0) return read_letters_file(to, n, got); *got = disk_n[k] < n ? disk_n[k] : n; memmove(to, disk[k], *got); return 1; }
+static int write_it(HANDLE h, const void *p, u32 n, DWORD *put) { int k = (int)(intptr_t)h - 6; if (disk_bad) return 0; memmove(disk[k], p, n); disk_n[k] = n; *put = n; saves++; return 1; }
+static int path_is(int more) { path_songs = 1; path_new = more; return 0; }
+#define CreateFileW(p, how, ...) ((void)(p), open_it(how))
+#define ReadFile(h, to, n, got, o) read_it(h, to, n, got)
+#define WriteFile(h, p, n, put, o) write_it(h, p, n, put)
+#define FlushFileBuffers(h) 1
+#define DeleteFileW(p) ((void)(p), disk_there[path_new] = 0, 1)
+#define MoveFileW(a, b) (memmove(disk[0], disk[1], sizeof disk[0]), disk_n[0] = disk_n[1], disk_there[0] = 1, disk_there[1] = 0, 1)
+#define GetLastError() 0
+#define CloseHandle(h) (path_songs = 0, 1)
+#define wsprintfW(to, f, ...) path_of(f, #__VA_ARGS__)
+
+#undef wsprintfW
+#define wsprintfW(to, f, ...) path_of(sizeof #__VA_ARGS__ > 14, ##__VA_ARGS__, L"", L"")
+static int path_of(int three, const wchar_t *a, const wchar_t *b, const wchar_t *c, ...) { return b && b[0] == 's' ? path_is(c && c[0] == '.') : 0; }
 void *ihu_alloc(size_t n) { return calloc(1, n); }
 #include <stdarg.h>
 void log_line(int level, const char *f, ...) { char t[600]; va_list a; va_start(a, f); vsnprintf(t, sizeof t, f, a); va_end(a); told_name += strstr(t, "555") || strstr(t, "Anna") || strstr(t, "Weeknd"); (void)is_logged; }

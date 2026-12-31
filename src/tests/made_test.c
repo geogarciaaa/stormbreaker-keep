@@ -61,7 +61,9 @@ static unsigned flips, flip_at[4096]; static float flip_pos[4096];
 volatile int dim_quick, gauge_ask_now, graph30_two, carplay_high; const wchar_t *g_data = L"";
 static int smooth_on = 1;
 static u32 song_line[PLAYER_W * PLAYER_H]; static int has_line; const u32 *player_strip(void) { return has_line ? song_line : 0; }      /* the song's line, which lies over the map in what is on show; its time changes each second */
-int look_is(int what) { return what == LOOK_SMOOTH && smooth_on; }
+static int mirror_on; int look_is(int what) { return what == LOOK_MIRROR ? mirror_on : what == LOOK_SMOOTH && smooth_on; }
+volatile int graph30_mirrors, fine_middle; static unsigned first_n; static u32 first_place;
+int graph30_first_done(unsigned number, unsigned *at) { if (!first_n) return 0; if (!number) number = first_n; if (first_n - number > 1) return 0; *at = first_place + number % 2; return (int)number; }
 int carplay_mark(const wchar_t *n, int on) { (void)n; (void)on; return 1; }
 void log_line(int level, const char *f, ...) { (void)level; (void)f; }
 int gauge_urgency(void) { return 252; }
@@ -84,6 +86,7 @@ int scaler_draw(void *r, int (*readable)(const u8 *, u32), void *about)
 #else
   j->ms = part ? 0 : 3; now_ms += j->ms;
 #endif
+  if (j->x + j->w > FULL_W || j->y + j->h > FULL_H || (carplay_high == HIGH_ON && j->x != 48)) return SCALER_OTHER;
   if (part && scaler_is == 1) { j->error = 31; return SCALER_REFUSED; }
   if (part && scaler_is == 2) tx = tx > 8 ? tx - 8 : 0;
   for (u32 y = 0; y < j->to_h; y++) for (u32 x = 0; x < j->to_w && tx + x < BET_W; x++) screen[n][(ty + y * 1) * BET_W + tx + x] = film[j->from][(j->y + y * j->h / j->to_h) * FULL_W + j->x + x * j->w / j->to_w];
@@ -163,6 +166,18 @@ int main(void)
     printf("      the display's own test, parked: %d a second\n", second_tested()); check("test: 55 and more a second in a parked car, and the map is back in its place", second_tested() >= 55 && between_none(own.at)); (void)at0; (void)from;
     unsigned drawn = sum.drawn; for (stop = now_ms + 2000; now_ms < stop;) { second_test_tick(); if (second_new() || second_moved()) second_draw(&came); else now_ms++; } check("test: then it is quiet", sum.drawn == drawn);
     dim_quick = 0; second_test(); second_test_tick(); check("test: without Smoothest it says so", second_tested() == TEST_NOT_QUICK); dim_quick = 1; is.state = SECOND_OFF; second_test(); second_test_tick(); check("test: and without the chips", second_tested() == TEST_NO_CHIPS); }
+  { /* the mirror: CarPlay's own picture between the gauges, 60 a second, while the iPhone's map goes on coming behind it */
+    u32 came; tilted = 0; dim_quick = 1; memset(&own, 0, sizeof own); memset(&is, 0, sizeof is); is.proven = 1; memset(film_no, 0, sizeof film_no); newest = 0; u32 part[4] = { 48, 240, BET_W, BET_H }; second_begin(part); is.state = SECOND_RUNS; first_place = FILMS - 2; first_n = 0; mirror_on = 2;
+    static u32 car[2][8]; unsigned number = 0, next = now_ms, next_car = now_ms, begun = flips, drew = 0, wrong = 0; int stalled = 0; unsigned t0 = now_ms;
+    while (now_ms - t0 < 10000) {
+      if (now_ms >= next) { draw_film(++number, 0); second_give((const u8 *)"", 0, (const u8 *)"", 1, number == 1, next); next += 33; stalled |= second_stalls(); }
+      if (now_ms >= next_car) { unsigned k = first_place + (first_n + 1) % 2; for (int y = 0; y < FULL_H; y += 1) for (int x = 0; x < FULL_W; x += 1) film[k][y * FULL_W + x] = (first_n + 1) * 65793u ^ (u32)(y * 3 + x); first_n++; next_car += 17; }
+      if (second_new() || second_moved()) { second_draw(&came); drew++; u32 x0 = (FULL_W - GAUGE_W) / 2 & ~1, y0 = (FULL_H - GAUGE_H) / 2 & ~1; for (u32 y = 0; y < BET_H; y += 37) for (u32 x = 0; x < BET_W; x += 41) wrong += screen[shown][y * BET_W + x] != film[first_place + mirror_seen % 2][(y0 + y) * FULL_W + x0 + x]; } else now_ms++;
+    }
+    (void)car; printf("      the mirror: %u a second, %u dots wrong\n", (flips - begun) / 10, wrong); check("mirror: CarPlay's picture, 55 and more a second, dot for dot, and nothing stalls", drew / 10 >= 55 && !wrong && !stalled && graph30_mirrors);
+    unsigned drawn = sum.drawn; for (unsigned stop = now_ms + 2000; now_ms < stop;) { if (second_new() || second_moved()) second_draw(&came); else now_ms++; } check("mirror: CarPlay stands still: nothing is drawn", sum.drawn - drawn <= 1);
+    mirror_on = 0; draw_film(++number, 0); check("mirror: off: the iPhone's map again, at once", second_new() && second_draw(&came) == DRAW_DONE && !graph30_mirrors && own.at.y16 == 0 && !broken());
+    mirror_on = 1; carplay_high = HIGH_ON; first_n++; for (int i = 0; i < 40; i++) { if (second_new()) second_draw(&came); now_ms += 17; first_n++; } check("mirror: CarPlay's picture is smaller than it should be: the map again, and the chips go on", !mirrors() && is.state == SECOND_RUNS && !refused); carplay_high = 0; mirror_on = 3; check("mirror: another part is tried again", mirrors() == 3); mirror_on = 0; second_new(); bad_orders = 0; }
   { int tests = 0, ends = 0, wrong = 0, back = 0; u32 came; is.state = SECOND_RUNS; srand(77);      /* anything, in any order */
     for (int q = 0; q < 20; q++) {
       unsigned stop; u32 part[4] = { 48, 240, BET_W, BET_H }; tilted = rand() % 2; dim_quick = rand() % 8 != 0; solid_takes = rand() % 14; scaler_is = 0; has_line = rand() % 2; memset(&own, 0, sizeof own); memset(&is, 0, sizeof is); is.proven = 1; memset(film_no, 0, sizeof film_no); newest = 0;

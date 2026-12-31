@@ -87,6 +87,33 @@ static int lead(int layer, u32 first, u32 second)
   if (!ok) LOGE("[dim] the display driver does not lead layer %d to %x and %x, error %u", layer + 1, first, second, GetLastError());
   return ok;
 }
+/* A layer's MODE says whether the display looks at the fourth byte of each dot, how much of it is to be seen: for the car's map it does. The unit's scaler leaves that byte at 0, in each of 57 cases in the logs of six cars, and to
+ * set it 245,760 times for each picture took the processor 35 to 40 ms. But CarPlay's own layer has this bit at 0. What the bits are called is in Linux' driver for these chips, rcar_du_regs.h: PnMR_SPIM_ALP, alpha blending, and
+ * PnMR_SPIM_TP_OFF, no transparent colour. All of this, down to looks_again(), and what is watched below, is from Stormbreaker 0.3.1 (mazzarin), where it ran in a car on 30 December 2026: "Faster DIM" */
+enum { LOOKS_THROUGH = 0x1000, HOW_THROUGH = 0x7000, AS_THE_MAP = 0x5000 };      /* the bit; all bits about that; and how the car has them for its map: with anything else nothing is touched */
+#define PASSES L"dim-passes"                           /* a mark on the disk while the bit is ours */
+static volatile int passes;                            /* the layer, from 1 on, that passes over the fourth bytes because of us */
+static int pass_over(int layer, int yes)
+{
+  struct { u32 count, number, value, bits; } say = { 1, number_of(layer, MODE), yes ? 0 : LOOKS_THROUGH, LOOKS_THROUGH };
+  u32 answer[4] = { 0 };
+  int ok = call_driver(CALL_WRITE, &say, sizeof say, answer, sizeof answer);
+  if (!ok) LOGE("[dim] the display driver does not change how it looks at layer %d, error %u", layer + 1, GetLastError());
+  return ok;
+}
+static int looks_again(int layer)                      /* at them, as the car has it. Only if all of that is as we have left it: otherwise the car has set it since. 0: that cannot be done */
+{
+  enum { NAP = 5, TAKES_MS = 300 };
+  u32 mode = 0;
+  for (u32 t = GetTickCount();; Sleep(NAP)) {
+    if (read_one(number_of(layer, MODE), &mode) && (mode & HOW_THROUGH) != (AS_THE_MAP & ~LOOKS_THROUGH)) break;
+    if (GetTickCount() - t >= TAKES_MS) { LOGE("[dim] layer %d still passes over the fourth bytes: mode %x", layer + 1, mode); return 0; }
+    pass_over(layer, 0);
+  }
+  passes = 0;
+  carplay_mark(PASSES, 0);
+  return 1;
+}
 static volatile int dying;                             /* the app breaks: from now on no thread leads the layer to our pictures */
 static int lead_ours(int layer, u32 first, u32 second) { return !dying && lead(layer, first, second) && !dying; }      /* 0: it has to be led back, as this may have come after dim_crash() */
 static int is_led(int layer, u32 first, u32 second)    /* 1: it is so now; it may take a moment */
@@ -382,13 +409,18 @@ static int repair(void)                                /* the last start was end
 {
   note n;
   u32 at[2] = { 0, 0 };
-  if (!read_note(&n)) LOG("[dim] the note of an earlier start cannot be read: nothing is done");
+  enum { FIRST_MAP = 1 };                              /* where the car's map was in each car that has been seen */
+  int layer = FIRST_MAP;
+  if (GetFileAttributesW(path_of(NOTE)) == INVALID_FILE_ATTRIBUTES) LOG("[dim] an earlier start ended while the display passed over the fourth bytes");
+  else if (!read_note(&n)) LOG("[dim] the note of an earlier start cannot be read: nothing is done");
   else {
+    layer = (int)n.layer;
     if (!read_place((int)n.layer, at)) return DIM_NO_ANSWER;      /* the note stays for the next start */
     if (!is_our(at[0], n.ours) && !is_our(at[1], n.ours)) LOG("[dim] an earlier start ended in the test, and the car has its layer again");
     else if (!lead_back((int)n.layer, n.was, n.ours)) return DIM_LEFT;
     else LOG("[dim] an earlier start ended in the test: layer %u is led back to %x and %x", n.layer + 1, n.was[0], n.was[1]);
   }
+  if (carplay_marked(PASSES) && !looks_again(layer)) return DIM_NO_ANSWER;      /* both notes stay */
   forget_note();
   return DIM_OFF;
 }
@@ -421,7 +453,7 @@ static const u8 SHAPE[] = { MODE, ROW, WIDE, HIGH };   /* what has to stay as it
 /* Of MODE: which of the layer's two pictures is on show. The car draws into the other one and then changes this, so it does it whenever its own map moves, as in a car that drives. That takes nothing from us: both
  * addresses are of the same picture of ours. 0.1.4 took it for another shape, and its map ended there (in the car, 28 December 2026) */
 enum { SECOND_ONE = 0x80 };
-static u32 shape_of(u32 value, int part) { return part == MODE ? value & ~(u32)SECOND_ONE : value; }
+static u32 shape_of(u32 value, int part) { return part == MODE ? value & ~(u32)(SECOND_ONE | LOOKS_THROUGH) : value; }      /* and that bit may be ours, see solid_look() */
 volatile int dim_quick;                                /* resize.c: the iPhone was asked for 60 a second. With REST_MS, and what drawing takes, no more than some 38 fit in; with REST_QUICK_MS some 45. That is one refresh of a display with 60 a second; that ours is one is NOT known. If it is slower, pictures tear */
 enum { REST_QUICK_MS = 17 };
 enum { REST_MS = 20, TAKEN_SPAN_MS = 60000 };          /* after so long the display has let go of the picture before; if the car takes its layer back more than AGAIN_MOST times, each less than this after the last one, it can have it */
@@ -437,6 +469,7 @@ static struct {
   u32 took[TOOK_ALL];
   int how[2], borrowed, next, hidden, first, counted, told_so, all_values, by_chip[2], chip_shows, light;      /* by_chip: somebody else than draw_row() has drawn into this picture of ours, so in_it does not say what is in it; chip_shows: and the one on show is such a one */      /* counted: that the car has taken its layer back, until it is led to ours again */
   volatile u32 *third; int third_how, third_kept, last_place, before_place;      /* the third picture, for more of them in a second, see fast(); last_place, before_place: 0 to 2, which one was shown last, and which one before that */
+  u32 watched_since, moves; int solid, tried, bare[3];      /* solid: SOLID_, who sees to it that nothing can be seen through our dots; watched_since: when the display began to pass over the fourth bytes; moves: how often the car has shown its other picture since then; bare: this picture of ours has none */
   u32 mode, changes, led;                              /* the layer's MODE at the last look; how often the car has shown its other picture, and how often it has set its addresses, since that was asked last. Seen by chance: at least */
 } live;
 
@@ -522,14 +555,57 @@ int dim_live_open(void)                                /* DIM_OFF: it can begin,
   if (is != DIM_OFF) dim_live_close();
   return is;
 }
+/* Whether the car sets the whole MODE each time that it shows its other picture, and so the bit as well, is in none of the files that we have. So the bytes go on being set for WATCH_MS while the display passes over them already. If
+ * the bit comes back, now or later, they are set again at once in both pictures, first in the one that is on show, and the bit is the car's for good. So that can be seen for a moment, once */
+enum { SOLID_BY_HAND, SOLID_WATCHED, SOLID_BY_DISPLAY, WATCH_MS = 5000, TELLS_MS = 500 };
+#define PASSES_NOT L"dim-passes-not-" APP_VERSION
+int forget_refusal;                                     /* tests/third_test.c */
+static int refuses_it(void) { static int is = -1; if (is < 0 || forget_refusal) is = carplay_marked(PASSES_NOT); return is; }
+static void make_solid(volatile u32 *va);
+static void by_hand(void)                              /* the picture that is on show has its fourth bytes again, and then the others */
+{
+  live.solid = SOLID_BY_HAND;
+  int shown = live.third ? live.last_place : !live.next;
+  for (int k = 0; k < 3; k++) {
+    int i = (shown + k) % 3;
+    volatile u32 *va = i == 2 ? live.third : live.va[i];
+    if (live.bare[i] && va) make_solid(va);
+    live.bare[i] = 0;
+  }
+}
+static void solid_look(u32 mode, u32 t)                /* at each look at the layer */
+{
+  if (live.solid == SOLID_BY_HAND) return;
+  if (mode & LOOKS_THROUGH) {
+    if (live.solid == SOLID_WATCHED && !live.moves && t - live.watched_since < TELLS_MS) return;      /* it may take a moment */
+    LOG("[dim] the display looks at the fourth bytes again after %u ms, mode %x; the car has shown its other picture %u times meanwhile. From now on they are set, as before", t - live.watched_since, mode, live.moves);
+    passes = 0; live.tried = 1;
+    by_hand();
+    carplay_mark(PASSES_NOT, 1); carplay_mark(PASSES, 0);
+  } else if (live.solid == SOLID_WATCHED && t - live.watched_since >= WATCH_MS) {
+    LOG("[dim] the display passes over the fourth bytes, mode %x; the car has shown its other picture %u times in %u ms. So they are not set any more", mode, live.moves, t - live.watched_since);
+    live.solid = SOLID_BY_DISPLAY;
+  }
+}
+static void solid_begins(void)                         /* a picture by the scaler is on show, with its fourth bytes set */
+{
+#ifndef STABLE
+  if (live.solid != SOLID_BY_HAND || live.first || live.tried || (live.mode & HOW_THROUGH) != AS_THE_MAP) return;
+  live.tried = 1;
+  if (refuses_it() || !carplay_mark(PASSES, 1)) return;
+  passes = live.map.layer + 1; live.watched_since = GetTickCount(); live.moves = 0;
+  if (!dying && pass_over(live.map.layer, 1) && !dying) live.solid = SOLID_WATCHED; else looks_again(live.map.layer);      /* this may have come after dim_crash() */
+#endif
+}
 static int same_shape(void)
 {
   for (u32 i = 0, is; i < sizeof SHAPE; i++) {
     if (!read_one(number_of(live.map.layer, SHAPE[i]), &is)) return 0;
     if (shape_of(is, SHAPE[i]) != live.shape[i]) { LOG("[dim] the car has made something else of layer %d: %x instead of %x at %d", live.map.layer + 1, is, live.shape[i], SHAPE[i]); return 0; }
-    if (SHAPE[i] != MODE || is == live.mode) continue;
+    if (SHAPE[i] == MODE) solid_look(is, GetTickCount());
+    if (SHAPE[i] != MODE || !((is ^ live.mode) & ~(u32)LOOKS_THROUGH)) { if (SHAPE[i] == MODE) live.mode = is; continue; }
     if (!live.told_so++) LOG("[dim] the car shows its other picture of layer %d, mode %x: its own map moves. Both lead to ours", live.map.layer + 1, is);
-    live.mode = is; live.changes++;
+    live.mode = is; live.changes++; live.moves++;
   }
   return 1;
 }
@@ -628,7 +704,7 @@ int dim_live_draw(const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, in
     live.due[n][r] = 0;
     for (u32 k = 0; k < 2; k++) draw_row(n, 2 * r + k, which, y + (2 * r + k) * (u32)row, u + r * (u32)uv_row, v + r * (u32)uv_row);
   }
-  live.by_chip[n] = 0;                                 /* every group of it was due, see chip_draws() */
+  live.by_chip[n] = live.bare[n] = 0;                  /* every group of it was due, see chip_draws() */
   return show_next(t);
 }
 /* ---- the same place, drawn by somebody else than the processor: the unit's scaler, see second.c ---- */
@@ -638,21 +714,24 @@ static void chip_draws(int n)                          /* so the next one by the
   live.by_chip[n] = 1;
   for (int r = 0; r < PAIRS; r++) live.due[n][r] = EVERY_GROUP;
 }
-/* The display shows what is behind a dot whose fourth byte is not 255. There are two ways to set them: only those bytes, which the processor may gather before they go to the memory, or whole dots, sixteen at a time, which have to be
- * read first. Which one is quicker depends on how the unit has mapped that memory. So the first pictures try both, and then it is the better one. Until 0.14.0 it was the first one, for each picture, and there were no pictures of our own */
-enum { SOLID_TRIES = 6 };                              /* of each */
-static struct { u32 n, ms[2]; } solid_way;
+/* The display shows what is behind a dot whose fourth byte is not 255. This memory is slow for each access and not for each byte: byte by byte it took 35 to 40 ms in two cars (Stormbreaker, 30 December 2026). So sixteen dots at a
+ * time are read, set and written. Better still is not to need it, see solid_begins() */
+static struct { u32 n, ms; } solid_way;
 static void make_solid(volatile u32 *va)
 {
-  int way = solid_way.n < 2 * SOLID_TRIES ? (int)(solid_way.n & 1) : solid_way.ms[1] < solid_way.ms[0];
   u32 t = GetTickCount();
-  if (way) fill_fourth((u32 *)va + TOP * DIM_W, GAUGE_W * GAUGE_H / GROUP);
-  else { volatile u8 *p = (volatile u8 *)(va + TOP * DIM_W) + DOT - 1; for (u32 i = 0; i < GAUGE_W * GAUGE_H; i++, p += DOT) *p = BLACK >> 24; }
-  if (solid_way.n >= 2 * SOLID_TRIES) return;
-  solid_way.ms[way] += GetTickCount() - t;
-  if (++solid_way.n == 2 * SOLID_TRIES) LOG("[dim] the fourth bytes of a picture take %u ms one by one, and %u ms in whole dots", solid_way.ms[0] / SOLID_TRIES, solid_way.ms[1] / SOLID_TRIES);
+  fill_fourth((u32 *)va + TOP * DIM_W, GAUGE_W * GAUGE_H / GROUP);
+  solid_way.ms += GetTickCount() - t;
+  if (++solid_way.n == 32) { LOG("[dim] the fourth bytes of a picture take %u ms", solid_way.ms / solid_way.n); solid_way.n /= 2; solid_way.ms /= 2; }
 }
-int dim_solid_ms(void) { u32 least = solid_way.ms[1] < solid_way.ms[0] ? solid_way.ms[1] : solid_way.ms[0]; return solid_way.n < 2 * SOLID_TRIES ? 0 : (int)(least + SOLID_TRIES - 1) / SOLID_TRIES + 1; }
+int dim_solid_ms(void) { return live.solid == SOLID_BY_DISPLAY || solid_way.n < 4 ? 0 : (int)(solid_way.ms / solid_way.n) + 1; }
+int dim_passes(void) { return live.solid; }
+static int scaled_solid(int n, int solid)              /* the scaler has drawn into this one */
+{
+  live.bare[n] = solid && live.solid == SOLID_BY_DISPLAY;
+  if (solid && !live.bare[n]) make_solid(n == 2 ? live.third : live.va[n]);
+  return 1;
+}
 /* From a light map to a dark one, and back, it goes softly here, too (smooth.c does it for what the processor draws). Both pictures are in the display's memory, which is slow to read: they are read once, into
  * in_it, which nobody needs while the scaler draws. Meanwhile the map stands still. */
 enum { SAMPLE = 16, READ_MOST_MS = 60, READ_LOOK = 32 };      /* one dot of so many each way tells the brightness; if reading both takes longer than that in this car, there is no soft change; so many rows are read between two looks at the clock */
@@ -697,6 +776,7 @@ static int fade_step(u32 t)
   for (u32 r = 0; r < GAUGE_H; r++) {
     u32 at = (TOP + r) * DIM_W;
     mix((u8 *)row, (const u8 *)(in_it[from] + at), (const u8 *)(in_it[!from] + at), share, sizeof row);
+    if (live.bare[0] | live.bare[1]) for (u32 x = 0; x < GAUGE_W; x++) row[x] |= BLACK;      /* so each step has them, whatever the display does with them meanwhile */
     copy_groups((u32 *)live.va[n] + at, row, GROUPS);
   }
   if (share == MIX_ALL) fade.since = 0;
@@ -759,7 +839,7 @@ static int fast(dim_writer *write, void *about, int solid, u32 t)
   if (seen) { Sleep((u32)seen); t = GetTickCount(); }
   if (n < 2) chip_draws(n);
   if (!write(place_at(n) + TOP * DIM_W * DOT, about)) return DRAW_SAME;
-  if (solid) make_solid(place_va(n));
+  scaled_solid(n, solid);
   add_player(n, place_va(n));
   __sync_synchronize();
   t = took(TOOK_WRITE, t);
@@ -772,6 +852,7 @@ static int fast(dim_writer *write, void *about, int solid, u32 t)
   live.all += GAUGE_H * GROUPS; live.written += GAUGE_H * GROUPS;
   live.last = took(TOOK_DRIVER, t);
   pace_shown(&paced, live.last);
+  if (solid) solid_begins();
   return DRAW_DONE;
 }
 int dim_live_scaled(dim_writer *write, void *about, int solid)
@@ -782,10 +863,12 @@ int dim_live_scaled(dim_writer *write, void *about, int solid)
   if (!rest(&t)) return DRAW_OVER;
   chip_draws(n);
   if (!write(chip_place(n), about)) return DRAW_SAME;
-  if (solid) make_solid(live.va[n]);
+  scaled_solid(n, solid);
   if (fade_begins(n, live.light)) return fade_step(GetTickCount());
   live.all += GAUGE_H * GROUPS; live.written += GAUGE_H * GROUPS;
-  return show_next(t);
+  int is = show_next(t);
+  if (is == DRAW_DONE && solid) solid_begins();
+  return is;
 }
 /* Is what the chip draws the same picture as ours? It goes to the place that nobody sees yet, which was spoilt before that. In squares of 16 x 16 dots, of which each fourth row counts, the mean of each colour has to be near ours: a
  * scaler has its own way with edges. Squares with little in them would be right in the wrong place, too, and grey ones with red and blue exchanged: so there have to be some of the other kinds */
@@ -878,7 +961,7 @@ int dim_live_close(void)                               /* 0: the car's map is no
   int is_back = 1;
   fade.since = 0;
   if (led_away) {
-    is_back = lead_back(live.map.layer, live.map.at, live.at);
+    is_back = lead_back(live.map.layer, live.map.at, live.at) && (!passes || looks_again(live.map.layer));
     if (is_back) { forget_note(); box_step("layer %d is the car's again, at %x and %x", live.map.layer + 1, live.map.at[0], live.map.at[1]); Sleep(SETTLE_MS); }
   }
   if (is_back) let_go();
@@ -893,11 +976,13 @@ void dim_crash(void)                                   /* the app is about to en
   if (!led_away || busy || driver == INVALID_HANDLE_VALUE) return;
   busy = 1;
   lead((int)led.layer, led.was[0], led.was[1]);
+  int one = passes;                                    /* another thread may set it to 0 just now */
+  if (one) pass_over(one - 1, 0);                      /* the mark for it stays, and the next start looks */
   busy = 0;
 }
 
 /* ---- for the page, on its thread ---- */
-void dim_start(void) { if (GetFileAttributesW(path_of(NOTE)) != INVALID_FILE_ATTRIBUTES && claim()) begin(0); }
+void dim_start(void) { if ((GetFileAttributesW(path_of(NOTE)) != INVALID_FILE_ATTRIBUTES || carplay_marked(PASSES)) && claim()) begin(0); }
 void dim_turn(int way)
 {
   if (!way) wanted = 0;

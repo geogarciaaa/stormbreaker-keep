@@ -6,6 +6,7 @@
  * where the text is. How a text begins there is in another library, which is not at hand. So that is found out in the car: it is one of a few ways, and only a title that reads like one settles it. */
 #include "unit.h"
 #include "player.h"
+#include "known.h"
 
 enum { STORE = 0, WHICH = 0xC, PLAYS = 0x20, FROM_PHONE = 0x2F, ENTRIES = 44, EACH = 48, ENTRIES_MOST = 5 };      /* FROM_PHONE: a byte, the car's sound is CarPlay's */
 enum { KIND = 4, TITLE = 8, ARTIST = 16, TEXT_AT = 4, IS_MUSIC = 1 };
@@ -68,7 +69,7 @@ static int read_song(song *s, int *plays)              /* 0: there is none now, 
   if (sure < SURE) { learn(title, artist); if (sure < SURE) return 0; }
   memset(s, 0, sizeof *s);
   name_at(title, s->title); name_at(artist, s->artist);
-  s->plays = *plays;
+  s->plays = *plays; s->wound = m[PLAYS / 4] == 3 || m[PLAYS / 4] == 4;
   return s->title[0] || s->artist[0];
 }
 static void read_letters(void)
@@ -148,6 +149,63 @@ static int settled(const song *s, const song *shown, u32 now)
 /* DiPO.exe empties a song's place in the middle of it: when its picture does not come over whole (NotifyFileTransferGetSize, 2C074, and GetData, 2C450), or a state cannot be read (2AFF0). And its note that the sound is CarPlay's goes
  * with each change of the source (2DF58). In a car the line was gone after some minutes, 29 December 2026. So the last song stays while the iPhone plays, until another one is there, and a little longer if it does not */
 enum { KEPT_MS = 8000 };
+/* What was learned about songs is kept in the car, in a file of this app, and nowhere else: names of songs do not go into the logs. Written on a thread of its own, seldom, and whole: a new file, which then takes the place of the old one */
+#define SONGS L"songs"
+enum { SAVE_MS = 300000 };
+static known_all kept_all; static volatile int saving; static volatile u32 forget_asked; static u32 saved_at, saved_change;
+static wchar_t *songs_path(wchar_t *to, const wchar_t *more) { wsprintfW(to, L"%s%s%s", g_data, SONGS, more); return to; }
+static DWORD save_thread(void *unused)
+{
+  wchar_t path[300], fresh[300];
+  DWORD put = 0, n = 12 + kept_all.count * sizeof(known_song);
+  (void)unused;
+  HANDLE h = CreateFileW(songs_path(fresh, L".new"), GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+  int ok = h != INVALID_HANDLE_VALUE && WriteFile(h, &kept_all, n, &put, 0) && put == n && FlushFileBuffers(h);
+  if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+  if (ok) { DeleteFileW(songs_path(path, L"")); ok = MoveFileW(fresh, path); }
+  if (ok) LOG("[song] %u songs are known, %u bytes", kept_all.count, n); else LOGE("[song] what is known of songs cannot be kept, error %u", GetLastError());
+  __sync_synchronize();
+  saving = 0;
+  return 0;
+}
+static void songs_save(void)
+{
+  if (saving) return;
+  saving = 1; saved_change = known_changes();
+  memcpy(&kept_all, known_table(), sizeof kept_all);
+  HANDLE th = thread_start("songs", save_thread, 0, 0, 252);
+  if (th) CloseHandle(th); else saving = 0;
+}
+static void songs_load(void)
+{
+  wchar_t path[300];
+  DWORD got = 0;
+  HANDLE h = CreateFileW(songs_path(path, L""), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+  if (h == INVALID_HANDLE_VALUE && (h = CreateFileW(songs_path(path, L".new"), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0)) == INVALID_HANDLE_VALUE) return;
+  int ok = ReadFile(h, &kept_all, sizeof kept_all, &got, 0) && known_take(&kept_all, got);
+  CloseHandle(h);
+  if (!ok) LOGE("[song] what was known of songs cannot be read, %u bytes: it begins anew", got);
+}
+void songs_forget(void) { forget_asked = 1; }          /* from the page; done where the table is used */
+static void songs_look(u32 now, int phone)
+{
+  static int read;
+  if (!read) { read = 1; saved_at = now; songs_load(); saved_change = known_changes(); }
+  if (forget_asked && !saving) { forget_asked = 0; known_forget(); songs_save(); saved_at = now; return; }
+  if (known_changes() != saved_change && (!phone || now - saved_at >= SAVE_MS)) { saved_at = now; songs_save(); }
+}
+/* So long on the way with the iPhone. A stop of a quarter of an hour is a break */
+enum { WAY_MS = 7200000, NOTE_MS = 20000, BREAK_MS = 900000 };
+static const char *way_note(u32 now, int phone)
+{
+  static u32 since, gone, said, until; static int on; static char text[64];
+  if (!phone) { if (on == 1) { on = 2; gone = now; } if (on == 2 && now - gone >= BREAK_MS) on = 0; return 0; }
+  if (!on) { since = now; said = 0; }
+  if (on != 1) on = 1;
+  u32 is = (now - since) / WAY_MS;
+  if (is != said) { said = is; until = now + NOTE_MS; fmt(text, sizeof text, "%u h on the way. Time for a break?", is * 2); return look_is(LOOK_BREAK) ? text : 0; }
+  return said && (int)(until - now) > 0 && look_is(LOOK_BREAK) ? text : 0;
+}
 void song_look(u32 now, int phone)                     /* on the thread of carplay.c, which alone reads in DiPO.exe's memory */
 {
   static u32 looked;
@@ -156,10 +214,19 @@ void song_look(u32 now, int phone)                     /* on the thread of carpl
   static song last;
   song s;
   int plays;
+  player_tick(now);
   if (now - looked < LOOK_MS) return;
   looked = now;
+  songs_look(now, phone);
+  const char *note = way_note(now, phone);
+  static char says[64];
+  int k = 0; for (; k < 63 && car_says[k]; k++) says[k] = car_says[k];
+  says[k] = 0;
+  player_info(phone && look_is(LOOK_TRIP) && says[0] ? says : 0);
+  if (phone && (note || look_is(LOOK_PLAYER) || look_is(LOOK_RATE) || look_is(LOOK_TRIP))) letters_there();
+  player_looks(look_is(LOOK_ACCENT), look_is(LOOK_LINE)); player_brief(look_is(LOOK_BRIEF));
+  player_shows(look_is(LOOK_BAR), look_is(LOOK_NEXT), phone && look_is(LOOK_RATE) ? map_now : -1); player_note(note);
   if (!look_is(LOOK_PLAYER) || !phone) { player_song(0, now); was = kept = 0; return; }
-  letters_there();
   player_pops(look_is(LOOK_POPS));
   int is = read_song(&s, &plays);
   if (is && !settled(&s, kept ? &last : 0, now)) { if (!kept) return; s = last; s.plays = plays; held = 0; }      /* what was there stays until then */
