@@ -89,6 +89,10 @@ void map_beat(u32 now, int session);                   /* on carplay.c's thread 
 void map_gone(void);
 int map_idle(void);                                    /* 1: map_beat() has nothing to do before the page asks for the map */
 void map_was_on(int rate);
+void looks_remembered(void);                           /* map_look.c: what was chosen for the map */
+void look_address(char *to, u32 room);                 /* the address that asks the iPhone for it */
+void look_size(u32 *mm, u32 *safe);                    /* how wide and how high the iPhone is told that the map is, in millimetres, and where in it the turn may be: x, y, width, height */
+void map_look_new(int all);                            /* it has changed; all 0: nothing that the address says */
 int map_gap(void);                                     /* ms from one picture on the driver display to the next, at least */
 void dim_watch(u32 came, u32 decoded, u32 drawn);      /* how the middle screen does, each a second */
 

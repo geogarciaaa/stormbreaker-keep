@@ -262,28 +262,41 @@ HERE static void into_ring(inside *p, u32 at, const u8 *from, u32 n)      /* n: 
 }
 
 /* ---- commands to the iPhone ---- */
-HERE static void send(inside *p, u32 session, u32 name_or_0, const char *word_or_0, const char *url)
+enum { STEP_NONE, STEP_CLOSER, STEP_FURTHER };
+HERE static void send(inside *p, u32 session, u32 name_or_0, const char *word_or_0, const char *url, int step)
 {
   u32 d = dictionary(p), params = dictionary(p);       /* which screen is meant is said in "params": beside the type it is not read, and the iPhone takes the middle one */
   if (d && params) {
     if (word_or_0) word(p, d, LIB(p->at.k_type), word_or_0); else FN(f3, LIB(p->at.dict_set))(d, LIB(p->at.k_type), LIB(name_or_0));
     word(p, params, LIB(p->at.k_uuid), p->id);
     if (url) word(p, params, LIB(p->at.k_url), url);
+    if (step) number_as(p, params, p->key_zoom, step == STEP_FURTHER);
     FN(f3, LIB(p->at.dict_set))(d, LIB(p->at.k_params), params);
     FN(f4, LIB(p->at.send_command))(session, d, p->at.async ? (u32)p->thunk[HOOK_ANSWER] : 0, 0);
   }
   drop(p, params); drop(p, d);
 }
 /* show_wanted: what the map is to look like, once more now that it is there: an iPhone may leave out the layout in the first address (mib2q-carplay-rgi
- * does the same). key_wanted: a whole picture, as dipo_command_force_keyframe does */
+ * does the same), or as it was chosen anew. key_wanted: a whole picture, as dipo_command_force_keyframe does. step_wanted: the map closer or further
+ * away. The iPhone knows steps only and does not say where it stands, so they are counted here, from the stream's beginning, and an app that starts
+ * later goes on from there */
 HERE static void say(inside *p, u32 session)
 {
-  if (p->key_wanted) { p->key_wanted = 0; send(p, session, p->at.k_force_key, 0, 0); }
-  if (p->show_wanted) { p->show_wanted = 0; send(p, session, 0, p->show, p->url); }
+  if (p->key_wanted) { p->key_wanted = 0; send(p, session, p->at.k_force_key, 0, 0, STEP_NONE); }
+  if (p->show_wanted) { p->show_wanted = 0; send(p, session, 0, p->show, p->url, STEP_NONE); }
+  int left = p->step_wanted ? p->zoom_to - p->zoomed : 0;
+  p->step_wanted = 0;
+  if (left) { send(p, session, 0, p->zoom, 0, left > 0 ? STEP_CLOSER : STEP_FURTHER); p->zoomed += left > 0 ? 1 : -1; }
 }
+/* Steps that come too soon after the map, or too fast, are lost: 6 seconds and 0.6 are what klusekP's receiver waits, which cites CrEaK/mh2p-cluster */
+enum { ZOOM_FIRST = 6000, ZOOM_EVERY = 600 };
 HERE static void say_soon(inside *p)
 {
-  if (!(p->key_wanted | p->show_wanted) || p->posted) return;
+  if (p->zoomed != p->zoom_to && p->zoom_next) {
+    u32 now = FN(f1, p->does[DO_TICKS])(0);
+    if ((int)(now - p->zoom_next) >= 0) { p->zoom_next = (now + ZOOM_EVERY) | 1; p->step_wanted = 1; }
+  }
+  if (!(p->key_wanted | p->show_wanted | p->step_wanted) || p->posted) return;
   if (!p->at.async) { say(p, p->session); return; }
   if (!p->queue) return;
   p->posted = 1;
@@ -294,7 +307,7 @@ HERE u32 inside_on_tell(inside *p, u32 *r)              /* from the library's qu
   (void)r;
   p->busy = 1; SYNC();
   u32 session = p->session;                            /* read once: from here on it is 0, or inside_on_over waits */
-  if (session && MEM(session + p->at.s_events)) say(p, session); else p->key_wanted = p->show_wanted = 0;
+  if (session && MEM(session + p->at.s_events)) say(p, session); else p->key_wanted = p->show_wanted = p->step_wanted = 0;
   p->posted = 0; SYNC(); p->busy = 0;
   return 0;
 }
@@ -351,7 +364,7 @@ HERE u32 inside_reader(inside *p)
       __sync_synchronize();
       p->settings_bytes = n;
     }
-    if (kind == OP_PICTURE && !shown++) { p->show_wanted = 1; say_soon(p); }
+    if (kind == OP_PICTURE && !shown++) { p->show_wanted = 1; p->zoom_next = (FN(f1, p->does[DO_TICKS])(0) + ZOOM_FIRST) | 1; say_soon(p); }
     if (kind == OP_PICTURE || kind == OP_SETTINGS) {
       u32 at = p->put, whole = (n + 3) & ~3u;
       head[0] = n; head[1] = kind;
@@ -399,7 +412,7 @@ HERE static u32 open_stream(inside *p, u32 session, u32 stream)      /* gives 0,
     p->sealed = 1;
   }
   p->conn = p->listener = (u32)NO_SOCKET;
-  p->show_wanted = p->key_wanted = 0;
+  p->show_wanted = p->key_wanted = p->step_wanted = p->zoom_next = 0; p->zoomed = 0;
   if (p->at.async) {                                   /* the queue is kept as the library keeps one: the car may stop its server before the session is over. No thread of ours needs the one from before */
     u32 requests = MEM(LIB(p->at.requests)), queue = requests ? MEM(requests + 4) : 0;
     if (queue) __atomic_fetch_add((u32 *)(queue + 4), 1, __ATOMIC_SEQ_CST);

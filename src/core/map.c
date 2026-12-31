@@ -11,7 +11,8 @@
 #include "inside.h"
 
 volatile int dim_state, dim_rate;                      /* DIM_..., and what was chosen last */
-static volatile int on, changed;                       /* from the page */
+static volatile int on, changed, looks_new;            /* from the page */
+enum { LOOK_STEPS = 1, LOOK_ALL };                     /* looks_new: only the zoom or the size, or the address too */
 static int stream_now(void);
 static int strikes, slow;                              /* see dim_watch */
 /* An IHU 3.0 has one decoder, which the middle screen needs, and a weak processor: 14 to 15 a second went well in a car when 15 were asked for, and of 30 it drew 10
@@ -19,14 +20,6 @@ static int strikes, slow;                              /* see dim_watch */
 enum { RATE_30 = 15 };
 static u32 asked_rate(void) { return carplay_plane ? RATE_30 : (u32)dim_rate; }
 enum { MAP_W = 640, MAP_H = 384 };                     /* the rows of the driver display that can be seen, in whole blocks of 16 */
-/* What can be seen of it between the gauges, measured on a photo of the test colours: 463 of the 640 dots at the narrowest place, in the middle. An
- * iPhone puts the turn card at the side from 660 * 0.153 mm / (115 mm / 640) = 562 dots on, and above the map only if 0.3 of the height is more than
- * 115 * 0.153 / (115 / 640) = 98 dots, so at least 327. */
-enum { SAFE_X = 96, SAFE_Y = 16, SAFE_W = 448, SAFE_H = 352 };
-/* topAligned: the turn card is above the map. Without it an iPhone puts the card in a column at the side while it navigates, and moves the
- * middle of the map away from that (0.10.1, in a car); it keeps room for the column even where no card is shown. */
-static const char URL[] = "maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topAligned";      /* the map with the next turn */
-
 static u32 there;                                      /* where our memory is in DiPO.exe (into.c), once it is ready for the map */
 static struct { u32 infos, sessions, setups, asked, came, ended, bad, port, error, sealed; } is, was;
 #define AT(what) (there + (u32)__builtin_offsetof(inside, what))
@@ -48,11 +41,12 @@ static int ready(u32 now)
     u32 first = __builtin_offsetof(inside, width), bytes = __builtin_offsetof(inside, room) - first, texts = __builtin_offsetof(inside, key_url), text_bytes = __builtin_offsetof(inside, on) - texts;
     u32 at = into_room(INSIDE_ROOM + INSIDE_RING), ring = at + INSIDE_ROOM;
     if (!p || !at) { LOGE("[map] no memory in DiPO.exe, error %u", GetLastError()); if (p) ihu_free(p); return DIM_CLOSED; }
-    p->width = MAP_W; p->height = MAP_H; p->wide_mm = 115; p->high_mm = 69; p->fps = asked_rate();      /* as many dots in a millimetre as on the middle screen */
-    p->safe[0] = SAFE_X; p->safe[1] = SAFE_Y; p->safe[2] = SAFE_W; p->safe[3] = SAFE_H;
+    p->width = MAP_W; p->height = MAP_H; p->fps = asked_rate();
+    look_size(&p->wide_mm, p->safe);
     fmt(p->key_url, sizeof p->key_url, "initialURL"); fmt(p->key_features, sizeof p->key_features, "enabledFeatures"); fmt(p->alt, sizeof p->alt, "altScreen");
     fmt(p->areas, sizeof p->areas, "viewAreas"); fmt(p->key_first, sizeof p->key_first, "initialViewArea"); fmt(p->key_safe, sizeof p->key_safe, "safeArea");
     fmt(p->key_x, sizeof p->key_x, "originXPixels"); fmt(p->key_y, sizeof p->key_y, "originYPixels"); fmt(p->show, sizeof p->show, "showUI"); fmt(p->extended, sizeof p->extended, "extendedFeatures");
+    fmt(p->zoom, sizeof p->zoom, "changeMapZoomLevel"); fmt(p->key_zoom, sizeof p->key_zoom, "zoomDirection");
     fmt(p->id, sizeof p->id, "b8000000-5056-4d41-8000-0000000000b8");
     int ok = dipo_poke(AT(width), &p->width, bytes) && dipo_poke(AT(key_url), p->key_url, text_bytes) && dipo_poke(AT(ring), &ring, 4) && dipo_poke(AT(room), &at, 4);      /* room is last: with it, all is there */
     ihu_free(p);
@@ -207,34 +201,66 @@ static void give_up(int why) { LOGE("[map] turned off: %d", why); stop(); on = 0
 
 static int stream, active, told, lost;                 /* the iPhone sends; `on` has reached DiPO.exe; the rate it was told, -1: none; it was unplugged while it sent */
 static int stream_now(void) { return stream; }
+static char address[sizeof ((inside *)0)->url];         /* the last one that DiPO.exe has */
 static int tell(u32 want)                              /* what the next iPhone is to be told */
 {
-  u32 rate = asked_rate();
-  char url[sizeof ((inside *)0)->url] = { 0 };
-  fmt(url, sizeof url, "%s", URL);
-  return dipo_poke(AT(url), url, sizeof url) && dipo_poke(AT(fps), &rate, 4) && dipo_poke(AT(on), &want, 4);
+  int zoom = dim_looks[LOOK_ZOOM];
+  struct { u32 mm[2], fps, safe[4]; } as = { .fps = asked_rate() };      /* as they lie in `inside` */
+  typedef char as_check[__builtin_offsetof(inside, safe) + 16 - __builtin_offsetof(inside, wide_mm) == sizeof as && __builtin_offsetof(inside, fps) - __builtin_offsetof(inside, wide_mm) == 8 ? 1 : -1];
+  (void)sizeof(as_check);
+  look_size(as.mm, as.safe);
+  memset(address, 0, sizeof address);
+  look_address(address, sizeof address);
+  return dipo_poke(AT(url), address, sizeof address) && dipo_poke(AT(zoom_to), &zoom, 4) && dipo_poke(AT(wide_mm), &as, sizeof as) && dipo_poke(AT(on), &want, 4);
 }
+
+/* Chosen anew while the map is there: the zoom goes on from where it is by itself, and for the rest the iPhone is given the address once more. In a car it
+ * followed at once (klusekP/SensusCarPlay-Source, pull request 45, which did the same from a receiver of its own) */
+static void look_anew(void)
+{
+  static const u32 yes = 1;
+  int all = looks_new == LOOK_ALL;
+  looks_new = 0;
+  if (!tell(1) || !all || !stream || over) return;
+  LOG("[map] the iPhone is told what it is to look like now: %s", address);
+  dipo_poke(AT(show_wanted), &yes, 4);
+}
+void map_look_new(int all) { if (all) looks_new = LOOK_ALL; else if (!looks_new) looks_new = LOOK_STEPS; }
 
 int map_gap(void) { return dim_rate > 30 && !carplay_plane ? 15 : 30; }  /* ms from one picture on the driver display to the next, at least: its chip takes over a new one 60 times a second */
 
 /* The middle screen comes first. Step 1: the map is not drawn any more, and the car's own is there again. Step 2: it is not decoded any more
  * either, which is not to be undone before the iPhone connects anew. */
+enum { CALM_MS = 10000, MOST_RETURNS = 3 };
+static int returns;                                    /* so often it has come back by itself since the iPhone connected */
+static u32 calm;                                       /* since when the middle screen has kept up without it */
 static void step_aside(const char *why)
 {
-  strikes = 0;
-  if (!slow++) { LOGE("[map] the middle screen falls behind beside it (%s): not drawn any more", why); display_show(0); }
+  strikes = 0; calm = 0;
+  if (!slow++) { LOGE("[map] the middle screen falls behind beside it (%s): not drawn any more%s", why, returns < MOST_RETURNS ? " for now" : ""); display_show(0); }
   else { LOGE("[map] and still does (%s): not decoded any more either", why); stop(); over = 1; }
 }
 /* at once: pictures of the middle screen wait for their decoder, which loses them, and with them the stream, when 24 do. Not in its first three
- * seconds, as they wait there until the decoder is open */
+ * seconds, as they wait there until the decoder is open. The same goes for the end of a loan: after the camera a second's pictures come at once, and
+ * in a car the map was taken away twice for that, 0.12 s after the first of them. Nothing but the iPhone's next connection brought it back */
 static void look_at_middle(u32 now)
 {
   static u32 live_since, full_since;
-  if (carplay_live != LIVE_YES) { live_since = full_since = 0; return; }
+  if (carplay_live != LIVE_YES || carplay_lent) { live_since = full_since = 0; return; }
   if (!live_since) live_since = now | 1;
   if (!stream || slow > 1 || now - live_since < 3000 || carplay_waits() <= 10) { full_since = 0; return; }
   if (!full_since) full_since = now | 1;
   if ((int)(now - full_since) >= (slow ? 300 : 100)) { full_since = 0; step_aside("its pictures wait"); }
+}
+/* After step 1 the map is still decoded, so it can be drawn again at any time: once the middle screen has kept up for ten seconds, a few times for each
+ * connection. Without this one tenth of a second took it away until the iPhone was unplugged. */
+static void come_back(u32 now)
+{
+  if (slow != 1 || returns >= MOST_RETURNS || !stream || carplay_live != LIVE_YES || carplay_lent || strikes || carplay_waits() > 4) { calm = 0; return; }
+  if (!calm) calm = now | 1;
+  if ((int)(now - calm) < CALM_MS) return;
+  calm = 0; slow = 0; returns++;
+  LOG("[map] the middle screen has kept up for %d s: drawn again, time %d", CALM_MS / 1000, returns);
 }
 /* and every five seconds, how it does on the whole: two bad times in a row are one too many */
 void dim_watch(u32 came, u32 decoded, u32 drawn)
@@ -289,6 +315,7 @@ void map_beat(u32 now, int session)                    /* session: 3, 4: an iPho
     stream = is.came != is.ended;                      /* turned on again, or the app was started anew, while it is sent */
     if (stream) begin(now); else told = -1;
   }
+  if (looks_new) look_anew();
   int phone = session == 3 || session == 4;
   if (phone_was && !phone) {                           /* a pulled cable does not end the stream inside: it waits on */
     static const u32 no = 0;
@@ -310,17 +337,19 @@ void map_beat(u32 now, int session)                    /* session: 3, 4: an iPho
     }
     if (!phone) held = 0; else if (!held) held = now | 1; else if (now - held > 20000 && now - held < 21000) { tries = 0; map_trying(0); }
     if (tries > 3) { was = is; tell(0); active = 0; give_up(DIM_GIVEN_UP); return; }
-    if (is.came != was.came) { stop(); begin(now); lost = 0; slow = strikes = 0; }
+    if (is.came != was.came) { stop(); begin(now); lost = 0; slow = strikes = returns = 0; }
     stream = is.came != is.ended && !lost;
     if (!stream) stop();
     was = is;
     int live = stream && frames && !need_key && !map_failed && !slow;
+    if (live && phone) tries = 0;                      /* it connects with the map: that a wireless adapter keeps losing it is no reason to turn the map off for good */
     dim_state = stream && map_failed ? DIM_NO_DECODER : slow ? DIM_TOO_SLOW : !phone && !stream ? DIM_WAITS : told != dim_rate || (stream && over) ? DIM_REPLUG : live ? DIM_LIVE : (stream && wants_key) || now - since < 20000 ? DIM_ASKED : DIM_NONE;
     if (live && display_state <= 0 && (display_state != DISPLAY_NONE || !drawn_at || now - drawn_at > 10000)) { drawn_at = now | 1; display_show(1); }
     if (!live && display_state == DISPLAY_MAP) display_show(0);
     numbers(now);
   }
   look_at_middle(now);
+  come_back(now);
   if (stream && slow < 2 && now - taken >= 8) { taken = now; take(now); }
   ask_for_key(now, session);
 }

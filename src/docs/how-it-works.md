@@ -256,6 +256,16 @@ or CarPlay ends. In a car the picture came 0.1 seconds after it was asked for.
 tells the iPhone (`notifyRouteGuideStatus`). So the driver display has to show the car's map, without a route in it. For that the car has a setting: **Settings**, **My Car**, **Displays**,
 **Driver Display Information**, **Show Map**. Without it the map is there only while the car itself guides, and goes when the iPhone begins to.
 
+**What it looks like** (`map_look.c`, `dim_look()`). The iPhone draws all of it, and the app can only ask. The address that names the screen says whether it is the map with
+the next turn, the map alone or the next turn alone, where the turn stands (`maneuverLayout`) and whether the time of arrival is there (`showETA`). It is said in the answer to
+`/info`, once more with `showUI` when the first picture has come, and again when something else is chosen meanwhile. The zoom is a command of its own, `changeMapZoomLevel` with
+`zoomDirection` 0 (closer) or 1. It knows steps only, and the iPhone does not say where it stands, so `inside.c` counts them from the stream's beginning, the first one after six
+seconds. The words and those times are from klusekP's [SensusCarPlay-Source](https://github.com/klusekP/SensusCarPlay-Source), a receiver of its own, whose authors saw all three views in a car, and
+which names LIVI, mib2q-carplay-rgi, mhi2_altscreen_carplay and mh2p-cluster as its sources. The code here is our own and goes through the car's receiver. This has run in
+an XC40 with an IHU 3.2. That project can also ask for a larger picture and make it smaller; that costs the processor time for every picture and is not done here. Instead the iPhone can be told that
+the display is larger than it is, in millimetres, for the same 640 × 384 dots (`LOOK_SIZE`): it should then draw the turn, its borders and all writing smaller, from its next connection
+on. That has not been seen in a car yet.
+
 **The middle screen comes first.** It is still asked for at 60 a second (Lysview goes down to 30), and the map's threads are less urgent than all of
 its own. When ten of its pictures wait for the decoder for a tenth of a second, or two times five seconds in a row are bad (`dim_watch`), the map is not
 drawn any more. If that does not help, it is not decoded either, until the iPhone's next connection.

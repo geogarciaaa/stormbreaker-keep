@@ -173,6 +173,7 @@ public:
     else if (what == 4) dim_map(v);
     else if (what == 5) dim_way(v);
     else if (what == 6) carplay_fingers(v);
+    else if (what >= 7 && what < 7 + MAP_LOOKS) dim_look(what - 7, v);
   }
 
   /* the QML is there: show the window if the unit already gave the app its place */
@@ -260,6 +261,8 @@ private:
     if (carplay_link == LINK_OTHER) set("sum", (int)carplay_sum);
     set("car", carplay_link); set("size", carplay_size); set("live", carplay_live);
     set("dim", dim_state); set("dimRate", dim_rate); set("dimChip", dim_chip); set("route", carplay_route); set("lent", carplay_lent);
+    static const char *const LOOK[MAP_LOOKS] = { "mapShow", "mapCard", "mapArrival", "mapZoom", "mapSize" };      /* a page without them has none of it to choose */
+    for (int i = 0; i < MAP_LOOKS; i++) if (looks[i] != dim_looks[i]) { looks[i] = dim_looks[i]; set(LOOK[i], looks[i]); }
     if (pinch != pinch_state) { pinch = pinch_state; set("pinch", pinch); }
   }
 
@@ -293,6 +296,7 @@ private:
   int coming = 0;                                      /* 1: the signal of a new picture is on its way to onPicture */
   int shown;                                           /* the size of the picture that is on the screen, 0: none */
   int under = 0;                                       /* carplay_plane, as the page has it */
+  int looks[MAP_LOOKS] = { 0 };                        /* dim_looks, as the page has it: nothing chosen, until it is told otherwise */
   int pinch = 99;                                      /* pinch_state, as the page has it. 99: it has not been told yet */
   SystemUI_LayoutInfo last;
 };

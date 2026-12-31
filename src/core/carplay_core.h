@@ -107,6 +107,15 @@ enum {
 extern volatile int dim_state, dim_rate, dim_chip;
 extern volatile int carplay_route;                     /* who guides a route: 0 nobody, 1 the iPhone, 2 the car's own navigation. Only one can: the one that starts ends the other's */
 void dim_map(int rate);                                /* pictures a second, 30 or 60; 0: off. Remembered for the next starts. An IHU 3.0 asks for 15, whatever is given here */
+/* What the iPhone draws there. 0 is how it is when nothing was chosen. A new choice counts at once where the map is there already, and is remembered. The iPhone's app decides what it
+ * makes of it: Apple Maps is known to follow all of them, Google Maps the zoom, Waze none (klusekP's list, SensusCarPlay-Source docs/driver-display.md). */
+enum { LOOK_SHOW, LOOK_CARD, LOOK_ARRIVAL, LOOK_ZOOM, LOOK_SIZE, MAP_LOOKS };
+enum { SHOW_BOTH, SHOW_MAP, SHOW_CARD, SHOWS };        /* LOOK_SHOW: the map with the next turn, the map alone, or the next turn alone */
+enum { CARD_TOP, CARD_LEFT, CARD_RIGHT, CARD_THEIRS, CARDS };      /* LOOK_CARD: where the next turn is on the map. THEIRS: the iPhone decides */
+enum { SIZE_NORMAL, SIZE_SMALL, SIZE_SMALLEST, SIZES };      /* LOOK_SIZE: how large the iPhone draws the turn, its borders and all writing: about 100, 80 and 67 %. Only from its next connection on */
+enum { ZOOM_MOST = 5 };                                /* LOOK_ZOOM: steps closer, or below 0 further away, from where the iPhone begins with each connection. LOOK_ARRIVAL: 1: no time of arrival */
+extern volatile int dim_looks[MAP_LOOKS];
+void dim_look(int what, int value);
 void dim_way(int chip);                                /* what decodes it. 0: the processor, so that the video chip is the middle screen's alone; 1: the video chip. Remembered too */
 
 /* ---- touches ---- */

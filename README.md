@@ -17,6 +17,11 @@ In [Homebrew](https://github.com/aaayd/SPAppstore), add the repository `mortymor
 
 On the home screen the tile has the settings. **Open CarPlay** goes to full view. For the map between the gauges, show the car's own map there first, and turn on **Driver map**.
 
+## What is new in 0.4.0
+
+- **The newest CarPlay Core**, 029a3f5 of 1 January 2027. The map is not turned off for good because a wireless adapter keeps losing the iPhone, and the map's screen says its type, which some adapters need.
+- **The driver map stays after the reversing camera**, and comes back by itself if the middle screen has fallen behind for a moment. From two proposals of [neexbeast](https://github.com/neexbeast), [13](https://github.com/nis057489/Sensus-CarPlay-Core/pull/13) and [14](https://github.com/nis057489/Sensus-CarPlay-Core/pull/14). With the first one the map stayed in three of three returns from the camera, in a 2019 XC60 with an IHU 3.2.
+
 ## What is new in 0.3.0
 
 From two proposals of [alew3](https://github.com/alew3) for CarPlay Core, [18](https://github.com/nis057489/Sensus-CarPlay-Core/pull/18) and [19](https://github.com/nis057489/Sensus-CarPlay-Core/pull/19), which are not in the core yet. An older form of most of it has run in his car with an IHU 3.2 and a wireless adapter since the end of December. This form has not been in a car.
@@ -32,4 +37,4 @@ From two proposals of [alew3](https://github.com/alew3) for CarPlay Core, [18](h
 
 ## Whose work this is
 
-`src/` is CarPlay Core by nis057489 and contributors, GPL 2.0, at its commit b2b2334, with the proposals 18 and 19 by alew3 (commit f26e11c, 31 December 2026) and nothing else changed. New is [src/nordlys](src/nordlys): the page, its settings and its test. See [NOTICE](src/nordlys/NOTICE.txt) and [src/NOTICE.txt](src/NOTICE.txt). The build tools in `src/ihu` are under the [PolyForm Noncommercial License](src/ihu/LICENSE.md): nothing of this may be sold. Not affiliated with Volvo or Apple.
+`src/` is CarPlay Core by nis057489 and contributors, GPL 2.0, at its commit 029a3f5, with the proposals 13 and 14 by neexbeast, and 18 and 19 by alew3. Nothing else is changed but the list of stories in `src/tests/test_unit.py`, which has those of all four. New is [src/nordlys](src/nordlys): the page, its settings and its test. See [NOTICE](src/nordlys/NOTICE.txt) and [src/NOTICE.txt](src/NOTICE.txt). The build tools in `src/ihu` are under the [PolyForm Noncommercial License](src/ihu/LICENSE.md): nothing of this may be sold. Not affiliated with Volvo or Apple.

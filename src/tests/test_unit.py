@@ -18,13 +18,13 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 STORIES = ["show", "small", "menu", "jam", "silent", "nothing", "gone", "stale", "other", "closed", "refused", "back", "busy", "leave", "own", "faster", "clock", "swipes", "broken", "early", "again", "tile", "smalltile", "rival", "connecting", "wrongplaces", "show_new", "menu_new", "leave_new", "tile_new", "other_new", "connecting_new", "wrongplaces_new",
-           "map", "mapchip", "mapkeys", "mapslow", "mapother", "map_new", "nextphone_new", "mapdown", "maptries", "mapback", "mapwrong", "mapdeaf", "mapended", "mapbroken", "maptaken", "share", "shareknown", "shareother", "sharedown", "sharetwice", "early4", "direct", "directother", "directfew", "directstart", "sorting", "reverse", "reverse_call", "reverse_dark", "reverse_short", "reverse_end", "reverse_new", "lateword", "replug", "nextphone", "sametime", "lateend", "lastcall", "swapped", "secondchance", "fullline", "oldtouches", "camerareplug", "camerareplugsoon", "camerareplugafter", "camerareplugmoment", "stopcopy", "mapthreads", "twice", "twice_word", "queuelock"]
+           "map", "maplook", "maplooklive", "mapchip", "mapkeys", "mapslow", "mapreturns", "mapcamera", "mapother", "map_new", "nextphone_new", "mapdown", "maptries", "mapflaps", "mapback", "mapwrong", "mapdeaf", "mapended", "mapbroken", "maptaken", "share", "shareknown", "shareother", "sharedown", "sharetwice", "early4", "direct", "directother", "directfew", "directstart", "sorting", "reverse", "reverse_call", "reverse_dark", "reverse_short", "reverse_end", "reverse_new", "lateword", "replug", "nextphone", "sametime", "lateend", "lastcall", "swapped", "secondchance", "fullline", "oldtouches", "camerareplug", "camerareplugsoon", "camerareplugafter", "camerareplugmoment", "stopcopy", "mapthreads", "twice", "twice_word", "queuelock"]
 STORIES += [s + unit for s in ("freedgone", "pinch", "pinchpulled", "pinchuntied", "pinchlate", "pinchother", "together", "otherleft") for unit in ("", "_new", "_30")]
 STORIES += ["secondword"]
 STORIES += ["burst"]
 STORIES += ["unasked", "unaskedfirst", "unaskedquick", "unaskedtile", "unaskedopen", "unaskedlate", "unaskedbusy", "unaskedleft", "unaskedagain", "unaskedthere", "unaskedaway", "unaskedown", "unaskedshut", "unaskedshutold", "unaskedshutown", "unaskedloan", "unaskedmore", "unaskedend", "waitsasked", "waitsleft"]
 STORIES += ["freed", "freed_30", "fewslots"]
-STORIES += [s + "_30" for s in ("older", "map", "mapthreads", "mapother", "mapdown", "maptries", "mapback", "mapwrong", "mapdeaf", "mapended", "mapbroken", "mapslow", "maptaken", "mapover", "mapforced", "mapnospare", "mapneeds", "mapneedsdrawn", "mapdriver", "plane", "small", "menu", "jam", "playerless", "lateend", "silent", "nothing", "gone", "stale", "other", "wrongplaces", "closed", "refused", "back", "busy", "leave", "own", "faster", "clock", "swipes", "broken", "early", "again",
+STORIES += [s + "_30" for s in ("older", "map", "maplook", "maplooklive", "mapthreads", "mapother", "mapdown", "maptries", "mapflaps", "mapback", "mapwrong", "mapdeaf", "mapended", "mapbroken", "mapslow", "maptaken", "mapover", "mapforced", "mapnospare", "mapneeds", "mapneedsdrawn", "mapdriver", "plane", "small", "menu", "jam", "playerless", "lateend", "silent", "nothing", "gone", "stale", "other", "wrongplaces", "closed", "refused", "back", "busy", "leave", "own", "faster", "clock", "swipes", "broken", "early", "again",
                                 "rival", "connecting", "swapped", "secondchance", "nextphone", "away", "strange", "handed", "nolist", "toolate", "slow", "race", "race2", "covered", "coveredlong", "camerareplug", "camerareplugsoon", "camerareplugafter", "camerareplughome", "camerareplugend", "camerareplugcall", "camerareplugmoment", "camerastream", "camerarace", "cameratwice", "camerafirst", "reverse", "reverse_call", "reverse_short", "reverse_end", "reverse_late", "reverse_twice", "reverse_left", "reverse_cross", "reverse_pending", "owner2", "reverse_gap", "reverse_jam", "reverse_popup", "camerahomesees", "camerahome", "camerahomeback", "camerahomecall", "camerahomeend", "camerahomeother", "camerahomeunplug", "saysno", "notjoined", "nokey", "opening", "twice", "notmade", "queuelock",
                                 "rejoin", "rejoinpause", "rejoinsilent", "rejoinmutekept", "rejoinagain", "rejoinagain2", "rejoinagain3", "rejoinagain4", "rejoinagain5", "rejoinagain6", "rejoinagain7", "rejoincall", "rejoinlost", "rejoinself", "rejoinpulled", "rejoinend", "rejoinyank", "rejoinlate", "rejoinjam", "rejointired", "rejoinmark", "rejoinmend", "rejoinmend2", "stillfull", "notfull", "beginjam", "beginlost", "crossed", "rejoincamera", "rejoinpending", "rejoincovered", "rejoinring", "rejoinonce", "rejoinoff", "rejoinother", "otherphone", "rejoinendjam",
                                 "drawnwell", "drawncut", "drawnturn", "drawnpile", "drawnfails", "drawnslower",
@@ -2479,6 +2479,42 @@ def map():
     check("CarPlay goes on", props["live"] == 2)
 
 
+def zooms(): return [c["params"].get("zoomDirection") for c in Dim.commands if c["type"] == "changeMapZoomLevel"]
+
+
+def maplook():
+    """what was chosen for the map in an earlier run counts from the first word on, and the zoom follows step by step"""
+    put(HOME + "data\\map-look"); open(real(HOME + "data\\map-look"), "wb").write(bytes((0, 2, 1, 0xFD)))
+    map_on(60, pictures=40); advance(1200); live(); screen = Dim.told["displays"][-1]
+    check("a file of 0.8.3, which had no size: it is read, and the size is as ever", (screen["widthPhysical"], screen["heightPhysical"]) == (115, 69)); check("the page knows of it", now_is("mapCard", "mapArrival", "mapZoom") == (2, 1, -3) and not props.get("mapShow"), props)
+    check("the address says so", screen["initialURL"] == "maps:/car/instrumentcluster?showETA=no&maneuverLayout=rightAligned", screen["initialURL"])
+    until(lambda: props["dim"] == 5, 3000); at = now; advance(3000); check("the zoom waits until the map has been there for a while", zooms() == [], Dim.commands)
+    check("then it goes three steps further away", until(lambda: len(zooms()) == 3, 9000) and zooms() == [1, 1, 1], zooms()); advance(4000); check("and no more", len(zooms()) == 3, zooms())
+    check("of the map's screen, not the middle one", all(c["params"]["uuid"] == screen["uuid"] for c in Dim.commands), Dim.commands)
+    Dim.alive = False; Car.unplug(); advance(1000); Dim.commands.clear(); Dim.server(); advance(200); Dim.connect(); Car.connect(); until(lambda: props["dim"] == 5, 6000)
+    check("the next connection begins anew, so the steps do too", until(lambda: len(zooms()) == 3, 12000) and zooms() == [1, 1, 1], zooms())
+
+
+def maplooklive():
+    """chosen while the map is there"""
+    map_on(60, pictures=40); advance(1200); live(); until(lambda: props["dim"] == 5, 3000); advance(9000)
+    check("nothing chosen: as it always was, and no zoom", Dim.told["displays"][-1]["initialURL"] == "maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topAligned" and [c["type"] for c in Dim.commands] == ["showUI"], (Dim.told, Dim.commands))
+    def address(): advance(600); return Dim.commands[-1]["params"].get("url", "")
+    press(7, 1); check("the map alone", address() == "maps:/car/instrumentcluster/map?showETA=yes&maneuverLayout=topAligned", Dim.commands[-1])
+    press(7, 2); check("the next turn alone", address() == "maps:/car/instrumentcluster/instructioncard?showETA=yes", Dim.commands[-1])
+    press(7, 0); press(8, 3); check("both, and the iPhone says where", address() == "maps:/car/instrumentcluster?showETA=yes", Dim.commands[-1])
+    n = len(Dim.commands); press(8, 3); press(8, 4); press(7, -1); press(10, 6); advance(2000); check("the same again, and what there is not: nothing is said", len(Dim.commands) == n and now_is("mapShow", "mapCard") == (0, 3) and not props.get("mapZoom"), (Dim.commands[n:], props))
+    press(10, 2); advance(3000); check("two steps closer, and the address is not said again", zooms() == [0, 0] and len(Dim.commands) == n + 2, Dim.commands[n:])
+    press(10, -1); advance(4000); check("from there three further away", zooms() == [0, 0, 1, 1, 1], zooms())
+    press(4, 0); advance(500); press(8, 1); press(4, 60); until(lambda: props["dim"] == 5, 3000); check("chosen while the map was off: said once it is on", address().endswith("leftAligned"), Dim.commands[-1])
+    n = len(Dim.commands); press(11, 2); press(11, 3); advance(1500); check("the border is for the next connection: nothing is said now", len(Dim.commands) == n and props["mapSize"] == 2, (Dim.commands[n:], props))
+    check("kept for the next start", open(real(HOME + "data\\map-look"), "rb").read() == bytes((0, 1, 0, 0xFF, 2)))
+    check("the map goes on, and CarPlay too", now_is("dim", "live") == (5, 2) and Dim.on_ours(), props)
+    def size(): s = Dim.told["displays"][-1]; v = s["viewAreas"][0]["safeArea"]; return s["widthPhysical"], s["heightPhysical"], s["widthPixels"], s["heightPixels"], v["originXPixels"], v["originYPixels"], v["widthPixels"], v["heightPixels"]
+    was = size(); Dim.alive = False; Car.unplug(); advance(1000); Dim.server(); advance(200); Dim.connect(pictures=5); Car.connect()
+    check("the next connection: a larger display with as many dots", was == (115, 69, 640, 384, 96, 16, 448, 352) and size() == (172, 103, 640, 384, 96, 4, 448, 364), (was, size()))
+
+
 def mapthreads():
     """the map is turned off and on: its threads leave nothing behind"""
     def turn(on): press(4, on); check("the map is " + ("on" if on else "off"), until(lambda: props["dim"] == (5 if on else 0), 4000), props); advance(600)
@@ -2499,6 +2535,29 @@ def mapchip():
 def mapkeys():
     map_on(30, paired=0, pictures=20); advance(2500)
     check("an iPhone with the older kind of key", props["dim"] == 5 and look_at(19) < 4, (props, look_at(19)))
+
+
+def mapreturns():
+    """the middle screen falls behind for a moment: the map comes back by itself, three times for each connection"""
+    map_on(30); advance(1200); live(); check("the map is there", until(lambda: props["dim"] == 5, 3000), props); advance(4000)
+    for i in range(4):
+        Decoder.delay = 25; behind = until(lambda: props["dim"] == -5, 3000); Decoder.delay = 0
+        check("it falls behind, time %d: the map goes" % (i + 1), behind, props)
+        advance(6000); check("not back at once", props["dim"] == -5, props)
+        advance(8000); check("back by itself" if i < 3 else "but not a fourth time", now_is("dim", "live") == ((5, 2) if i < 3 else (-5, 2)), props)
+    Dim.alive = False; Car.unplug(); advance(1000); Dim.server(); advance(200); Dim.connect(); Car.connect(); advance(1200); press(2, 1)
+    check("the iPhone's next connection has it again", until(lambda: props["dim"] == 5, 6000), props)
+
+
+def mapcamera():
+    """from the log of a car: after the camera all pictures of a second come at once, and the decoder needs up to 0.2 s for the first ones"""
+    map_on(30); advance(1200); live(); check("the map is there", until(lambda: props["dim"] == 5, 3000), props); advance(4000)
+    for wait in (2700, 6000):
+        n = the_log().count("[ring] settings in"); Car.menu(0); advance(wait); Car.menu(3)
+        back = until(lambda: the_log().count("[ring] settings in") > n, 6000); Decoder.delay = 390; advance(390); Decoder.delay = 0; advance(2000)
+        check("the camera for %d ms, and its end with a jam: the map stays" % wait, back and "falls behind" not in the_log() and now_is("dim", "live") == (5, 2), (back, props, the_log()[-500:]))
+    advance(6000); Decoder.delay = 25; behind = until(lambda: props["dim"] == -5, 3000); Decoder.delay = 0
+    check("falling behind later on still takes it away", behind, props)
 
 
 def mapslow():
@@ -2625,6 +2684,16 @@ def maptries():
         if len(Dim.info()["displays"]) < 2: break
         advance(6000)
     check("an iPhone that never gets connected with it: turned off by itself", now_is("dim") == (-1,) and len(Dim.info()["displays"]) == 1, props)
+
+
+def mapflaps():
+    """a wireless adapter that keeps losing the iPhone: the map comes each time, and is not to be turned off for good, for the cable too"""
+    put(HOME + "data\\dim-60"); Dim.begin(); start(); place(4); Dim.server(); advance(1000)
+    for n in range(6):
+        Dim.connect(pictures=5); Car.connect()
+        check("connection %d: the map comes" % (n + 1), until(lambda: props["dim"] == 5 and Dim.on_ours(), 8000), (props, the_log()[-600:]))
+        advance(3000); Dim.alive = False; Car.unplug(); advance(4000); Dim.server(); advance(200)
+    check("it is still on, and is at the next start", props["dim"] > 0 and os.path.exists(real(HOME + "data\\dim-60")), props)
 
 
 def mapover():
@@ -3557,5 +3626,5 @@ broken = [hex(a) for a, n in sizes.items() if bytes(uc.mem_read(a + n, 16)) != b
 check("no write behind a block of memory", not broken, broken)
 errors = [x for x in the_log().splitlines() if "ERROR" in x or " there is no " in x]
 if VERBOSE: print(the_log())
-check("no errors in the log but those expected", STORY in ("unaskedbusy", "unaskedmore", "ownbusy", "ownturn", "ownback", "ownend", "adapteralways", "drawncut", "drawnturn", "drawnpile", "drawnfails", "mapslow", "mapwrong", "mapdeaf", "mapother", "mapdown", "maptries", "mapdriver", "sharedown", "sharetwice", "directstart", "broken", "silent", "busy", "lastcall", "secondchance", "nothing", "gone", "stale", "other", "wrongplaces", "pinchother", "closed", "refused", "race", "race2", "toolate", "slow", "strange", "nolist", "notjoined", "nokey", "camerafirst", "covered", "notmade", "reverse_late", "rejoinpending", "rejoinsilent", "rejoinmutekept", "rejoinendjam", "rejoinlost", "rejointired", "rejoinmend", "rejoinmend2", "reverse_jam", "rejoinjam", "beginjam", "beginlost", "crossed") or CASE == "map_new" or not errors, errors)
+check("no errors in the log but those expected", STORY in ("unaskedbusy", "unaskedmore", "ownbusy", "ownturn", "ownback", "ownend", "adapteralways", "drawncut", "drawnturn", "drawnpile", "drawnfails", "mapslow", "mapreturns", "mapcamera", "mapwrong", "mapdeaf", "mapother", "mapdown", "maptries", "mapdriver", "sharedown", "sharetwice", "directstart", "broken", "silent", "busy", "lastcall", "secondchance", "nothing", "gone", "stale", "other", "wrongplaces", "pinchother", "closed", "refused", "race", "race2", "toolate", "slow", "strange", "nolist", "notjoined", "nokey", "camerafirst", "covered", "notmade", "reverse_late", "rejoinpending", "rejoinsilent", "rejoinmutekept", "rejoinendjam", "rejoinlost", "rejointired", "rejoinmend", "rejoinmend2", "reverse_jam", "rejoinjam", "beginjam", "beginlost", "crossed") or CASE == "map_new" or not errors, errors)
 sys.exit(1 if fails else 0)
