@@ -75,6 +75,7 @@ static void to_disk(void)
 }
 
 /* a crash: written straight to the file, as there may be no later. The addresses are counted from ihu_main, whose place is in the log. */
+volatile int log_private;
 static LONG on_crash(void **info)
 {
   static int count;
@@ -85,9 +86,12 @@ static LONG on_crash(void **info)
   chip_crash();
   if (count++ > 5 || out == INVALID_HANDLE_VALUE) return 0;
   int n = fmt(t, sizeof t, "\r\nERROR [crash] code %x at %x, address %x %x\r\n", r[0], r[3], r[4] ? r[5] : 0, r[4] > 1 ? r[6] : 0);
+  if (log_private) n += fmt(t + n, (int)sizeof t - n, "while the unit told us about the movement of the car");
+  else {
   for (int i = 1; i <= 17; i++) n += fmt(t + n, (int)sizeof t - n, "%s=%x ", i == 14 ? "sp" : i == 15 ? "lr" : i == 16 ? "pc" : i == 17 ? "psr" : i > 10 ? "r1+" : "r", c[i]);
   n += fmt(t + n, (int)sizeof t - n, "\r\nthis program's ihu_main is at %x; stack:", (u32)ihu_main);
   if (c[14] && !(c[14] & 3)) for (int i = 0; i < 24 && ((c[14] + 4u * (u32)i) & 0xFFF || !i); i++) n += fmt(t + n, (int)sizeof t - n, " %x", ((const DWORD *)c[14])[i]);
+  }
   n += fmt(t + n, (int)sizeof t - n, "\r\n");
   WriteFile(out, t, (DWORD)n, &put, 0);
   FlushFileBuffers(out);

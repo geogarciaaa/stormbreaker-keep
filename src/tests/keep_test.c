@@ -21,7 +21,7 @@ static unsigned test_clock(void) { return now_ms; }
 #define wsprintfW(to, ...) (*(to) = 0)
 #include "../view/keep.c"
 #include "../view/rate.c"
-int dim_passes(void) { return 2; } int dim_solid_ms(void) { return 0; }
+volatile int second_no_size, player_y; int choices_save(void) { return 1; } int dim_passes(void) { return 2; } int dim_solid_ms(void) { return 0; }
 #include "../view/resize.c"
 
 static int checks, fails;
@@ -54,7 +54,7 @@ int carplay_mark(const wchar_t *n, int on) { marks[which(n)] = on; mark_writes++
 int carplay_marked(const wchar_t *n) { return marks[which(n)]; }
 void carplay_resize(void) { carplay_size = 2; }
 int same30(const outside *o, u32 lib, u32 at) { (void)o; (void)lib; (void)at; return 1; }
-static int player_is; int look_is(int what) { return what == LOOK_LARGE ? large : what == LOOK_SMOOTH ? smooth : what == LOOK_NIGHT ? night_is : what == LOOK_PLAYER ? player_is : 0; }
+static int player_is, line_top; int look_is(int what) { return what == LOOK_LARGE ? large : what == LOOK_SMOOTH ? smooth : what == LOOK_NIGHT ? night_is : what == LOOK_PLAYER ? player_is : what == LOOK_TOP ? line_top : 0; }
 int second_may(void) { return smooth && !chips_refused; }
 int second_state(void) { return 0; }
 static int no_map_said, rejoined;
@@ -193,6 +193,13 @@ int main(void)
   carplay_high = HIGH_ON; app(1, 0, 0); map_rate = RATE_FULL; look_choose(LOOK_SMOOTH, 1); run(400); no_map_said = rejoined = 0; tells_fps = 30; plug(); run(200); chips_refused = 1; run(200); check("the chips refuse the two: the other way at once", !no_map_said && rejoined == 1 && marks[9]); chips_refused = 0; unplug(); fine_apart = 0; marks[9] = 0; tells_fps = 0; carplay_high = HIGH_OFF; app(1, 0, 0); map_rate = RATE_FULL; look_choose(LOOK_SMOOTH, 1); run(400);
   u32 all_of_it = hw->map_safe[3]; look_choose(LOOK_PLAYER, 1); run(20000); check("what is free is high enough for iOS to place the turn and the arrival time by itself, also beside the song's line", (PLAYER_Y - MAP_Y) * 0.3 * MAP_WIDE_MM / MAP_W > 115 * 0.153 && all_of_it >= PLAYER_Y - MAP_Y);
   check("the song's line is turned on while the map is on: the next connection knows of it", phase == ON && hw->map_safe[3] == PLAYER_Y - MAP_Y && resize_placed()); look_choose(LOOK_PLAYER, 0); run(20000); check("and off", hw->map_safe[3] == all_of_it); unplug();
+  { static const int N[SIZES_ALL] = { 8, 6, 9, 7, 5 }; int well = 1, near_it = 1; for (int top = 0; top < 2; top++) for (int fine = 0; fine < 2; fine++) for (int k = 0; k < SIZES_ALL; k++) {      /* each size of the letters, with the line below and above, in each picture */
+      carplay_high = fine ? HIGH_ON : HIGH_OFF; look_choose(LOOK_LARGE, k); line_top = top; look_choose(LOOK_PLAYER, 1); app(1, 0, 0); look_choose(LOOK_LARGE, k); map_rate = RATE_CHIPS; look_choose(LOOK_SMOOTH, 1); run(400);
+      const u32 *a = want[MAP_TEST].map_area, *s = want[MAP_TEST].map_safe; u32 w = want[MAP_TEST].map_width, h = want[MAP_TEST].map_height; int n = N[k];
+      well &= a[2] == (u32)(GAUGE_W * n / 8) && a[3] == (u32)(GAUGE_H * n / 8) && !(a[0] & 1) && !(a[1] & 1) && a[0] + a[2] <= w && a[1] + a[3] <= h && !(s[1] & 1) && !(s[3] & 1) && s[0] >= a[0] && s[1] >= a[1] && s[0] + s[2] <= a[0] + a[2] && s[1] + s[3] <= a[1] + a[3];
+      int from = (int)(s[1] - a[1]) * 8 / n, to = (int)(s[1] + s[3] - a[1]) * 8 / n; near_it &= player_y == (top ? PLAYER_TOP : PLAYER_Y) && (top ? from >= PLAYER_TOP + PLAYER_H - 1 : to <= PLAYER_Y + 1) && to - from >= 326; if (!well || !near_it) { printf("      size %d, top %d, fine %d: %u,%u %ux%u of %ux%u; free %u,%u %ux%u\n", k, top, fine, a[0], a[1], a[2], a[3], w, h, s[0], s[1], s[2], s[3]); break; } }
+    check("letters of each size: the map is in the picture, at even places, and what is free in it", well); check("the song's line, below or above: the iPhone leaves it free, and has enough rows for the arrival time", near_it);
+    second_no_size = 1; map_live(&(rate_look){ .ms = 5000, .shown = 100 }); check("the chips refuse a size: the usual one from the next connection on", look_is(LOOK_LARGE) == SIZE_NORMAL && !second_no_size); line_top = 0; large = 0; look_choose(LOOK_PLAYER, 0); carplay_high = HIGH_ON; app(1, 0, 0); map_rate = RATE_FULL; look_choose(LOOK_SMOOTH, 1); run(400); }
   u32 seen = hw->map_safe[3]; carplay_high = HIGH_OFF; look_choose(LOOK_PLAYER, 1); app(1, 0, 0); map_rate = RATE_FULL; look_choose(LOOK_SMOOTH, 1); run(400); check("the song's line has its place below what is to be read", hw->map_safe[3] < seen && hw->map_safe[1] - hw->map_area[1] + hw->map_safe[3] <= PLAYER_Y && PLAYER_Y + PLAYER_H <= MAP_H); look_choose(LOOK_PLAYER, 0); look_choose(LOOK_SMOOTH, 0);
   app(1, 0, 0); run(400); plug(); run(400); resize_end(); check("the app is closed in the first minute: no mark is left", !marks[1] && marks[0]);
   app(0, 0, 0); map_keep(1); run(400); check("the switch begins it", phase == ON && marks[0]); map_keep(0); plug(); run(400); check("switched off: this one goes on", map_state == MAP_SHOWS && !marks[0]); fail_with = GAUGE_NO_DECODER; run(400); check("but does not come back", phase == OFF);

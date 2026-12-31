@@ -606,7 +606,15 @@ static void want_whole(u32 t) { map.whole_at = t | 1; gauge_ask_now = 0; tell_ou
 static struct { u32 hidden_at, back_at, pictures; int on, never, asks; } pause;      /* on: the iPhone has been told to stop drawing its map; never: that ended its stream; asks: nothing came after the pause */
 static u32 look_told;                                  /* which of the owner's choices our code in DiPO.exe has; counted from 1 */
 static int no_wide;                     /* no map has come from an iPhone that was told of the large picture, or of so many: the next test asks in another way */
-static u32 seen_high(void) { return look_is(LOOK_PLAYER) || look_is(LOOK_RATE) || look_is(LOOK_TRIP) ? PLAYER_Y - MAP_Y : MAP_SEEN_H; }      /* the song has its line below it */
+static int has_line(void) { static const u8 ITS[] = { LOOK_PLAYER, LOOK_RATE, LOOK_TRIP, LOOK_TRIPS, LOOK_ROAD, LOOK_FORCE, LOOK_TIRES }; for (u32 i = 0; i < sizeof ITS; i++) if (look_is(ITS[i])) return 1; return 0; }
+enum { BELOW_LINE = PLAYER_TOP + PLAYER_H + 2, SEEN_BELOW = 328 };      /* with the line above the map: as many rows as an arrival time needs, see look.c */
+static u32 seen_high(void) { return !has_line() ? MAP_SEEN_H : look_is(LOOK_TOP) ? SEEN_BELOW : PLAYER_Y - MAP_Y; }      /* the song has its line below it, or above */
+static u32 eighths_of(int wide)                        /* so many eighths of the dots the iPhone gets for the same place. It draws streets and letters for a certain number of dots: fewer, and they are larger. The processor alone does not take more than there are */
+{
+  static const u8 IS[SIZES_ALL] = { [SIZE_NORMAL] = 8, [SIZE_LARGE] = 6, [SIZE_SMALL] = 9, [SIZE_MEDIUM] = 7, [SIZE_HUGE] = 5 };
+  u32 n = IS[look_is(LOOK_LARGE)];
+  return n > 8 && !wide ? 8 : n;
+}
 static u32 safe_high;                                  /* what the map that is on has of that */
 #define FINE_APART L"map-high-apart"
 #define FINE_MIDDLE L"map-high-middle"
@@ -627,12 +635,14 @@ static void quick_now(u32 t)                           /* the choice counts at o
 }
 static void size_map(void)
 {
-  int fine = carplay_high == HIGH_ON, middle = is_middle(), quarters = look_is(LOOK_LARGE) ? 3 : 4, may = !no_wide && second_may(), wide = may && !(fine && is_apart() && !look_is(LOOK_FIRST));      /* 3: of the dots each way, see smooth.c */
+  int fine = carplay_high == HIGH_ON, middle = is_middle(), may = !no_wide && second_may(), wide = may && !(fine && is_apart() && !look_is(LOOK_FIRST));
+  u32 n = eighths_of(wide);
   begun_apart = may && !wide;
-  u32 w = (u32)(MAP_W * quarters / 4), h = (u32)(MAP_H * quarters / 4), all_w = !fine ? FULL_W : middle ? MID_W : HIGH_W, all_h = !fine ? FULL_H : middle ? MID_H : HIGH_H;
+  player_y = has_line() && look_is(LOOK_TOP) ? PLAYER_TOP : PLAYER_Y;
+  u32 w = MAP_W * n / 8, h = MAP_H * n / 8, from_y = player_y == PLAYER_TOP ? BELOW_LINE : MAP_Y, all_w = !fine ? FULL_W : middle ? MID_W : HIGH_W, all_h = !fine ? FULL_H : middle ? MID_H : HIGH_H;
   u32 x = wide ? (!fine ? MAP_MIDDLE_X : middle ? MIDDLE_MIDDLE_X : HIGH_MIDDLE_X) - w / 2 : 0, y = wide ? (!fine ? MAP_MIDDLE_Y : middle ? MIDDLE_MIDDLE_Y : HIGH_MIDDLE_Y) - h / 2 : 0;
   u32 seen_h = safe_high = seen_high();
-  const u32 area[4] = { x, y, w, h }, safe[4] = { x + (u32)(MAP_X * quarters / 4), y + (u32)(MAP_Y * quarters / 4), (u32)(MAP_SEEN_W * quarters / 4), seen_h * (u32)quarters / 4 & ~1u }, none[4] = { 0 };
+  const u32 area[4] = { x, y, w, h }, safe[4] = { x + MAP_X * n / 8, y + (from_y * n / 8 & ~1u), MAP_SEEN_W * n / 8, seen_h * n / 8 & ~1u }, none[4] = { 0 };
   wishes *to = &want[MAP_TEST];
   memcpy(to->map_area, area, sizeof area); memcpy(to->map_safe, safe, sizeof safe);
   to->map_width = wide ? all_w : w; to->map_height = wide ? all_h : h;
@@ -1004,9 +1014,10 @@ static void keep_rate(int rate)
   carplay_mark(RATE_20, map_rate == RATE_MORE); carplay_mark(RATE_25, map_rate == RATE_MOST); carplay_mark(RATE_30, map_rate == RATE_CHIPS); carplay_mark(RATE_60, map_rate == RATE_FULL);
 }
 void map_choose_rate(int rate) { ask_known = no_wide = 0; fine_apart = fine_middle = 0; carplay_mark(FINE_APART, 0); carplay_mark(FINE_MIDDLE, 0); carplay_mark(APART_20, 0); carplay_mark(APART_15, 0); keep_rate(rate); quick_off = 0; quick_now(GetTickCount()); LOG("[map] chosen: %d pictures a second, from the next time that the map is turned on", map_rate); }
-void map_large(int on) { carplay_mark(LARGE_ON, on != 0); look_choose(LOOK_LARGE, on != 0); }
+void map_large(int size) { second_no_size = 0; carplay_mark(LARGE_ON, size == SIZE_LARGE); look_choose(LOOK_LARGE, size); }
 void map_live(const rate_look *l)
 {
+  if (second_no_size) { second_no_size = 0; if (look_is(LOOK_LARGE)) { map_large(SIZE_NORMAL); choices_save(); LOG("[map] letters of the usual size, from the next connection on"); } }
   quick_now(GetTickCount());
   if (l->ms < RATE_LOOK_MS) return;                    /* too short to say anything */
   map_now = (int)((l->shown * 1000 + l->ms / 2) / l->ms);
@@ -1046,7 +1057,7 @@ void map_first(int careful)                            /* once, before carplay.c
   if (once && !died) { LOG("[keep] the last run ended soon after the map had begun: once more"); if (!carplay_mark(KEEP_TRY_2, 1)) died = 1; }
   resize_fills = !carplay_marked(NO_FILL);
   rate_is(carplay_marked(RATE_60) ? RATE_FULL : carplay_marked(RATE_30) ? RATE_CHIPS : carplay_marked(RATE_25) ? RATE_MOST : carplay_marked(RATE_20) ? RATE_MORE : RATE_USUAL);
-  if (carplay_marked(LARGE_ON)) look_choose(LOOK_LARGE, 1);
+  if (carplay_marked(LARGE_ON) && !look_is(LOOK_LARGE)) look_choose(LOOK_LARGE, SIZE_LARGE);      /* chosen before 0.19.0 */
   if (died && map_rate != RATE_USUAL) { LOGE("[map] and back to %d pictures a second", RATE_USUAL); keep_rate(RATE_USUAL); }
   map_keeps = carplay_marked(KEEP_ON);
   if (once) carplay_mark(KEEP_TRY, 0);

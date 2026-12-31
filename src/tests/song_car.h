@@ -8,7 +8,7 @@ static u8 mem[65536]; enum { BASE = 0x300000, GLOBAL = 0, MANAGER = 0x100, STORE
 int carplay_read(u32 at, void *to, u32 n) { if (at < BASE || at + n > BASE + sizeof mem) return 0; memmove(to, mem + at - BASE, n); return 1; }
 u32 carplay_manager(void) { return BASE + GLOBAL; }
 static int player_on = 1, extra[LOOK_CHOICES]; int look_is(int what) { return what >= LOOK_BAR || what == LOOK_ACCENT ? extra[what] : player_on; }
-volatile int map_now; volatile char car_says[64];
+volatile int map_now; volatile char car_lines[SAYS_ALL][64]; static int hour_is = 12; void GetLocalTime(void *t) { ((WORD *)t)[4] = (WORD)hour_is; } volatile int log_private;
 static u8 disk[2][40000]; static u32 disk_n[2]; static int disk_there[2], disk_bad, saves;      /* 0: the file, 1: the new one */
 HANDLE thread_start(const char *name, DWORD (*f)(void *), void *arg, u32 stack, int prio) { f(arg); return (HANDLE)(intptr_t)9; }
 const wchar_t *g_data = L""; wchar_t g_base[260];

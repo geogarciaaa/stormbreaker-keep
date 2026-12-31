@@ -49,7 +49,7 @@ Item {
     property int highApart: 0                    // with High resolution the processor draws the driver map
     property int cardAt: 0                       // where the iPhone puts the next turn and the arrival time: 0 it finds a place, 1 top, 2 left, 3 right
     property bool compass: false
-    property bool largeMap: false
+    property int largeMap: 0                      // SIZE_ in view/unit.h: 0 as it is, 1 large, 2 small, 3 medium, 4 extra large
     property int night: 0                         // CarPlay and the driver map are light or dark. 0: as the car says, 1: always light, 2: always dark
     // How it goes, for the page. mapTold: pictures a second that this iPhone was asked for; mapNow, mapBest: how many were shown in the last seconds, and the most so far. carBest: the most pictures of CarPlay within a second,
     // and smooth: how direct drawing went, since CarPlay was opened last. 0: off, 1: it waits for the next time, 2: it has not begun, 3: on, 4: for each second picture
@@ -99,6 +99,17 @@ Item {
     property bool brief: false                    // the song goes after some seconds, until something changes
     property int mirror: 0                        // the driver display shows 0 the iPhone's map, 1 to 3 a part of CarPlay
     property bool mapFirst: false                 // High resolution goes before the driver map's speed
+    property bool trips: false                    // the other lines of what the car says
+    property bool road: false
+    property bool force: false
+    property bool tires: false
+    property bool warns: false                    // doors, tires, fuel
+    property int fastAt: 0                        // a speed of the owner's own: 0 none, else 65 mph and up, in steps of 5; car_limit() in view/car.c
+    property bool mix: false                      // these lines also while music plays
+    property bool lineTop: false                  // the line is above the map
+    property bool lineDims: false
+    property bool songColor: false
+    property bool hello: false
     property bool trip: false                     // range and fuel use while no song is there, view/car.c
     property bool lining: false                   // the page with all of that is open
     property bool pops: false                     // a new song stands out for a moment
@@ -171,7 +182,7 @@ Item {
                            : mapping === 4 ? "Your iPhone is on the driver display." + (!quick ? (mapRate < 60 ? "" : chips ? " Extra ones are paused." : " The video chip does not draw it, so there are no extra ones.") : mapMade > 0 ? " " + mapMade + " of " + mapNow + " pictures a second are extra ones." : ownSays !== "" ? " " + ownSays + "." : "")
                            : mapping === 5 ? "The map of your car is on the driver display again."
                            : mapping === 6 && refused === 1 ? "The connection stopped each time that the app asked for the map. Some wireless adapters cannot send it. CarPlay works without it. For the driver map, use a cable."
-                           : mapping === 6 ? "Your iPhone did not send a picture for the driver display. Open Maps in CarPlay." + (largeMap ? " Set Large text to off." : "") + " Then turn on Driver map again." : ended(mapping)
+                           : mapping === 6 ? "Your iPhone did not send a picture for the driver display. Open Maps in CarPlay." + (largeMap ? " Set Directions and text to Normal." : "") + " Then turn on Driver map again." : ended(mapping)
     property string sizeSays: resizing === 1 ? reconnect + " Then tap the button with two arrows in CarPlay. It makes CarPlay smaller or larger."
                             : resizing === 5 ? "Your iPhone did not accept the other size."
                             : resizing === 6 ? "Your iPhone did not answer. Disconnect your iPhone. Then connect it again."
@@ -451,11 +462,11 @@ Item {
                 anchors.fill: parent; visible: plane.inSettings && plane.lining; color: plane.c.surface
                 MouseArea { anchors.fill: parent }
                 Key { objectName: "lineBack"; x: 36; y: 18; width: 130; height: 64; size: 28; label: "Back"; onTapped: plane.lining = false }
-                Words { x: 184; y: 32; text: "Driver display"; color: plane.c.text; font.pixelSize: 30; strong: true }
+                Words { x: 184; y: 34; text: "Driver display"; color: plane.c.text; font.pixelSize: 26; strong: true }
                 Choice {
                     id: lineParts
-                    objectName: "lineParts"; x: parent.width - 36 - width; y: 18; width: 270; height: 64; size: 24
-                    words: ["Song", "Extras"]; names: ["partSong", "partExtras"]
+                    objectName: "lineParts"; x: parent.width - 36 - width; y: 18; width: 330; height: 64; size: 24
+                    words: ["Song", "Car", "Extras"]; names: ["partSong", "partCar", "partExtras"]
                     onChosen: at = which
                 }
                 Column {
@@ -463,14 +474,14 @@ Item {
                     Preview { objectName: "linePreview"; width: parent.width; height: 136 }
                     Item { width: 1; height: 10 }
                     Choice {                      // CarPlay's own picture is the way to Waze and Google Maps between the gauges
-                        objectName: "mirrors"
+                        objectName: "mirrors"; visible: lineParts.at === 0
                         width: parent.width; height: 60; size: 22
                         words: ["Apple Maps", "CarPlay top", "Middle", "Bottom"]; names: ["mirror0", "mirror1", "mirror2", "mirror3"]; at: plane.mirror
                         onChosen: { plane.mirror = which; plane.command(52, which) }
                     }
-                    Item { width: 1; height: 10 }
+                    Item { width: 1; height: 10; visible: lineParts.at === 0 }
                     Choice {
-                        objectName: "lineStyles"
+                        objectName: "lineStyles"; visible: lineParts.at === 0
                         width: parent.width; height: 60; size: 24
                         words: ["Dark", "Light", "Color"]; names: ["line0", "line1", "line2"]; at: plane.lineStyle
                         onChosen: { plane.lineStyle = which; plane.command(49, which) }
@@ -481,12 +492,27 @@ Item {
                     Option { objectName: "bar"; visible: lineParts.at === 0; width: parent.width; height: 78; title: "Progress bar"; sub: "For songs you have played before"; on: plane.bar; enabled: plane.player; onTapped: { plane.bar = !plane.bar; plane.command(45, plane.bar ? 1 : 0) } }
                     Option { objectName: "upNext"; visible: lineParts.at === 0; width: parent.width; height: 78; title: "Up next"; sub: "In the last 10 seconds"; on: plane.upNext; enabled: plane.player; onTapped: { plane.upNext = !plane.upNext; plane.command(46, plane.upNext ? 1 : 0) } }
                     Option { objectName: "pops"; visible: lineParts.at === 0; width: parent.width; height: 74; title: "New song pop-up"; on: plane.pops; enabled: plane.player; onTapped: { plane.pops = !plane.pops; plane.command(43, plane.pops ? 1 : 0) } }
-                    Option { objectName: "calls"; visible: lineParts.at === 1; width: parent.width; height: 74; title: "Who is calling"; on: plane.calls; onTapped: { plane.calls = !plane.calls; plane.command(42, plane.calls ? 1 : 0) } }
-                    Option { objectName: "gauge"; visible: lineParts.at === 1; width: parent.width; height: 78; title: "Map speed gauge"; sub: "Pictures a second, live"; on: plane.gauge; onTapped: { plane.gauge = !plane.gauge; plane.command(47, plane.gauge ? 1 : 0) } }
-                    Option { objectName: "breaks"; visible: lineParts.at === 1; width: parent.width; height: 78; title: "Break reminder"; sub: "After each 2 hours"; on: plane.breaks; onTapped: { plane.breaks = !plane.breaks; plane.command(48, plane.breaks ? 1 : 0) } }
-                    Option { objectName: "trip"; visible: lineParts.at === 1; width: parent.width; height: 78; title: "Range and fuel use"; sub: "When no music plays"; on: plane.trip; lastOne: true; onTapped: { plane.trip = !plane.trip; plane.command(54, plane.trip ? 1 : 0) } }
+                    Option { objectName: "calls"; visible: lineParts.at === 2; width: parent.width; height: 74; title: "Who is calling"; on: plane.calls; onTapped: { plane.calls = !plane.calls; plane.command(42, plane.calls ? 1 : 0) } }
+                    Option { objectName: "gauge"; visible: lineParts.at === 2; width: parent.width; height: 78; title: "Map speed gauge"; sub: "Pictures a second, live"; on: plane.gauge; onTapped: { plane.gauge = !plane.gauge; plane.command(47, plane.gauge ? 1 : 0) } }
+                    Option { objectName: "breaks"; visible: lineParts.at === 2; width: parent.width; height: 78; title: "Break reminder"; sub: "After each 2 hours"; on: plane.breaks; onTapped: { plane.breaks = !plane.breaks; plane.command(48, plane.breaks ? 1 : 0) } }
+                    Option { objectName: "trip"; visible: lineParts.at === 1; width: parent.width; height: 72; title: "Range and fuel use"; sub: "Range 312 mi    24.5 mpg"; on: plane.trip; onTapped: { plane.trip = !plane.trip; plane.command(54, plane.trip ? 1 : 0) } }
+                    Option { objectName: "trips"; visible: lineParts.at === 1; width: parent.width; height: 72; title: "This trip"; sub: "Time, distance, average speed"; on: plane.trips; onTapped: { plane.trips = !plane.trips; plane.command(56, plane.trips ? 1 : 0) } }
+                    Option { objectName: "road"; visible: lineParts.at === 1; width: parent.width; height: 72; title: "Road"; sub: "Compass, height, uphill or downhill"; on: plane.road; onTapped: { plane.road = !plane.road; plane.command(57, plane.road ? 1 : 0) } }
+                    Option { objectName: "force"; visible: lineParts.at === 1; width: parent.width; height: 72; title: "G-force"; sub: "In turns, braking and speeding up"; on: plane.force; onTapped: { plane.force = !plane.force; plane.command(58, plane.force ? 1 : 0) } }
+                    Option { objectName: "tires"; visible: lineParts.at === 1; width: parent.width; height: 72; title: "Tire pressure"; sub: "All four, if your car has the sensors"; on: plane.tires; onTapped: { plane.tires = !plane.tires; plane.command(59, plane.tires ? 1 : 0) } }
+                    Option { objectName: "mix"; visible: lineParts.at === 1; width: parent.width; height: 72; title: "Also while music plays"; sub: "For 7 seconds, each 40 seconds"; on: plane.mix; onTapped: { plane.mix = !plane.mix; plane.command(62, plane.mix ? 1 : 0) } }
+                    Option { objectName: "warns"; visible: lineParts.at === 1; width: parent.width; height: 72; title: "Warnings"; sub: "Open door, low tire, low fuel"; on: plane.warns; onTapped: { plane.warns = !plane.warns; plane.command(60, plane.warns ? 1 : 0) } }
+                    Option {
+                        objectName: "fastAt"; visible: lineParts.at === 1; width: parent.width; height: 72; title: "Speed alert"; sub: "By GPS. Your own limit, not the road's"; lastOne: true
+                        value: plane.fastAt === 0 ? "Off" : (60 + 5 * plane.fastAt) + " mph, " + (90 + 10 * plane.fastAt) + " km/h"
+                        onTapped: { plane.fastAt = (plane.fastAt + 1) % 9; plane.command(61, plane.fastAt) }
+                    }
+                    Option { objectName: "hello"; visible: lineParts.at === 2; width: parent.width; height: 72; title: "Greeting"; sub: "Good morning, and your range"; on: plane.hello; onTapped: { plane.hello = !plane.hello; plane.command(66, plane.hello ? 1 : 0) } }
+                    Option { objectName: "lineTop"; visible: lineParts.at === 2; width: parent.width; height: 72; title: "Line above the map"; sub: "Else it is below the map"; on: plane.lineTop; onTapped: { plane.lineTop = !plane.lineTop; plane.command(63, plane.lineTop ? 1 : 0) } }
+                    Option { objectName: "lineDims"; visible: lineParts.at === 2; width: parent.width; height: 72; title: "Darker at night"; sub: "From 7 PM to 7 AM"; on: plane.lineDims; onTapped: { plane.lineDims = !plane.lineDims; plane.command(64, plane.lineDims ? 1 : 0) } }
+                    Option { objectName: "songColor"; visible: lineParts.at === 2; width: parent.width; height: 72; title: "Color by song"; sub: "Each song has its own"; on: plane.songColor; lastOne: true; onTapped: { plane.songColor = !plane.songColor; plane.command(65, plane.songColor ? 1 : 0) } }
                     Item { width: 1; height: 16 }
-                    Key { objectName: "forget"; visible: lineParts.at === 1; property bool done: false; width: parent.width; height: 60; size: 24; label: done ? "Forgotten" : "Forget the songs it has learned"; onTapped: { done = true; plane.command(51, 1) } }
+                    Key { objectName: "forget"; visible: lineParts.at === 2; property bool done: false; width: parent.width; height: 60; size: 24; label: done ? "Forgotten" : "Forget the songs it has learned"; onTapped: { done = true; plane.command(51, 1) } }
                 }
             }
             Item {
@@ -563,8 +589,9 @@ Item {
                     }
                     Option {
                         objectName: "largeMap"
-                        width: parent.width; height: 66; title: "Large text"; sub: "Also less work for the head unit"; on: plane.largeMap; enabled: plane.calm; lastOne: true
-                        onTapped: { plane.largeMap = !plane.largeMap; plane.command(18, plane.largeMap ? 1 : 0) }
+                        property var order: plane.stable ? [0, 1] : [2, 0, 3, 1, 4]
+                        width: parent.width; height: 66; title: "Directions and text"; sub: plane.largeMap === 0 ? "Counts from the next connection" : "The map is smoothest in Normal"; value: ["Normal", "Large", "Small", "Medium", "Extra large"][plane.largeMap]; enabled: plane.calm; lastOne: true
+                        onTapped: { plane.largeMap = order[(order.indexOf(plane.largeMap) + 1) % order.length]; plane.command(18, plane.largeMap) }
                     }
                 }
                 Column {                          // CarPlay

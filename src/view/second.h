@@ -34,6 +34,7 @@ void second_log(void);
 /* the display's own test, any thread: for some seconds the map that is there goes up and down by itself, one dot for each refresh, also in a parked car. So it shows what this display takes, whatever the iPhone sends */
 void second_test(void);
 enum { TEST_NONE = 0, TEST_RUNS = -1, TEST_NO_CHIPS = -2, TEST_NOT_QUICK = -3, TEST_FAILED = -4, TEST_WAITS = -5 };      /* more than 0: so many pictures a second were shown */
+extern volatile int second_no_size;                    /* 1: the chips did not draw the map with letters of another size: resize.c takes the usual size again */
 int second_proven(void);                              /* 1: the chips have drawn the map for a while without trouble, in this version */
 int second_tested(void);
 const char *second_test_note(u32 now);                 /* for the driver display: what the test does, and for a while how it ended; 0: nothing */

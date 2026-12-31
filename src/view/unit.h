@@ -118,7 +118,12 @@ extern volatile int carplay_x, carplay_y, carplay_w, carplay_h;      /* where th
 int carplay_tell(char *to, int cap);                   /* one line about this unit and how reconnects have gone */
 void carplay_start(int opened, int unasked);                        /* 1: somebody has opened the app, so that full view comes in some seconds */
 int carplay_read(u32 at, void *to, u32 n);             /* DiPO.exe's memory, on the worker's thread only */
-extern volatile char car_says[64];                     /* car.c: how far the fuel goes, in words; empty: that is not known, or not wanted */
+enum { SAY_RANGE, SAY_TRIP, SAY_ROAD, SAY_FORCE, SAY_TIRES, SAY_WARN, SAYS_ALL };
+extern volatile char car_lines[SAYS_ALL][64];          /* car.c: what the car says, in words; empty: that is not known, or nothing that is turned on needs it */
+void car_end(void);
+enum { PRIVATE_PLACE = 2 };
+extern volatile int log_private;                       /* log.c: a crash is noted without registers and stack meanwhile */
+static inline void keep_private(int what, int on) { if (on) __sync_fetch_and_or(&log_private, what); else __sync_fetch_and_and(&log_private, ~what); }
 void car_tick(u32 now);
 void songs_forget(void);                               /* song.c: all that was learned about songs, also the file */
 void call_look(u32 now, u32 from, u32 to);             /* song.c: the calls that DiPO.exe knows of */
@@ -249,7 +254,10 @@ enum { MIX_ALL = 128 };
 enum { FADE_MS = 600, FADE_FROM = 40, FADE_STEP_MS = 50 };      /* from a light map to a dark one, and back, it goes softly: so long; how much lighter or darker, of 255, the whole picture has to be; and a step so often, also if the iPhone sends nothing new */
 void mix(u8 *to, const u8 *from, const u8 *with, int share, u32 n);
 /* ---- look.c: how the owner wants the iPhone's map to be ---- */
-enum { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_LARGE, LOOK_DOCK, LOOK_FINGERS, LOOK_SMOOTH, LOOK_NIGHT, LOOK_MENU, LOOK_ACCENT, LOOK_PLAYER, LOOK_PLACE, LOOK_TONE, LOOK_WIDE, LOOK_EVEN, LOOK_CALLS, LOOK_POPS, LOOK_BAR, LOOK_NEXT, LOOK_RATE, LOOK_BREAK, LOOK_LINE, LOOK_BRIEF, LOOK_MIRROR, LOOK_FIRST, LOOK_TRIP, LOOK_CHOICES };      /* MIRROR: 0 the iPhone's map, 1 to 3 a part of CarPlay's own picture between the gauges, the upper, the middle, the lower one; FIRST: if the unit cannot do both, High resolution goes and not the map's speed */      /* FINGERS: a second finger is passed on, for a pinch: from the iPhone's next connection on, while one of the functions is on. The first three count at once, LARGE from the next map test on, DOCK from the next test with the size on: where CarPlay has its dock, DOCK_ in resize/inside30.h */
+enum { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_LARGE, LOOK_DOCK, LOOK_FINGERS, LOOK_SMOOTH, LOOK_NIGHT, LOOK_MENU, LOOK_ACCENT, LOOK_PLAYER, LOOK_PLACE, LOOK_TONE, LOOK_WIDE, LOOK_EVEN, LOOK_CALLS, LOOK_POPS, LOOK_BAR, LOOK_NEXT, LOOK_RATE, LOOK_BREAK, LOOK_LINE, LOOK_BRIEF, LOOK_MIRROR, LOOK_FIRST, LOOK_TRIP, LOOK_TRIPS, LOOK_ROAD, LOOK_FORCE, LOOK_TIRES, LOOK_WARN, LOOK_FAST, LOOK_MIX, LOOK_TOP, LOOK_DIMS, LOOK_SONGS, LOOK_HELLO, LOOK_CHOICES };
+/* LARGE: SIZE_. TRIP: range and fuel use; TRIPS to TIRES: more of what car.c says; WARN: doors, tires, fuel; FAST: a speed of the owner's own, car_limit(); MIX: what the car says also while music plays; TOP: the line is above the map; DIMS: it is
+ * darker at night; SONGS: each song has its own colour; HELLO: a word when the iPhone comes */
+enum { SIZE_NORMAL, SIZE_LARGE, SIZE_SMALL, SIZE_MEDIUM, SIZE_HUGE, SIZES_ALL };      /* how large the iPhone draws streets, letters and the next turn. The first two are as they were until 0.18.0 */      /* MIRROR: 0 the iPhone's map, 1 to 3 a part of CarPlay's own picture between the gauges, the upper, the middle, the lower one; FIRST: if the unit cannot do both, High resolution goes and not the map's speed */      /* FINGERS: a second finger is passed on, for a pinch: from the iPhone's next connection on, while one of the functions is on. The first three count at once, LARGE from the next map test on, DOCK from the next test with the size on: where CarPlay has its dock, DOCK_ in resize/inside30.h */
 enum { CARD_AUTO, CARD_TOP, CARD_LEFT, CARD_RIGHT, CARD_PLACES };      /* where the iPhone puts the next turn and the arrival time */
 enum { VIEW_BOTH, VIEW_MAP, VIEW_TURN, VIEWS };        /* the map with the next turn, the map alone, the next turn alone */
 void look_choose(int what, int value);                 /* from the page */

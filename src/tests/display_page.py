@@ -22,12 +22,12 @@ said = lambda: part("says").property("text") if part("says").isVisible() else No
 says = lambda: part("says").property("text") if root.property("full") else None      # also what is only there after a tap on the line above it
 
 place(3); tell(car=1, live=0, size=2, mapping=0, pictureHeight=0, dim=0, planeMode=0); check("on the home screen there is nothing of it", labels() == [] and options() == [] and says() is None)
-place(4); commands.clear(); look("menu"); check("the menu without an iPhone: the driver display and its two settings", labels() == [OFF] and options() == ["Large text: off", "CarPlay icon bar: Auto"], (labels(), options())); check("the page says what it is for, and when", says() == "Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.", says())
+place(4); commands.clear(); look("menu"); check("the menu without an iPhone: the driver display and its two settings", labels() == [OFF] and options() == ["Directions and text: Normal", "CarPlay icon bar: Auto"], (labels(), options())); check("the page says what it is for, and when", says() == "Nordlys shows Maps from your iPhone on the driver display (DIM). Use it only when you are parked.", says())
 check("nothing is left of the old tests", not [n for n in ("dimTest", "resizeTest", "buttonTest", "chipTest", "asks", "testStop", "makeSmall", "strip") if part(n)])
 tell(car=2); look("menu, iPhone"); check("with an iPhone: CarPlay above it", labels() == [OFF, "Open CarPlay"] and len(options()) == 2, labels()); did("and nothing covers them by itself"); rows = [edge(n) for n in ("says", "carplay", "mapTest")]; check("nothing lies over anything else", all(a.bottom() < b.top() for a, b in zip(rows, rows[1:])), rows)
 for car in (0, -1, -2, -3): tell(car=car); check("nothing to tap while the car's program is not there: %d" % car, labels() == [] and options() == [], labels())
 tell(car=1); commands.clear(); tap("settings"); look("settings")
-for n, what, steps in (("largeMap", 18, ((1, "Large text: on"), (0, "Large text: off"))), ("dock", 20, ((1, "CarPlay icon bar: Bottom"), (2, "CarPlay icon bar: Side"), (0, "CarPlay icon bar: Auto")))):
+for n, what, steps in (("largeMap", 18, ((3, "Directions and text: Medium"), (1, "Directions and text: Large"), (4, "Directions and text: Extra large"), (2, "Directions and text: Small"), (0, "Directions and text: Normal"))), ("dock", 20, ((1, "CarPlay icon bar: Bottom"), (2, "CarPlay icon bar: Side"), (0, "CarPlay icon bar: Auto")))):
     for v, words in steps: tap(n); did("%s: %s" % (n, words), (what, v)); check("and the key says so", part(n).property("label") == words)
 tap("back"); did("the way back changes nothing")
 tell(damaged=True); check("the memory of the car's CarPlay program was damaged: what to do is said first", says().startswith(RESTART), says()); tell(damaged=False)
@@ -60,8 +60,8 @@ tell(mapping=4, live=1); commands.clear(); tell(mapping=-11); tell(live=3); did(
 tell(mapping=4, live=1); commands.clear(); tell(mapping=-11); tell(live=-3); did("no picture comes, and the app has given up: closed, too", (2, 0)); tell(live=0); commands.clear()
 tell(mapping=4, live=1); commands.clear(); halfway.setProperty("interval", 100); tell(mapping=-11); QTest.qWait(200); did("neither for long: closed all the same", (2, 0)); halfway.setProperty("interval", 10000); tell(live=0); commands.clear()
 tell(mapping=4, live=1); tell(mapping=-11); place(3); did("the home screen comes meanwhile: closed at once", (2, 0)); check("and nobody waits", not halfway.property("running")); tell(live=0); place(4); commands.clear(); tell(mapping=5)
-look("display, over"); check("it is over: no question, and it can be turned on again", says() == "The map of your car is on the driver display again." and labels() == [OFF, "Open CarPlay"], (says(), labels())); tell(mapping=6); check("or that nothing came", "did not send a picture" in says() and "Large text" not in says(), says())
-within("largeMap"); check("with the larger view on, that may be the reason", "Set Large text to off." in says(), says()); within("largeMap"); commands.clear()
+look("display, over"); check("it is over: no question, and it can be turned on again", says() == "The map of your car is on the driver display again." and labels() == [OFF, "Open CarPlay"], (says(), labels())); tell(mapping=6); check("or that nothing came", "did not send a picture" in says() and "Directions and text" not in says(), says())
+within("largeMap"); check("with the larger view on, that may be the reason", "Set Directions and text to Normal." in says(), says()); tell(largeMap=0); commands.clear()
 texts = set()
 for why in (*range(-12, -8), *range(-7, 0)): tell(mapping=why); look("map, ended %d" % why); texts.add(says()); check("it can be tried again", OFF in labels())
 check("each reason has its own words", len(texts) == 11 and not {"", None} & texts, texts)

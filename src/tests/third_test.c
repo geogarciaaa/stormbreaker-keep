@@ -36,6 +36,7 @@ static int get_file(void *p, unsigned n, DWORD *got) { *got = note_there && disk
 #define DeleteFileW(p) ((void)(p), note_there = 0, 1)
 #define GetFileAttributesW(p) ((void)(p), note_there ? 0u : INVALID_FILE_ATTRIBUTES)
 #define GetLastError() 0u
+volatile int player_y = 346;
 #include "../view/dim.c"
 static u32 line_is[PLAYER_W * PLAYER_H]; static const u32 *line_now; static u32 line_changes; const u32 *player_strip(void) { return line_now; } u32 player_changes(void) { return line_changes; }
 static void line(u32 colour) { for (int i = 0; i < PLAYER_W * PLAYER_H; i++) line_is[i] = colour; line_now = colour ? line_is : 0; line_changes++; }

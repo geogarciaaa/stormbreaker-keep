@@ -5,7 +5,7 @@
  *   from a light map to a dark one, and back, it goes softly: the last picture becomes the new one within FADE_MS. Android Auto+ does it for its map, through black. */
 #include "smooth.h"
 
-enum { SMALL_W = GAUGE_W * 3 / 4, SMALL_H = GAUGE_H * 3 / 4, DOTS = GAUGE_W * GAUGE_H, ALL = DOTS * 3 / 2 };
+enum { EIGHTH_W = GAUGE_W / 8, EIGHTH_H = GAUGE_H / 8, FEWEST = 5, MOST = 9, LARGE = 6, DOTS = GAUGE_W * GAUGE_H, ALL = DOTS * 3 / 2 };
 enum { EACH_W = 16, EACH_H = 16 };                     /* one dot of so many each way is looked at */
 
 static u8 *room;                                       /* the picture as it is to be; the one before the change; what is between them */
@@ -18,7 +18,7 @@ static u8 *before(void) { return room + ALL; }
 static u8 *between(void) { return room + 2 * ALL; }
 
 int smooth_open(void) { return room || (room = ihu_alloc(3 * ALL)); }
-int smooth_takes(int w, int h) { return (w == GAUGE_W && h == GAUGE_H) || (w == SMALL_W && h == SMALL_H); }
+int smooth_takes(int w, int h) { int n = w / EIGHTH_W; return n >= FEWEST && n <= MOST && w == n * EIGHTH_W && h == n * EIGHTH_H; }
 int smooth_fades(void) { return fade_since != 0; }
 void smooth_stop(void) { fade_since = 0; }
 
@@ -29,10 +29,27 @@ static void enlarge(u8 *to, int to_row, const u8 *from, int row, int w, int h)
     larger_row(to + r * to_row, a, r * 3 / 4 + 1 < h ? a + row : a, r * 3 % 4, w);
   }
 }
+/* Any other size, smaller or larger: between two dots, and two rows. Without larger_row()'s own instructions, as only sizes that few choose come here, and only while the processor draws */
+static void any_size(u8 *to, int to_row, const u8 *from, int row, int w, int h)
+{
+  enum { ONE = 256 };
+  static struct { u16 at; u8 part; } col[GAUGE_W];
+  const int eighths = w * 8 / to_row, to_h = h * 8 / eighths;
+  for (int x = 0; x < to_row; x++) { int f = x * eighths * (ONE / 8); col[x].at = (u16)(f / ONE); col[x].part = (u8)(f % ONE); }
+  for (int r = 0; r < to_h; r++, to += to_row) {
+    int f = r * eighths * (ONE / 8), y = f / ONE, down = f % ONE;
+    const u8 *a = from + y * row, *b = y + 1 < h ? a + row : a;
+    for (int x = 0; x < to_row; x++) {
+      int i = col[x].at, k = i + 1 < w ? i + 1 : i, part = col[x].part;
+      int up = a[i] * (ONE - part) + a[k] * part, low = b[i] * (ONE - part) + b[k] * part;
+      to[x] = (u8)((up * (ONE - down) + low * down + ONE * ONE / 2) / (ONE * ONE));
+    }
+  }
+}
 static void copy(u8 *to, int to_row, const u8 *from, int row, int w, int h) { for (int r = 0; r < h; r++) copy_fast(to + r * to_row, from + r * row, (size_t)w); }
 static void to_goal(const soft_picture *p)
 {
-  void (*const way)(u8 *, int, const u8 *, int, int, int) = p->w == GAUGE_W ? copy : enlarge;
+  void (*const way)(u8 *, int, const u8 *, int, int, int) = p->w == GAUGE_W ? copy : p->w == LARGE * EIGHTH_W ? enlarge : any_size;
   way(goal(), GAUGE_W, p->y, p->row, p->w, p->h);
   way(goal() + DOTS, GAUGE_W / 2, p->u, p->uv_row, p->w / 2, p->h / 2);
   way(goal() + DOTS + DOTS / 4, GAUGE_W / 2, p->v, p->uv_row, p->w / 2, p->h / 2);

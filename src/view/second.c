@@ -57,7 +57,13 @@ static void refuse_for(int good, const char *why)
   if (good) carplay_mark(REFUSED, 1);
   forget_trial();
 }
-static void refuse(const char *why) { refuse_for(1, why); }
+volatile int second_no_size;
+static void refuse(const char *why)                    /* with another size of the letters it may be that size: so that goes first, and says nothing about the usual one */
+{
+  int sized = cut[2] && cut[2] != GAUGE_W;
+  if (sized) { second_no_size = 1; LOGE("[second] with letters of another size; from the next connection on they are of the usual size"); }
+  refuse_for(!sized, why);
+}
 static void look(void)                                 /* once: what earlier starts have left */
 {
   int is_fine = carplay_high == HIGH_ON;
@@ -198,7 +204,8 @@ static int may_make(void)
 {
   if (own.state == -2 && own.slows < SLOWS_MOST && GetTickCount() - own.slow_at > SLOW_AGAIN_MS) { own.state = 1; sum.look = sum.looks = 0; }
   if (!own.state) own.state = 1;                       /* until 0.13.0 one "no" counted for this version for good. But the decoder may have used the picture's place again meanwhile, which says nothing about the scaler */
-  return own.state > 0 && dim_quick && (!is.solid || dim_solid_ms() <= SOLID_MOST_MS);
+  return own.state > 0 && dim_quick && cut[2] == GAUGE_W && cut[3] == GAUGE_H &&      /* with letters of another size the parts would not lie on whole dots. Until 0.18.0 the same picture was shown again there, and counted as one of ours */
+         (!is.solid || dim_solid_ms() <= SOLID_MOST_MS);
 }
 static u32 came_of(unsigned number) { return is.came[number % TIMES].number == number ? is.came[number % TIMES].came : GetTickCount(); }
 static bet_move moved_now(unsigned number)      /* where the map is when the picture is shown, not when it is drawn: so it moves by the same from each to the next */
@@ -212,7 +219,7 @@ static bet_move moved_now(unsigned number)      /* where the map is when the pic
 }
 static int is_same(bet_move a, bet_move b) { return a.tilt == b.tilt && a.x == b.x && a.y16 == b.y16; }
 static int in_still(const bet_part *p, int map, int n, int x, int y) { for (int i = map; i < n; i++) if (x >= p[i].to_x && x < p[i].to_x + p[i].w && y >= p[i].to_y && y < p[i].to_y + p[i].h) return 1; return 0; }
-static int in_player(int x, int y) { return x >= PLAYER_X && x < PLAYER_X + PLAYER_W && y >= PLAYER_Y - PROOF_BESIDE && y < PLAYER_Y + PLAYER_H && player_strip() != 0; }      /* the song's line lies over the map in what was shown before, and is not drawn yet in the new one */
+static int in_player(int x, int y) { return x >= PLAYER_X && x < PLAYER_X + PLAYER_W && y >= player_y - PROOF_BESIDE && y < player_y + PLAYER_H && player_strip() != 0; }      /* the song's line lies over the map in what was shown before, and is not drawn yet in the new one */
 static int differs(u32 a, u32 b) { for (int k = 0; k < 24; k += 8) { int d = (int)(a >> k & 255) - (int)(b >> k & 255); if (d > PROOF_NEAR || d < -PROOF_NEAR) return 1; } return 0; }
 /* The same picture of the iPhone is on the display already, moved as `was` says. So each dot of the new one is there as well, at a place that is known: that the scaler does with a part of a picture, and with a place of its own for
  * it, what we think, is not taken for granted. Only dots count beside which
@@ -406,7 +413,7 @@ int second_draw(u32 *came)
     is.undrawn = 0;
     u32 t = GetTickCount();
     const volatile u32 *dots = may_make() && !test.since ? dim_live_dots(0) : 0;
-    if (dots) { between_cover((bet_box){ PLAYER_X, PLAYER_Y, PLAYER_W, player_strip() ? PLAYER_H : 0 }); between_saw((const volatile unsigned *)dots, d.at, came_of(is.seen)); sum.look += GetTickCount() - t; sum.looks++; }
+    if (dots) { between_cover((bet_box){ PLAYER_X, player_y, PLAYER_W, player_strip() ? PLAYER_H : 0 }); between_saw((const volatile unsigned *)dots, d.at, came_of(is.seen)); sum.look += GetTickCount() - t; sum.looks++; }
     if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_LEAN_MS && !own.lean) { LOG("[second] looking at a picture takes %u ms: from now on at half of it", sum.look / sum.looks); own.lean = 1; between_lean(1); sum.look = sum.looks = 0; }
     if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_MOST_MS) { LOGE("[second] looking at a picture takes %u ms: too long here, so there are no pictures of our own in this run", sum.look / sum.looks); own.state = -2; own.slow_at = GetTickCount(); own.slows++; }
   }

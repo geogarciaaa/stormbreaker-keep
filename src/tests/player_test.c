@@ -22,9 +22,9 @@ static int is_logged, told_name;
 int carplay_marked(const wchar_t *n) { return 0; } int carplay_mark(const wchar_t *n, int on) { return 1; } void box_step(const char *f, ...) { } HANDLE dll_load(const char *n) { return 0; } void *dll_function(HANDLE d, const char *n) { return 0; }
 #define looked car_looked
 #define state car_state
-#define car_says car_says_
+#define car_lines car_lines_
 #include "../view/car.c"
-#undef car_says
+#undef car_lines
 #undef looked
 #undef state
 
@@ -65,7 +65,52 @@ static void calls(void)
 
 /* ---- 0.16.0: how far a song is, what comes next, and all that can be chosen ---- */
 static int bar_now(void) { const u32 *p = player_strip(); int n = 0; if (!p) return -1; for (int x = 0; x < PLAYER_W; x++) n += p[PLAYER_W + x] == EDGE; return n; }
+static void plays(const char *title, const char *artist, int secs);
 static u32 drive_t;
+/* ---- what the car says, and how it moves: car.c's own words from what the unit gives ---- */
+static u32 car_t; static int car_e, car_clock;
+#define NOWT() ((u32)(GetTickCount()))
+static void fix_is(int speed, int turn, int height, u32 at)      /* as the unit calls it, and then as if that had been at `at` */
+{
+  car_clock = (int)(at / 1000 % 3600);
+  on_fix(0, 1, 1, (int)((u32)height << 16 | (u32)(turn & 0xFFFF)), speed, (int)((u32)(car_clock % 60) << 24 | (u32)(car_clock / 60) << 16), 0, 0, 0);
+  fix.at = fix.spoke = at; take_fix(at);
+}
+static int is_text(const char *a, const char *b) { if (strcmp(a, b)) printf("      \"%s\", not \"%s\"\n", a, b); return !strcmp(a, b); }
+static void car_and_road(void)
+{
+  char t[64]; values v; memset(&v, 0, sizeof v);
+  gps.on = 1; car_t = 1000000; memset(&drive, 0, sizeof drive); memset(&moves, 0, sizeof moves); memset(&trip, 0, sizeof trip);
+  road_text(t, 64, 1); check("road: nothing yet", !t[0]); force_text(t, 64); check("force: nothing yet", !t[0]); trip_text(t, 64, car_t, 1); check("trip: nothing yet", !t[0]);
+  for (int i = 0; i <= 600; i++) fix_is(2000, 3150, 250 + i / 2, car_t += 1000);      /* ten minutes north west with 20 m/s, up by 0.5 m on 20 m: 2.5 % */
+  road_text(t, 64, 1); check("road: where to, how high, how steep", is_text(t, "NW    1804 ft    Uphill 3%")); road_text(t, 64, 0); check("road: in meters", is_text(t, "NW    550 m    Uphill 3%"));
+  trip_text(t, 64, car_t, 1); check("trip: ten minutes, 12 km", is_text(t, "Trip 0:09    7.4 mi    44 mph")); trip_text(t, 64, car_t, 0); check("trip: in km", is_text(t, "Trip 0:09    12.0 km    72 km/h"));
+  force_text(t, 64); check("force: steady", is_text(t, "Steady    max 0.00 g"));
+  fix_is(1700, 3150, 550, car_t += 1000); force_text(t, 64); check("force: braking by 3 m/s in a second", is_text(t, "Brake 0.30  max 0.30 g")); fix_is(1700, 3350, 550, car_t += 1000); force_text(t, 64); check("force: a bend to the right of 20 degrees a second", is_text(t, "Right 0.60  max 0.60 g")); fix_is(1700, 3350, 550, car_t += 1000);
+  fix_is(1700, 50, 550, car_t += 1000); check("force: over north it is a small bend, too", moves.side > 0 && moves.side < 95); fix_is(1700, 50, 550, car_t += 1000); fix_is(1700, 1850, 550, car_t += 1000); check("force: what no car can do is not shown", !moves.side && moves.most < 100);
+  fix_is(0, 0, 550, car_t += 1000); fix_is(0, 0, 550, car_t += 1000); check("road: a car that stands keeps its direction", moves.direction == 1851); { static const satellite s[8]; memset(&fix.anew, 0, 0); on_fix(0, 0, 0, 0, 0, 0, 0, s, 8); fix.at = car_t += 1000; take_fix(car_t); } road_text(t, 64, 1); check("road: no satellites, nothing is said", !t[0]);
+  u32 cm = trip.cm; for (int i = 0; i < 1700; i++) fix_is(0, 0, 550, car_t += 1000); fix_is(1000, 0, 550, car_t += 1000); check("trip: a stop of less than half an hour belongs to it", trip.cm >= cm); for (int i = 0; i < 1900; i++) fix_is(0, 0, 550, car_t += 1000); check("trip: a longer one ends it", !trip.begun);
+  fix_is(1000, 0, 550, car_t += 1000); take_fix(car_t += 6000); check("road: the receiver is silent", !moves.speaks); srand(5); for (int i = 0; i < 200000; i++) { fix_is(rand() % 12000 - 500, rand() % 4000 - 100, rand() % 12000 - 1000, car_t += 100 + (u32)rand() % 4000); road_text(t, 64, i & 1); if (strlen(t) > 40) car_e++; trip_text(t, 64, car_t, i & 1); if (strlen(t) > 44) car_e++; force_text(t, 64); if (strlen(t) > 40) car_e++; } check("whatever the receiver says: short words, and nothing breaks", !car_e);
+  u8 tires[4] = { 100, 100, 98, 99 }; tires_text(t, 64, tires, 1); check("tires: in psi", is_text(t, "FL 36   FR 36   RL 36   RR 36 psi")); check("tires: in bar", tires_text(t, 64, tires, 0) && is_text(t, "FL 2.5  FR 2.5  RL 2.5  RR 2.5")); check("tires: all well", tire_low(tires) == -1); tires[2] = 78; check("tires: one has a quarter less", tire_low(tires) == 2); tires[2] = 85; check("tires: rear ones may have a little less", tire_low(tires) == -1); tires[1] = 70; check("tires: too low by itself", tire_low(tires) == 1); tires[0] = 0; check("tires: no sensors, no words", tire_low(tires) == -1 && !tires_text(t, 64, tires, 1));
+  { u8 d[5] = { 0 }; check("doors: nothing said yet", door_open(d) == -1); memset(d, 1, 5); check("doors: all closed", door_open(d) == -1); d[4] = 2; check("doors: the tailgate", door_open(d) == 4); d[4] = 1; d[0] = 2; check("doors: the driver's", door_open(d) == 0); memset(d, 15, 5); check("doors: a message that says nothing", door_open(d) == -1); }
+  /* what stands out */
+  { u8 good[4] = { 100, 100, 100, 100 }; memcpy(v.tire, good, 4); v.way_unit = 1; v.way = 300; extra[LOOK_WARN] = 1; extra[LOOK_FAST] = 3; moves.speaks = 1; moves.speed = 3000; u32 s = 5000; int n = 0; warn_text(t, 64, &v, -1, s, 1); check("limit: 67 mph of 75", !t[0]); moves.speed = 3500;
+    for (int i = 0; i < 60; i++) { warn_text(t, 64, &v, -1, ++s, 1); if (t[0]) { n++; if (n == 1) check("limit: too fast", is_text(t, "!78 mph. Your limit is 75")); } } check("limit: said for ten seconds, and not again within a minute", n == 10); for (int i = 0; i < 10; i++) { warn_text(t, 64, &v, -1, ++s, 1); n += t[0] != 0; } check("limit: then again", n > 11); moves.speed = 2000; warn_text(t, 64, &v, -1, ++s, 1); check("limit: slower: gone at once", !t[0]);
+    n = 0; for (int i = 0; i < 300; i++) { warn_text(t, 64, &v, 4, ++s, 1); if (t[0]) { if (!n++) check("doors: it is said, after five seconds", i >= 4 && is_text(t, "!Tailgate is open")); } } check("doors: once", n == 12); warn_text(t, 64, &v, -1, ++s, 1);
+    v.tire[3] = 75; n = 0; for (int i = 0; i < 1700; i++) { warn_text(t, 64, &v, -1, ++s, 1); if (t[0]) { if (!n++) check("tires: it is said, after a minute", i >= 59 && is_text(t, "!Tire low: rear right 27 psi")); } } check("tires: once in half an hour", n == 12); v.tire[3] = 100; warn_text(t, 64, &v, -1, ++s, 1);
+    n = 0; for (int w = 60; w > 0; w--) for (int i = 0; i < 60; i++) { v.way = w + (i % 7 == 0); warn_text(t, 64, &v, -1, ++s, 1); if (t[0]) { if (!n) check("fuel: 50 miles", is_text(t, "!Low fuel: 50 mi left")); n++; } } check("fuel: at 50 and at 25 miles, and no more", n == 24); extra[LOOK_WARN] = extra[LOOK_FAST] = 0; }
+  gps.on = 0;
+  /* on the line */
+  { extra[LOOK_TRIP] = extra[LOOK_ROAD] = extra[LOOK_TIRES] = 1; player_on = 0; strcpy((char *)car_lines[SAY_RANGE], "Range 312 mi    24.5 mpg"); strcpy((char *)car_lines[SAY_ROAD], "NW    820 ft    Uphill 4%"); strcpy((char *)car_lines[SAY_TIRES], "FL 36   FR 36   RL 36   RR 36 psi"); strcpy((char *)car_lines[SAY_FORCE], "not wanted");
+    int seen[3] = { 0 }, other = 0; for (int i = 0; i < 4 * 72; i++) { song_look(drive_t += 250, 1); seen[0] += !memcmp(wants.info, "Range", 5); seen[1] += !memcmp(wants.info, "NW", 2); seen[2] += !memcmp(wants.info, "FL", 2); other += wants.info[0] == 'n' || !player_strip(); if (i % 32 == 16) keep(); } printf("      in turns: %d %d %d looks\n", seen[0], seen[1], seen[2]); check("lines: in turns, each as long as the others, and only what is wanted", !other && seen[0] > 80 && seen[1] > 80 && seen[2] > 80);
+    player_on = 1; plays("Mixed Song", "A", 5); extra[LOOK_MIX] = 0; int over = 0; for (int i = 0; i < 4 * 200; i++) { song_look(drive_t += 250, 1); over += wants.note != 0; } check("mix: off: the song alone", !over); extra[LOOK_MIX] = 1; for (int i = 0; i < 4 * 470; i++) { song_look(drive_t += 250, 1); over += wants.note != 0; } printf("      with music: %d of 1880 looks\n", over); check("mix: seven seconds of each 47", over > 240 && over < 320); extra[LOOK_MIX] = 0;
+    extra[LOOK_WARN] = 1; strcpy((char *)car_lines[SAY_WARN], "!Tailgate is open"); for (int i = 0; i < 4; i++) song_look(drive_t += 250, 1); check("a warning takes the place of the song, and stands out", wants.note && (player_strip()[PLAYER_W * 20 + 4] & 0xFFFFFF) == 0xFFB02E); keep(); car_lines[SAY_WARN][0] = 0; for (int i = 0; i < 8; i++) song_look(drive_t += 250, 1); check("and the song is there again", !wants.note && now_on.any); extra[LOOK_WARN] = 0;
+    extra[LOOK_HELLO] = 1; hour_is = 8; for (int i = 0; i < 200; i++) song_look(drive_t += 250, 0); int said = 0; for (int i = 0; i < 4 * 60; i++) { song_look(drive_t += 250, 1); if (wants.note) { if (!said++) { check("hello: with the range", is_text(wants.note, "Good morning    Range 312 mi")); keep(); } } } printf("      hello: %d looks\n", said); check("hello: for eight seconds", said >= 26 && said <= 34); for (int i = 0; i < 100; i++) song_look(drive_t += 250, 0); said = 0; for (int i = 0; i < 4 * 60; i++) { song_look(drive_t += 250, 1); said += wants.note != 0; } check("hello: not again when the cable was out for a moment", !said); extra[LOOK_HELLO] = 0;
+    extra[LOOK_DIMS] = 1; hour_is = 22; for (int i = 0; i < 130; i++) song_look(drive_t += 250, 1); check("night: darker", calm_look.ground == 0xFF080B12); keep(); hour_is = 12; for (int i = 0; i < 130; i++) song_look(drive_t += 250, 1); check("day: as ever", calm_look.ground == GROUND); extra[LOOK_DIMS] = 0;
+    extra[LOOK_SONGS] = 1; u32 c[6]; int differ = 0; for (int i = 0; i < 6; i++) { char n[20]; snprintf(n, sizeof n, "Colour %d", i); plays(n, "B", 3); c[i] = calm_look.edge; for (int k = 0; k < i; k++) differ += c[k] != c[i]; } plays("Colour 2", "B", 3); check("colours: by song, and a song has the same one each time", differ > 5 && calm_look.edge == c[2]); extra[LOOK_SONGS] = 0; song_look(drive_t += 250, 1);
+    extra[LOOK_TRIP] = extra[LOOK_ROAD] = extra[LOOK_TIRES] = 0; memset((char *)car_lines, 0, sizeof car_lines); player_on = 1; }
+}
+
 static int slot;
 static void plays(const char *title, const char *artist, int secs)      /* from its beginning, for so long */
 {
@@ -87,8 +132,9 @@ static void line(void)
   /* pictures a second */
   extra[LOOK_RATE] = 1; map_now = 58; song_look(drive_t += 250, 1); check("gauge: beside the song", player_strip() && wants.rate_drawn == 58); keep(); map_now = 30; song_look(drive_t += 250, 1); check("gauge: it follows", wants.rate_drawn == 30); player_on = 0; for (int r = 0; r <= 70; r += 7) { map_now = r; song_look(drive_t += 250, 1); } check("gauge: also without a song", player_strip() && wants.rate_drawn == 70); map_now = 60; song_look(drive_t += 250, 1); keep(); extra[LOOK_RATE] = 0; song_look(drive_t += 250, 1); check("gauge: off, and nothing is left", !player_strip()); player_on = 1;
   /* what the car says */
-  { typedef struct { int light; unsigned char night, tire[4]; int fuel_unit, speed_unit, way_unit, fuel, speed, fuel_now, way; } values_; char t[64]; values v; memset(&v, 0, sizeof v); int nothing_ = !car_text(t, 64, &v); v.fuel_unit = MPG_US; v.way_unit = 1; v.fuel = 245; v.way = 312; car_text(t, 64, &v); int us = !strcmp(t, "Range 312 mi    24.5 mpg"); v.fuel_unit = 0; v.way_unit = 0; v.fuel = 9219; car_text(t, 64, &v); int odd = !strcmp(t, "Range 312 km"); v.way = 0xFFFF; int none = !car_text(t, 64, &v); check("car: range and fuel use, and nothing that cannot be right", nothing_ && us && odd && none);
-    extra[LOOK_TRIP] = 1; player_on = 0; strcpy((char *)car_says, "Range 312 mi    24.5 mpg"); song_look(drive_t += 250, 1); check("car: it is there without a song", player_strip() != 0); keep(); player_on = 1; for (int i = 0; i < 4; i++) song_look(drive_t += 250, 1); check("car: a song comes first", now_on.any); extra[LOOK_TRIP] = 0; player_on = 0; song_look(drive_t += 250, 1); check("car: off", !player_strip()); player_on = 1; song_look(drive_t += 250, 1); }
+  { char t[64]; values v; memset(&v, 0, sizeof v); int nothing_ = !car_text(t, 64, &v); v.fuel_unit = MPG_US; v.way_unit = 1; v.fuel = 245; v.way = 312; car_text(t, 64, &v); int us = !strcmp(t, "Range 312 mi    24.5 mpg"); v.fuel_unit = 0; v.way_unit = 0; v.fuel = 9219; car_text(t, 64, &v); int odd = !strcmp(t, "Range 312 km"); v.way = 0xFFFF; int none = !car_text(t, 64, &v); check("car: range and fuel use, and nothing that cannot be right", nothing_ && us && odd && none);
+    extra[LOOK_TRIP] = 1; player_on = 0; strcpy((char *)car_lines[SAY_RANGE], "Range 312 mi    24.5 mpg"); song_look(drive_t += 250, 1); check("car: it is there without a song", player_strip() != 0); keep(); player_on = 1; for (int i = 0; i < 4; i++) song_look(drive_t += 250, 1); check("car: a song comes first", now_on.any); extra[LOOK_TRIP] = 0; player_on = 0; song_look(drive_t += 250, 1); check("car: off", !player_strip()); player_on = 1; song_look(drive_t += 250, 1); }
+  car_and_road();
   /* a word after two hours */
   extra[LOOK_BREAK] = 1; song_look(drive_t += 900000 + 250, 0); song_look(drive_t += 901000, 0); u32 from = drive_t; int said = 0, wrong_at = 0; for (int i = 0; i < 4 * 7230; i++) { song_look(drive_t += 250, 1); if (wants.note) { if (!said) keep(); said++; wrong_at += drive_t - from < 7199000 || drive_t - from > 7225000; } } printf("      the word after two hours: %d looks\n", said); check("break: once after two hours, for 20 seconds", said >= 76 && said <= 84 && !wrong_at); extra[LOOK_BREAK] = 0;
   /* only when something changes */

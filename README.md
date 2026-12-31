@@ -46,6 +46,15 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
+**0.19.0, the beta** (on the branches `beta` and `more-fps`. No car has run it)
+- **Wireless adapters and the driver map.** The car now says of what type its second screen is. Without that, an Ottocast U2-Air on an IHU 3.0 did not get past its own page while a map was offered; with it CarPlay and the map came, in a 2018 S90 (BlazingUFO, proposal 12 for CarPlay Core; ppftt found the same with a Carlinkit Mini Ultra 3 on a 3.2, proposal 11). In Nordlys no car has tried it.
+- **Directions and text** in five sizes, in Settings, Map: Small, Normal, Medium, Large, Extra large. It counts from the next connection. The iPhone gets more or fewer dots for the same place, so the turn, the street names and the arrival time are all of that size. The extra pictures for 60 a second come only with Normal. If the video chips do not take a size, Normal comes back by itself.
+- **What the car says**, on the line (Settings, Look, Driver display, Car), all off at first: this trip; compass, height and slope; G-force; tire pressures; and warnings for an open door, a low tire and low fuel. A **speed alert** at a speed of your own, by GPS. It does not know the road's limit. All of it also while music plays, if you like.
+  - It is read from the unit as Stormbreaker 0.3.1 does it. Of the GPS receiver only speed, direction and height are used. The place is not kept and not written down, and a crash is noted without memory while it runs.
+  - The tire warning is a guess from the four values: 20 % below the fullest one, or below 26 psi. Your car's own warning is the one that counts.
+- **The line**: above the map, darker from 7 PM to 7 AM, another colour for each song, and a greeting with your range.
+- With Large text the speed gauge counted a picture that was shown twice as an extra one. Not any more.
+
 **0.18.0, the beta** (on the branches `beta` and `more-fps`. No car has run it)
 - **Smoother CarPlay works together with the driver map.** Until 0.17.0 it rested while the video chips drew the map, so the middle screen stayed at 30 or less (29 in a car). Now the map comes first, and some 20 seconds later Smoother CarPlay begins. It is off until you turn it on, in Settings, CarPlay. If the pictures pile up it goes off again. That both work together is as in Stormbreaker 0.3.1, and is not confirmed in a car.
 - **High resolution together with the driver map: a mistake is gone.** While it is turned on, CarPlay's picture has the new size for a moment and the map still the old one. Nordlys took that for a decoder that cannot do both, and gave one of them up for good. Now it waits until the iPhone has connected again. In Stormbreaker both have worked together in one car. In Nordlys this is not confirmed.
