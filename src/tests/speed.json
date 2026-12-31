@@ -1,17 +1,18 @@
 {
  "waiting, each second": {
-  "code": 80676.0,
+  "code": 46292.5,
   "written": 427.2,
   "uploaded": 0.0,
   "gl": 0.0,
   "redraws": 0.0,
-  "calls": 871.0,
-  "wakes": 260.2,
+  "calls": 477.5,
+  "wakes": 63.0,
   "looks": 44.0,
-  "log": 28.5
+  "log": 28.5,
+  "waits": 0.0
  },
  "first pictures, each picture": {
-  "code": 150847.7,
+  "code": 142453.0,
   "written": 977509.5,
   "uploaded": 0.0,
   "gl": 37.0,
@@ -19,7 +20,8 @@
   "calls": 1380.1,
   "wakes": 10.8,
   "looks": 9.3,
-  "log": 235.4
+  "log": 235.4,
+  "waits": 2.1
  },
  "full view, each picture": {
   "code": 10725.7,
@@ -28,9 +30,10 @@
   "gl": 37.0,
   "redraws": 1.0,
   "calls": 97.6,
-  "wakes": 12.3,
-  "looks": 10.8,
-  "log": 6.6
+  "wakes": 12.2,
+  "looks": 10.6,
+  "log": 4.2,
+  "waits": 2.0
  },
  "tile, each picture": {
   "code": 10478.5,
@@ -39,19 +42,33 @@
   "gl": 37.0,
   "redraws": 1.0,
   "calls": 93.6,
-  "wakes": 12.3,
-  "looks": 6.7,
-  "log": 6.6
+  "wakes": 12.2,
+  "looks": 6.4,
+  "log": 6.6,
+  "waits": 2.0
  },
  "closed, each second": {
-  "code": 79988.0,
+  "code": 50957.5,
   "written": 423.8,
   "uploaded": 0.0,
   "gl": 0.0,
   "redraws": 0.0,
-  "calls": 911.0,
-  "wakes": 278.2,
-  "looks": 48.0,
-  "log": 29.5
+  "calls": 538.0,
+  "wakes": 88.2,
+  "looks": 45.0,
+  "log": 29.5,
+  "waits": 0.0
+ },
+ "full view and map, each picture": {
+  "code": 6535858.3,
+  "written": 140064.2,
+  "uploaded": 0.0,
+  "gl": 37.0,
+  "redraws": 1.0,
+  "calls": 314.0,
+  "wakes": 17.6,
+  "looks": 15.1,
+  "log": 10.2,
+  "waits": 1.8
  }
 }

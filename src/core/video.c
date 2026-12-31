@@ -39,9 +39,10 @@ void (*volatile video_came)(void);
 volatile int video_failed;
 
 /* ---- the queue from carplay.c ---- */
-#define SLOTS 24
+enum { SLOTS = VIDEO_SLOTS };
 static struct { u8 *p; u32 n, cap, ts; int config; } slot[SLOTS];
 static u32 slot_in, slot_out, slots_full;
+static int in_use = -1;                                /* the decoder is reading this one, also if a video_start has emptied the queue meanwhile */
 
 /* ---- the pictures ---- */
 static u8 *picture[4];
@@ -73,6 +74,7 @@ void video_push(const u8 *p, u32 n, u32 ts, int config)
     lock_out(&lk);
     return;
   }
+  if (slot_in == slot_out && in_use < 0) slot_in = slot_out = 0;      /* nothing waits: the same few are used again. In turn, each of them would keep the largest picture it ever had. Found by dkholode (Mjolnir 0.1.32) */
   u32 i = slot_in % SLOTS;
   if (slot[i].cap < n) {
     u32 cap = (n + 65536) & ~65535u;
@@ -150,7 +152,7 @@ static int soft_begin(void)
   if (++soft.opened > 4) { LOGE("[video] the processor's decoder has stopped too often"); soft.given_up = 1; return 0; }
   keep_mark(L"soft-try", 1);                           /* should it end the program, the next start does without it */
   soft.on = soft.tried = soft_open();
-  soft.wait = 0; soft.key = 1; soft.n = soft.sum = soft.most = 0;
+  soft.wait = 0; soft.key = 1; soft.n = soft.sum = soft.most = 0; fed = fed_bytes = 0;
   if (!soft.on) { LOGE("[video] the processor's decoder cannot begin: %s", soft_said()); soft.given_up = 1; keep_mark(L"soft-try", 0); return 0; }
   LOG("[video] decoding on the processor");
   return 1;
@@ -164,9 +166,11 @@ static void soft_end(void)
 static int soft_give(const u8 *a, u32 an, const u8 *b, u32 bn, u32 ts)
 {
   u32 n = an + bn, t = GetTickCount();
-  int whole = 0;
-  for (u32 i = 0; i + 3 < bn && !whole; i++) whole = !b[i] && !b[i + 1] && b[i + 2] == 1 && (b[i + 3] & 31) == 5;
-  if (soft.key && !whole) return 1;
+  if (soft.key) {                                      /* only then is it looked for: that is a walk over all of the picture */
+    int whole = 0;
+    for (u32 i = 0; i + 3 < bn && !whole; i++) whole = !b[i] && !b[i + 1] && b[i + 2] == 1 && (b[i + 3] & 31) == 5;
+    if (!whole) return 1;
+  }
   if (soft.room < n + SOFT_PADDING) {
     if (soft.in) ihu_free(soft.in);
     soft.room = n + n / 2 + 65536; soft.in = ihu_alloc(soft.room);
@@ -375,7 +379,11 @@ static omx_buffer *free_input(void)
 static int give(const u8 *a, u32 an, const u8 *b, u32 bn, u32 ts)
 {
 #ifdef SECOND
-  if (soft.on) return soft_give(a, an, b, bn, ts);
+  if (soft.on) {
+    int good = soft_give(a, an, b, bn, ts);
+    if (good) { fed++; fed_bytes += an + bn; }         /* also what decoder() logs the first pictures by */
+    return good;
+  }
 #endif
   u32 at = 0, all = an + bn;
   u64 us = (u64)ts * 1000u;
@@ -434,7 +442,7 @@ static DWORD decoder(void *unused)
     }
     while (wanted && seen == asked) {
       u32 i, have;
-      lock_in(&lk); have = slot_in - slot_out; i = slot_out % SLOTS; lock_out(&lk);
+      lock_in(&lk); have = slot_in - slot_out; i = slot_out % SLOTS; if (have) in_use = (int)i; lock_out(&lk);
       if (!have) break;
       /* the slot is ours until slot_out moves on */
       if (!open) {
@@ -459,7 +467,7 @@ static DWORD decoder(void *unused)
           shut(); open = 0; bad = 0; config_n = config_all;
         }
       }
-      lock_in(&lk); if (seen == asked) slot_out++; lock_out(&lk);
+      lock_in(&lk); in_use = -1; if (seen == asked) slot_out++; lock_out(&lk);
     }
   }
   return 0;

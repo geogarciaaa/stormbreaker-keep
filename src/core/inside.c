@@ -7,11 +7,11 @@
  *
  *   inside_info:     the description in the answer to /info is replaced by one with two fingers, and the screen's pointer leads to us, both or neither
  *   inside_report:   the second finger is taken from DiPO.exe's list and added to the report, on the library's own thread: nothing is asked again and
- *                    again, and nothing waits. Two that slide to the side together are not for the iPhone: they lead back to the car's own screen
+ *                    again, and nothing waits
  *
  * That it can be done at this pointer was found by mazzarin (Stormbreaker, GPL 2), and so were the places in the library of an IHU 3.0.
  *
- * THE MAP (an IHU 3.2)
+ * THE MAP
  * An iPhone draws a map of its own for a car's instrument cluster, whatever is open on the middle screen, if the car names a second screen in
  * its answer to /info. It then asks (SETUP) for a stream of type 111 beside the main one, 110. The unit's DipoClient.dll knows 110 only, and
  * leaves 111 unanswered. It keeps two pointers to functions in its server, and one in each session, which it calls on the way:
@@ -21,7 +21,11 @@
  *   inside_setup:    just before it answers a SETUP: the answer for 111 is added, with a port, at which reader() waits for the stream
  *
  * No code of the unit is changed. The stream's key and its decryption are the library's own functions. What was read goes into a ring in this
- * memory, from where map.c takes it. Offsets that are not in inside->at are those of the DipoClient.dll of an IHU 3.2, which into.c checks.
+ * memory, from where map.c takes it.
+ *
+ * An IHU 3.0's library shuts its line for commands to the iPhone on the queue that its requests come in on, and looks at nothing while it does so. So what is
+ * to be said goes into that queue there, and the end of the session is seen (inside_over), after which nothing touches it. mazzarin found that, all the places
+ * in that library, and that a thread there has to begin in ARM code (Stormbreaker 0.1.16, resize/inside30.c, GPL 2); the map was seen in a car that way.
  *
  * Rules here: no variable, no text and no function from outside this file, as nothing of the app is there: also no division, for which the compiler
  * calls a function. All that is needed is in `inside`. */
@@ -34,14 +38,6 @@
 typedef u32 (*f1)(u32); typedef u32 (*f2)(u32, u32); typedef u32 (*f3)(u32, u32, u32); typedef u32 (*f4)(u32, u32, u32, u32);
 typedef u64 (*g3)(u32, u32, u32); typedef u32 (*f5)(u32, u32, u32, u32, u32); typedef u32 (*f6)(u32, u32, u32, u32, u32, u32); typedef u32 (*f7)(u32, u32, u32, u32, u32, u32, u32);
 
-/* the library's words, as it keeps them, and its functions */
-enum { K_DISPLAYS = 0x7E460, K_TYPE = 0x7E14C, K_UUID = 0x7E39C, K_FPS = 0x82050, K_WIDE = 0x82038, K_HIGH = 0x82020, K_WIDTH = 0x8200C, K_HEIGHT = 0x81FF4,
-  K_FEATURES = 0x7EC34, K_STREAMS = 0x7E8F8, K_ID = 0x7FC48, K_PORT = 0x81A98, K_EXTENDED = 0x7F5CC, K_VEHICLE = 0x7F410, K_FORCE_KEY = 0x811AC, K_PARAMS = 0x7F38C, K_URL = 0x80BFC };
-enum { DICT_NEW = 0x1CA60, DICT_KEYS = 0x82E90, DICT_VALUES = 0x82EA8, DICT_GET = 0x1CAD4, DICT_SET = 0x1CAF8, DICT_TYPE = 0x1CA5C, DICT_TYPED = 0x26160, DICT_NUMBER = 0x26118, DICT_SET_NUMBER = 0x2762C,
-  LIST_NEW = 0x1C6D0, LIST_VALUES = 0x82E68, LIST_ADD = 0x1C768, LIST_COUNT = 0x1C720, LIST_TYPE = 0x1C614, LIST_TYPED = 0x25D54, TEXT_NEW = 0x1CCA4, RELEASE = 0x1C5E4,
-  ADD_STREAM = 0xBEF0, LISTEN = 0x543E4, KEY_OLD = 0x18580, KEY_NEW = 0xC248, AES_BEGIN = 0x2ADD0, AES_RUN = 0x2A864, AES_END = 0x2AA70,
-  CHACHA_BEGIN = 0x2C264, CHACHA_ALSO = 0x2C878, CHACHA_RUN = 0x2C920, CHACHA_END = 0x2CAF0, SEND_COMMAND = 0xE470 };
-enum { S_SETUP = 0x48, S_FAMILY = 0x94, S_KEY = 0x11C, S_PAIRED = 0x310 };      /* of a session: the function called before the answer; the network's kind; its keys */
 enum { NO_SOCKET = -1, MAP_STREAM = 111, OP_PICTURE = 0, OP_SETTINGS = 1, UTF8 = 0x08000100 };
 #define FIONBIO 0x8004667Eu
 
@@ -53,26 +49,33 @@ enum { NO_SOCKET = -1, MAP_STREAM = 111, OP_PICTURE = 0, OP_SETTINGS = 1, UTF8 =
 __attribute__((naked, section(".text$in_a"), used)) void inside_begin(void) { __asm__("bx lr\n"); }      /* the linker sorts by what is behind the $ */
 __attribute__((naked, section(".text$in_z"), used)) void inside_end(void) { __asm__("bx lr\n"); }
 
-HERE static u32 dictionary(inside *p) { return FN(f4, LIB(DICT_NEW))(0, 0, LIB(DICT_KEYS), LIB(DICT_VALUES)); }
-HERE static u32 text(inside *p, const char *s) { return FN(f3, LIB(TEXT_NEW))(0, (u32)s, UTF8); }
-HERE static void drop(inside *p, u32 thing) { if (thing) FN(f1, LIB(RELEASE))(thing); }
-HERE static void number(inside *p, u32 dict, u32 key, u32 v) { FN(f4, LIB(DICT_SET_NUMBER))(dict, LIB(key), v, 0); }
+HERE static u32 dictionary(inside *p) { return FN(f4, LIB(p->at.dict_new))(0, 0, LIB(p->at.dict_keys), LIB(p->at.dict_values)); }
+HERE static u32 text(inside *p, const char *s) { return FN(f3, LIB(p->at.text_new))(0, (u32)s, UTF8); }
+HERE static void drop(inside *p, u32 thing) { if (thing) FN(f1, LIB(p->at.release))(thing); }
+HERE static void set_number(inside *p, u32 dict, u32 key, u32 v)
+{
+  if (p->at.dict_set_number) { FN(f4, LIB(p->at.dict_set_number))(dict, key, v, 0); return; }
+  u32 n = FN(f4, LIB(p->at.number_new))(v, 0, 0, 0);
+  if (n) FN(f3, LIB(p->at.dict_set))(dict, key, n);
+  drop(p, n);
+}
+HERE static void number(inside *p, u32 dict, u32 key, u32 v) { set_number(p, dict, LIB(key), v); }
 HERE static void word(inside *p, u32 dict, u32 key, const char *s)
 {
   u32 t = text(p, s);
-  if (t) FN(f3, LIB(DICT_SET))(dict, key, t);
+  if (t) FN(f3, LIB(p->at.dict_set))(dict, key, t);
   drop(p, t);
 }
 HERE static void number_as(inside *p, u32 dict, const char *name, u32 v)      /* under a word that the library does not have */
 {
   u32 key = text(p, name);
-  if (key) FN(f4, LIB(DICT_SET_NUMBER))(dict, key, v, 0);
+  if (key) set_number(p, dict, key, v);
   drop(p, key);
 }
 HERE static u32 area(inside *p, u32 x, u32 y, u32 w, u32 h)
 {
   u32 d = dictionary(p);
-  if (d) { number_as(p, d, p->key_x, x); number_as(p, d, p->key_y, y); number(p, d, K_WIDTH, w); number(p, d, K_HEIGHT, h); }
+  if (d) { number_as(p, d, p->key_x, x); number_as(p, d, p->key_y, y); number(p, d, p->at.k_width, w); number(p, d, p->at.k_height, h); }
   return d;
 }
 /* The iPhone puts the turn card and the middle of the map into the safe area; the map itself fills the whole picture. One that is as wide as the
@@ -80,10 +83,10 @@ HERE static u32 area(inside *p, u32 x, u32 y, u32 w, u32 h)
 HERE static int areas(inside *p, u32 screen)
 {
   u32 whole = area(p, 0, 0, p->width, p->height), safe = area(p, p->safe[0], p->safe[1], p->safe[2], p->safe[3]);
-  u32 list = FN(f3, LIB(LIST_NEW))(0, 0, LIB(LIST_VALUES)), key = text(p, p->areas), key_safe = text(p, p->key_safe);
+  u32 list = FN(f3, LIB(p->at.list_new))(0, 0, LIB(p->at.list_values)), key = text(p, p->areas), key_safe = text(p, p->key_safe);
   int ok = whole && safe && list && key && key_safe;
   if (ok) {                                            /* all or nothing: with half of it an iPhone does not stay */
-    FN(f3, LIB(DICT_SET))(whole, key_safe, safe); FN(f2, LIB(LIST_ADD))(list, whole); FN(f3, LIB(DICT_SET))(screen, key, list);
+    FN(f3, LIB(p->at.dict_set))(whole, key_safe, safe); FN(f2, LIB(p->at.list_add))(list, whole); FN(f3, LIB(p->at.dict_set))(screen, key, list);
     number_as(p, screen, p->key_first, 0);
   }
   drop(p, key_safe); drop(p, key); drop(p, list); drop(p, safe); drop(p, whole);
@@ -91,15 +94,15 @@ HERE static int areas(inside *p, u32 screen)
 }
 HERE static void features(inside *p, u32 dict, u32 key)      /* the list ["altScreen", "viewAreas"] under that key, unless there is something already */
 {
-  if (!key || FN(f2, LIB(DICT_GET))(dict, key)) return;
-  u32 list = FN(f3, LIB(LIST_NEW))(0, 0, LIB(LIST_VALUES)), t = text(p, p->alt), t2 = text(p, p->areas);
-  if (list && t && t2) { FN(f2, LIB(LIST_ADD))(list, t); FN(f2, LIB(LIST_ADD))(list, t2); FN(f3, LIB(DICT_SET))(dict, key, list); }
+  if (!key || FN(f2, LIB(p->at.dict_get))(dict, key)) return;
+  u32 list = FN(f3, LIB(p->at.list_new))(0, 0, LIB(p->at.list_values)), t = text(p, p->alt), t2 = text(p, p->areas);
+  if (list && t && t2) { FN(f2, LIB(p->at.list_add))(list, t); FN(f2, LIB(p->at.list_add))(list, t2); FN(f3, LIB(p->at.dict_set))(dict, key, list); }
   drop(p, t2); drop(p, t); drop(p, list);
 }
 HERE static u32 a_list(inside *p, u32 dict, u32 key)
 {
   int e = 0;
-  u32 list = dict ? FN(f4, LIB(DICT_TYPED))(dict, LIB(key), FN(u32 (*)(void), LIB(LIST_TYPE))(), (u32)&e) : 0;
+  u32 list = dict ? FN(f4, LIB(p->at.dict_typed))(dict, LIB(key), FN(u32 (*)(void), LIB(p->at.list_type))(), (u32)&e) : 0;
   return e ? 0 : list;
 }
 
@@ -145,39 +148,34 @@ HERE static void two_fingers(inside *p, const u32 *r)
   if (!p->pinch && p->fingers != TOLD_TWO) { p->fingers = TOLD_OWN; return; }
   p->fingers = (MEM(screen + p->at.report) == LIB(p->at.event) || MEM(screen + p->at.report) == ours) && describe(p, kept[1]) ? TOLD_TWO : TOLD_ONE;
   SYNC();
-  if (MEM(screen + p->at.report) == LIB(p->at.event)) MEM(screen + p->at.report) = ours;      /* also for one finger: then only the slide is looked for */
+  if (p->fingers == TOLD_TWO) MEM(screen + p->at.report) = ours;
 }
 
 typedef struct { u32 finger, time, down, x, y; } touch;
 enum { T_PASSED = 0x100, T_FIRST = 0x108, T_END = 0x10C, KEPT_BYTES = 64 * sizeof(touch), LOOKED_AT = 4, OLD_MS = 150 };
+/* DiPO.exe's own things can go at any moment, as when the iPhone is unplugged during a touch: they are only read through the system, which says no where a plain read would end DiPO.exe */
+HERE static int look_at(inside *p, u32 at, void *to, u32 n)
+{
+  enum { SELF = 0x42 };                                /* this process */
+  u32 got = 0;
+  return at && FN(u32 (*)(u32, u32, void *, u32, u32 *), p->does[DO_READ])(SELF, at, to, n, &got);
+}
 /* The newest that DiPO.exe keeps of the second finger. It is at work on the list on another thread: it puts a touch behind the last, and moves the end after that. Once there are 60 it moves all of
  * them by one first, so what we copy may be the one before; never anything else. */
 HERE static int second_now(inside *p, touch *is)
 {
-  u32 input = MEM(p->input), thread = input ? MEM(input + 8) : 0;
-  if (!thread) return 0;
-  u32 first = MEM(thread + T_FIRST), end = MEM(thread + T_END), n = end - first, passed = MEM(thread + T_PASSED);
-  if (!first || n < sizeof(touch) || n > KEPT_BYTES) return 0;
-  for (u32 i = 0; i < LOOKED_AT && n >= sizeof(touch); i++, n -= sizeof(touch)) {
-    end -= sizeof(touch);
-    is->finger = MEM(end); is->time = MEM(end + 4); is->down = MEM(end + 8) & 0xFF; is->x = MEM(end + 12); is->y = MEM(end + 16);
-    if (is->finger == passed || (p->second && is->finger != p->second)) continue;      /* a third one is not for the iPhone */
+  enum { FROM = T_PASSED, FIRST = (T_FIRST - FROM) / 4, END = (T_END - FROM) / 4, WORDS = END + 1 };
+  u32 input = 0, thread = 0, list[WORDS];
+  touch t[LOOKED_AT];
+  if (!look_at(p, p->input, &input, 4) || !input || !look_at(p, input + 8, &thread, 4) || !thread || !look_at(p, thread + FROM, list, sizeof list)) return 0;
+  u32 n = list[END] - list[FIRST], many = n < sizeof t ? n < sizeof(touch) ? 0 : n < 2 * sizeof(touch) ? 1 : n < 3 * sizeof(touch) ? 2 : 3 : LOOKED_AT;
+  if (!list[FIRST] || !many || n > KEPT_BYTES || !look_at(p, list[END] - many * sizeof(touch), t, many * sizeof(touch))) return 0;
+  while (many--) {
+    is->finger = t[many].finger; is->time = t[many].time; is->down = t[many].down & 0xFF; is->x = t[many].x; is->y = t[many].y;
+    if (is->finger == list[0] || (p->second && is->finger != p->second)) continue;      /* a third one is not for the iPhone */
     return is->down && (u16)(FN(u32 (*)(void), p->does[DO_TICKS])() - is->time) < OLD_MS;      /* while the first one is there, both are kept with every step of the clock: an old one is not there any more */
   }
   return 0;
-}
-HERE static u32 scale_of(u32 size)                     /* 32767 / size, times 65536 */
-{
-  u32 left = 32767u << 16, q = 0;
-  for (int i = 31; size && i >= 0; i--) if (left >> i >= size) { left -= size << i; q |= 1u << i; }
-  return q;
-}
-HERE static int far(int d) { return d < 0 ? -d : d; }
-enum { SLIDE = 110, SLIDE_MS = 1200 };                 /* 110 dots are 2 cm */
-HERE static int slid(inside *p, int x, int y, const touch *t)      /* both came to the same side, about as far, and not much up or down */
-{
-  int ax = x - (int)p->began_at[0], ay = y - (int)p->began_at[1], bx = (int)(t->x - p->began_at[2]), by = (int)(t->y - p->began_at[3]), both = far(ax) + far(bx);
-  return far(ax) >= SLIDE && far(bx) >= SLIDE && (ax ^ bx) >= 0 && 2 * (far(ay) + far(by)) <= both && 4 * far(ax - bx) <= both;
 }
 HERE static void put(u8 *to, u32 number, u32 down, u32 x, u32 y) { to[0] = (u8)number; to[1] = (u8)down; to[2] = (u8)x; to[3] = (u8)(x >> 8); to[4] = (u8)y; to[5] = (u8)(y >> 8); }
 
@@ -187,56 +185,44 @@ HERE u32 inside_on_report(inside *p, u32 *r)
   enum { REPORT = 2 };
   const u8 *from = (const u8 *)r[3];
   if (r[1] != REPORT || r[2] || r[13] != ONE_BYTES || r[14] != p->client_session) return LIB(p->at.event);
+  if (p->fingers != TOLD_TWO) return LIB(p->at.event);
   u32 down = from[0] & 1, x = from[1] | (u32)from[2] << 8, y = from[3] | (u32)from[4] << 8, there = 0;
-  if (!down) p->second = p->over = 0;                  /* the second one ends with the first: DiPO.exe passes nothing on after that */
-  else if (!p->over) {
-    touch t;
-    there = (u32)second_now(p, &t);
-    if (!there) p->second = 0;
-    else {
-      u32 input = MEM(p->input), size = MEM(MEM(LIB(p->at.client)) + p->at.settings) + 0x60;
-      for (int i = 0; i < 2; i++) if (MEM(size + 4 * i) != p->size[i]) { p->size[i] = MEM(size + 4 * i); p->scale[i] = scale_of(p->size[i]); }
-      t.x -= MEM(input + 0xC); t.y -= MEM(input + 0x10);
-      if (t.x > p->size[0] || t.y > p->size[1] || p->size[0] > 4096 || p->size[1] > 4096) there = 0;
-      else {
-        int at_x = (int)(x * p->size[0] >> 15), at_y = (int)(y * p->size[1] >> 15);
-        u32 now = FN(u32 (*)(void), p->does[DO_TICKS])();
-        if (!p->second) { p->second = t.finger; p->since = now; p->began_at[0] = (u32)at_x; p->began_at[1] = (u32)at_y; p->began_at[2] = t.x; p->began_at[3] = t.y; }
-        p->last[0] = t.x * p->scale[0] >> 16; p->last[1] = t.y * p->scale[1] >> 16;
-        if (now - p->since < SLIDE_MS && slid(p, at_x, at_y, &t)) {
-          p->over = 1; p->slides++;
-          if (p->by_car && MEM(p->client_session + p->at.s_ui) == LIB(p->at.ui)) FN(f3, LIB(p->at.ui))(p->client_session, 0, MEM(LIB(p->at.client)));
-        }
-      }
-    }
-  }
-  if (p->over) down = there = 0;
-  if (p->fingers == TOLD_TWO) {
-    put(p->report, 0, down, x, y); put(p->report + FINGER_BYTES, 1, there, p->last[0], p->last[1]);      /* one that is up is where it was last */
-    r[13] = TWO_BYTES;
-  } else { p->report[0] = (u8)down; for (int i = 1; i < ONE_BYTES; i++) p->report[i] = from[i]; }
-  r[3] = (u32)p->report;
+  touch t;
+  if (down) there = (u32)second_now(p, &t);
+  if (there) {
+    u32 placed = p->placed; SYNC();
+    u32 w = p->size[0], h = p->size[1], by_x = p->scale[0], by_y = p->scale[1];
+    t.x -= p->area[0]; t.y -= p->area[1];
+    SYNC();
+    if (!placed || !p->placed || t.x > w || t.y > h) there = 0;      /* the app is just writing it anew, or it is outside */
+    else { p->second = t.finger; p->last[0] = t.x * by_x >> 16; p->last[1] = t.y * by_y >> 16; }
+  } else p->second = 0;                                /* it ends with the first at the latest: DiPO.exe passes nothing on after that */
+  put(p->report, 0, down, x, y); put(p->report + FINGER_BYTES, 1, there, p->last[0], p->last[1]);      /* one that is up is where it was last */
+  r[13] = TWO_BYTES; r[3] = (u32)p->report;
   return LIB(p->at.event);
 }
 
-/* copyProperty(server, name, qualifier, error, ours): asked for "vehicleInformation", the last thing for /info. The answer so far is in the
- * caller's caller's r5, which the function between has kept at its stack's start. */
+/* copyProperty(server, name, qualifier, error, ours): asked for "vehicleInformation" (on an IHU 3.0 "nightMode"), one of the last things for /info. The answer so
+ * far is in the caller's caller's r5, which the function between has kept at its stack's start. */
 HERE u32 inside_on_info(inside *p, u32 *r)
 {
-  u32 go_on = LIB(p->at.copy), *kept = r + 13 + 0x58 / 4;
+  u32 go_on = LIB(p->at.copy), *kept = r + 13 + p->at.stack;
   two_fingers(p, r);
-  if (!p->on || r[1] != LIB(K_VEHICLE) || kept[8] != LIB(0x7594)) return go_on;
-  u32 answer = kept[1], screens = a_list(p, answer, K_DISPLAYS), d = screens ? dictionary(p) : 0;
+  if (!p->on || r[1] != LIB(p->at.asked) || kept[p->at.from] != LIB(p->at.asks)) return go_on;
+  if (p->at.async && (!p->client_session || kept[4] != p->client_session)) return go_on;      /* the stream could not be answered, nor its end be seen */
+  u32 answer = kept[1], screens = a_list(p, answer, p->at.k_displays), d = screens ? dictionary(p) : 0;
   if (!d) { p->error = 1; return go_on; }
-  number(p, d, K_FEATURES, 0); number(p, d, K_FPS, p->fps);
-  number(p, d, K_WIDTH, p->width); number(p, d, K_HEIGHT, p->height); number(p, d, K_WIDE, p->wide_mm); number(p, d, K_HIGH, p->high_mm);
-  word(p, d, LIB(K_UUID), p->id);
+  number(p, d, p->at.k_type, MAP_STREAM);              /* an iPhone does without. An adapter for CarPlay without a cable may tell the screens apart by it: head units of VW say it too */
+  number(p, d, p->at.k_features, 0); number(p, d, p->at.k_fps, p->fps);
+  number(p, d, p->at.k_width, p->width); number(p, d, p->at.k_height, p->height); number(p, d, p->at.k_wide, p->wide_mm); number(p, d, p->at.k_high, p->high_mm);
+  word(p, d, LIB(p->at.k_uuid), p->id);
   u32 key = text(p, p->key_url);
   if (key) word(p, d, key, p->url);
   drop(p, key);
-  if (areas(p, d)) FN(f2, LIB(LIST_ADD))(screens, d); else p->error = 1;
+  key = text(p, p->extended);
+  if (key && areas(p, d)) { FN(f2, LIB(p->at.list_add))(screens, d); features(p, answer, key); } else p->error = 1;      /* an iPhone wants both or neither */
+  drop(p, key);
   drop(p, d);
-  features(p, answer, LIB(K_EXTENDED));
   p->infos++;
   return go_on;
 }
@@ -244,18 +230,28 @@ HERE u32 inside_on_info(inside *p, u32 *r)
 HERE u32 inside_on_session(inside *p, u32 *r)           /* sessionCreated(server, session, ours): the library's client fills in the session's functions */
 {
   FN(f4, LIB(p->at.made))(r[0], r[1], r[2], r[3]);
-  p->client_session = r[1]; p->fingers = TOLD_NOTHING; p->missed = MISSED_NOTHING; p->second = p->over = 0;
+  p->client_session = r[1]; p->fingers = TOLD_NOTHING; p->missed = MISSED_NOTHING; p->second = 0;
   if (!p->room) return 0;                              /* there has been no map since DiPO.exe was started */
-  if (MEM(r[1] + S_SETUP) == LIB(0x74E2C)) MEM(r[1] + S_SETUP) = (u32)p->thunk[HOOK_SETUP]; else p->error = 2;
+  if (MEM(r[1] + p->at.s_setup) != LIB(p->at.setup) || (p->at.async && MEM(r[1] + p->at.s_over) != LIB(p->at.over))) p->error = 2;
+  else {
+    if (p->at.async) MEM(r[1] + p->at.s_over) = (u32)p->thunk[HOOK_OVER];
+    MEM(r[1] + p->at.s_setup) = (u32)p->thunk[HOOK_SETUP];
+  }
   p->sessions++;
   return 0;
 }
 
+HERE static void end_as(inside *p, u32 how, u32 what, u32 part) { p->end_how = how; p->end_what = what; p->end_part = part; }
 HERE static int all(inside *p, u8 *to, u32 n)
 {
+  u32 whole = n;
   while (n) {
     int k = (int)FN(f4, p->does[DO_RECV])(p->conn, (u32)to, n, 0);
-    if (k <= 0) return 0;
+    if (k <= 0) {
+      u32 error = k ? FN(f1, p->does[DO_ERROR])(0) : 0;      /* at once, before anything else is called */
+      end_as(p, p->closing ? END_OURS : k ? END_ERROR : END_CLOSED, error, whole - n);
+      return 0;
+    }
     to += k; n -= (u32)k;
   }
   return 1;
@@ -265,34 +261,60 @@ HERE static void into_ring(inside *p, u32 at, const u8 *from, u32 n)      /* n: 
   for (u32 i = 0; i < n; i += 4) *(volatile u32 *)(p->ring + ((at + i) & (INSIDE_RING - 1))) = *(const u32 *)(const void *)(from + i);
 }
 
-HERE static int more(inside *p)                         /* waits for the next one, and asks for a whole picture meanwhile when that is wanted, as dipo_command_force_keyframe does */
+/* ---- commands to the iPhone ---- */
+HERE static void send(inside *p, u32 session, u32 name_or_0, const char *word_or_0, const char *url)
+{
+  u32 d = dictionary(p), params = dictionary(p);       /* which screen is meant is said in "params": beside the type it is not read, and the iPhone takes the middle one */
+  if (d && params) {
+    if (word_or_0) word(p, d, LIB(p->at.k_type), word_or_0); else FN(f3, LIB(p->at.dict_set))(d, LIB(p->at.k_type), LIB(name_or_0));
+    word(p, params, LIB(p->at.k_uuid), p->id);
+    if (url) word(p, params, LIB(p->at.k_url), url);
+    FN(f3, LIB(p->at.dict_set))(d, LIB(p->at.k_params), params);
+    FN(f4, LIB(p->at.send_command))(session, d, p->at.async ? (u32)p->thunk[HOOK_ANSWER] : 0, 0);
+  }
+  drop(p, params); drop(p, d);
+}
+/* show_wanted: what the map is to look like, once more now that it is there: an iPhone may leave out the layout in the first address (mib2q-carplay-rgi
+ * does the same). key_wanted: a whole picture, as dipo_command_force_keyframe does */
+HERE static void say(inside *p, u32 session)
+{
+  if (p->key_wanted) { p->key_wanted = 0; send(p, session, p->at.k_force_key, 0, 0); }
+  if (p->show_wanted) { p->show_wanted = 0; send(p, session, 0, p->show, p->url); }
+}
+HERE static void say_soon(inside *p)
+{
+  if (!(p->key_wanted | p->show_wanted) || p->posted) return;
+  if (!p->at.async) { say(p, p->session); return; }
+  if (!p->queue) return;
+  p->posted = 1;
+  FN(f3, LIB(p->at.async))(p->queue, (u32)p, (u32)p->thunk[HOOK_TELL]);
+}
+HERE u32 inside_on_tell(inside *p, u32 *r)              /* from the library's queue. The session may end on another thread: inside_on_over waits until this is through */
+{
+  (void)r;
+  p->busy = 1; SYNC();
+  u32 session = p->session;                            /* read once: from here on it is 0, or inside_on_over waits */
+  if (session && MEM(session + p->at.s_events)) say(p, session); else p->key_wanted = p->show_wanted = 0;
+  p->posted = 0; SYNC(); p->busy = 0;
+  return 0;
+}
+HERE u32 inside_on_answer(inside *p, u32 *r) { (void)p; (void)r; return 0; }      /* what the iPhone says to it: the map itself shows that */
+HERE u32 inside_on_over(inside *p, u32 *r)              /* sessionFinalized(session, ours) */
+{
+  enum { MOST_MS = 2000 };
+  if (r[0] == p->session) {
+    p->session = 0; SYNC();
+    for (u32 ms = 0; p->busy && ms < MOST_MS; ms++) FN(f1, p->does[DO_SLEEP])(1);
+  }
+  return LIB(p->at.over);
+}
+HERE static int more(inside *p)                         /* waits for the next one, and says meanwhile what there is to say */
 {
   for (;;) {
     u32 set[2] = { 1, p->conn }, time[2] = { 0, 200000 };
-    if (p->key_wanted) {
-      u32 d = dictionary(p), params = dictionary(p);   /* which screen is meant is said in "params": beside the type it is not read, and the iPhone sends one of the middle screen */
-      p->key_wanted = 0;
-      if (d && params) {
-        FN(f3, LIB(DICT_SET))(d, LIB(K_TYPE), LIB(K_FORCE_KEY)); word(p, params, LIB(K_UUID), p->id);
-        FN(f3, LIB(DICT_SET))(d, LIB(K_PARAMS), params);
-        FN(f4, LIB(SEND_COMMAND))(p->session, d, 0, 0);
-      }
-      drop(p, params); drop(p, d);
-    }
+    say_soon(p);
     if (FN(f5, p->does[DO_SELECT])(0, (u32)set, 0, 0, (u32)time)) return all(p, p->head, 128);
   }
-}
-
-/* what the map is to look like, once more now that it is there: an iPhone may leave out the layout in the first address (mib2q-carplay-rgi does the same) */
-HERE static void show(inside *p)
-{
-  u32 d = dictionary(p), params = dictionary(p);
-  if (d && params) {
-    word(p, d, LIB(K_TYPE), p->show); word(p, params, LIB(K_UUID), p->id); word(p, params, LIB(K_URL), p->url);
-    FN(f3, LIB(DICT_SET))(d, LIB(K_PARAMS), params);
-    FN(f4, LIB(SEND_COMMAND))(p->session, d, 0, 0);
-  }
-  drop(p, params); drop(p, d);
 }
 
 /* the stream: 128 bytes with the length, the kind at 4, then the data. Only pictures are encrypted. */
@@ -309,25 +331,27 @@ HERE u32 inside_reader(inside *p)
   p->came++;
   while (more(p)) {
     u32 n = *(u32 *)(void *)p->head, kind = p->head[4], head[2];
-    if (n > INSIDE_ROOM - 4 || !all(p, p->room, n)) break;
+    if (n > INSIDE_ROOM - 4) { end_as(p, END_PIECE, n, kind); break; }
+    if (!all(p, p->room, n)) break;
     if (kind == OP_PICTURE && p->sealed == 2) {        /* ChaCha20-Poly1305: a number for each picture, the 128 bytes are signed too, 16 bytes of signature behind */
       int e = 0;
-      if (n < 16) break;
+      if (n < 16) { end_as(p, END_PIECE, n, kind); break; }
       n -= 16;
-      FN(f3, LIB(CHACHA_BEGIN))((u32)p->chacha, (u32)p->key, (u32)p->nonce);
-      FN(f3, LIB(CHACHA_ALSO))((u32)p->chacha, (u32)p->head, 128);
-      u32 done = FN(f4, LIB(CHACHA_RUN))((u32)p->chacha, (u32)p->room, n, (u32)p->room);
-      done += FN(f4, LIB(CHACHA_END))((u32)p->chacha, (u32)p->room + done, (u32)p->room + n, (u32)&e);
-      if (e || done != n) { p->bad++; p->error = 0x100; break; }
+      FN(f3, LIB(p->at.chacha_begin))((u32)p->chacha, (u32)p->key, (u32)p->nonce);
+      FN(f3, LIB(p->at.chacha_also))((u32)p->chacha, (u32)p->head, 128);
+      u32 done = FN(f4, LIB(p->at.chacha_run))((u32)p->chacha, (u32)p->room, n, (u32)p->room);
+      done += FN(f4, LIB(p->at.chacha_end))((u32)p->chacha, (u32)p->room + done, (u32)p->room + n, (u32)&e);
+      if (e || done != n) { p->bad++; p->error = 0x100; end_as(p, END_PICTURE, n, kind); break; }
       for (int i = 0; i < 8 && !++p->nonce[i]; i++) ;
-    } else if (kind == OP_PICTURE && p->sealed == 1 && FN(f4, LIB(AES_RUN))((u32)p->aes, (u32)p->room, n, (u32)p->room)) { p->bad++; break; }
+    } else if (kind == OP_PICTURE && p->sealed == 1 && FN(f4, LIB(p->at.aes_run))((u32)p->aes, (u32)p->room, n, (u32)p->room)) { p->bad++; end_as(p, END_PICTURE, n, kind); break; }
+    if (kind == OP_SETTINGS && !n) continue;           /* an IHU 3.0's iPhone begins with an empty one: those before are still good */
     if (kind == OP_SETTINGS && n <= INSIDE_SETTINGS) {
       p->settings_bytes = 0;
       for (u32 i = 0; i < n; i++) p->settings[i] = p->room[i];
       __sync_synchronize();
       p->settings_bytes = n;
     }
-    if (kind == OP_PICTURE && !shown++) show(p);
+    if (kind == OP_PICTURE && !shown++) { p->show_wanted = 1; say_soon(p); }
     if (kind == OP_PICTURE || kind == OP_SETTINGS) {
       u32 at = p->put, whole = (n + 3) & ~3u;
       head[0] = n; head[1] = kind;
@@ -336,8 +360,10 @@ HERE u32 inside_reader(inside *p)
       p->put = at + 8 + whole;
     }
   }
+  p->end_at = FN(f1, p->does[DO_TICKS])(0);
   FN(f1, p->does[DO_CLOSESOCKET])(p->conn);
   p->conn = (u32)NO_SOCKET;
+  SYNC();
   p->ended++;
   return 0;
 }
@@ -345,11 +371,12 @@ HERE u32 inside_reader(inside *p)
 HERE static int still_reading(inside *p)               /* the reader before this one: its sockets are closed, so it ends */
 {
   if (!p->thread) return 0;
+  p->closing = 1; SYNC();
   if (p->listener != (u32)NO_SOCKET) FN(f1, p->does[DO_CLOSESOCKET])(p->listener);
   if (p->conn != (u32)NO_SOCKET) FN(f1, p->does[DO_CLOSESOCKET])(p->conn);
   if (FN(f2, p->does[DO_WAIT])(p->thread, 2000)) return 1;
   FN(f1, p->does[DO_CLOSE])(p->thread);
-  p->thread = 0;
+  p->thread = 0; p->closing = 0;
   return 0;
 }
 
@@ -357,36 +384,43 @@ HERE static u32 open_stream(inside *p, u32 session, u32 stream)      /* gives 0,
 {
   int e = 0;
   u32 port = 0;
-  u64 id = FN(g3, LIB(DICT_NUMBER))(stream, LIB(K_ID), (u32)&e);
+  u64 id = FN(g3, LIB(p->at.dict_number))(stream, LIB(p->at.k_id), (u32)&e);
   if (e || !id) return 3;
   if (still_reading(p)) return 4;
-  if (p->sealed == 1) FN(f1, LIB(AES_END))((u32)p->aes);
+  if (p->sealed == 1) FN(f1, LIB(p->at.aes_end))((u32)p->aes);
   p->sealed = 0;
-  if (MEM(session + S_PAIRED)) {
+  if (p->at.s_paired && MEM(session + p->at.s_paired)) {
     for (int i = 0; i < 8; i++) p->nonce[i] = 0;
-    if (FN(f7, LIB(KEY_NEW))(session, (u32)id, (u32)(id >> 32), 0, 0, 32, (u32)p->key)) return 5;
+    if (FN(f7, LIB(p->at.key_new))(session, (u32)id, (u32)(id >> 32), 0, 0, 32, (u32)p->key)) return 5;
     p->sealed = 2;
   } else {
-    FN(f6, LIB(KEY_OLD))(session + S_KEY, 16, (u32)id, (u32)(id >> 32), (u32)p->key, (u32)p->iv);
-    if (FN(f3, LIB(AES_BEGIN))((u32)p->aes, (u32)p->key, (u32)p->iv)) return 6;
+    FN(f6, LIB(p->at.key_old))(session + p->at.s_key, 16, (u32)id, (u32)(id >> 32), (u32)p->key, (u32)p->iv);
+    if (FN(f3, LIB(p->at.aes_begin))((u32)p->aes, (u32)p->key, (u32)p->iv)) return 6;
     p->sealed = 1;
   }
   p->conn = p->listener = (u32)NO_SOCKET;
+  p->show_wanted = p->key_wanted = 0;
+  if (p->at.async) {                                   /* the queue is kept as the library keeps one: the car may stop its server before the session is over. No thread of ours needs the one from before */
+    u32 requests = MEM(LIB(p->at.requests)), queue = requests ? MEM(requests + 4) : 0;
+    if (queue) __atomic_fetch_add((u32 *)(queue + 4), 1, __ATOMIC_SEQ_CST);
+    if (p->queue) FN(f1, LIB(p->at.let_go))(p->queue);
+    p->queue = queue; p->posted = 0;
+  }
   p->session = session;
-  if (FN(f7, LIB(LISTEN))(*(volatile u16 *)(session + S_FAMILY), 1, 6, 0, (u32)&port, (u32)(-176 * 1024), (u32)&p->listener)) return 7;
+  if (FN(f7, LIB(p->at.listen))(*(volatile u16 *)(session + p->at.s_family), 1, 6, 0, (u32)&port, (u32)(-176 * 1024), (u32)&p->listener)) return 7;
   p->thread = FN(f6, p->does[DO_THREAD])(0, 32768, p->reader, (u32)p, 0, 0);
   if (!p->thread) { FN(f1, p->does[DO_CLOSESOCKET])(p->listener); p->listener = (u32)NO_SOCKET; return 8; }
   p->port = port;
   return 0;
 }
 
-/* The function called before a SETUP is answered: the request is in the caller's r9. The answer is where its own caller wants it: a pointer to
- * that place was its third argument, sp + 0x10 there. */
+/* The function called before a SETUP is answered: the request is in the caller's r9, on an IHU 3.0 on its stack. The answer is where its own caller wants
+ * it: a pointer to that place was its third argument, sp + 0x10 there. */
 HERE u32 inside_on_setup(inside *p, u32 *r)
 {
-  u32 go_on = LIB(0x74E2C), *kept = r + 13 + 0x8C / 4, *above = kept + 9;
-  if (r[12] != LIB(0x1622C) || kept[8] != LIB(0x8080)) { p->error = 9; return go_on; }
-  u32 request = r[9], answer = above[0x10 / 4], streams = a_list(p, request, K_STREAMS);
+  u32 go_on = LIB(p->at.setup), *kept = r + 13 + p->at.setup_stack, *above = kept + 9;
+  if (r[12] != LIB(p->at.setup_from) || kept[p->at.setup_back] != LIB(p->at.setup_caller)) { p->error = 9; return go_on; }
+  u32 request = r[p->at.request], answer = above[0x10 / 4], streams = a_list(p, request, p->at.k_streams);
   p->setups++;
   if (!p->on || !answer) return go_on;
   if (!streams) {
@@ -395,18 +429,18 @@ HERE u32 inside_on_setup(inside *p, u32 *r)
     drop(p, key);
     return go_on;
   }
-  u32 n = FN(f1, LIB(LIST_COUNT))(streams);
+  u32 n = FN(f1, LIB(p->at.list_count))(streams);
   for (u32 i = 0; i < n; i++) {
     int e = 0;
-    u32 stream = FN(f4, LIB(LIST_TYPED))(streams, i, FN(u32 (*)(void), LIB(DICT_TYPE))(), (u32)&e);
-    if (e || !stream || (u32)FN(g3, LIB(DICT_NUMBER))(stream, LIB(K_TYPE), (u32)&e) != MAP_STREAM) continue;
+    u32 stream = FN(f4, LIB(p->at.list_typed))(streams, i, FN(u32 (*)(void), LIB(p->at.dict_type))(), (u32)&e);
+    if (e || !stream || (u32)FN(g3, LIB(p->at.dict_number))(stream, LIB(p->at.k_type), (u32)&e) != MAP_STREAM) continue;
     p->asked++;
     u32 bad = open_stream(p, r[0], stream);
     if (bad) { p->error = bad; continue; }
     u32 d = dictionary(p);
     if (!d) continue;
-    number(p, d, K_TYPE, MAP_STREAM); number(p, d, K_PORT, p->port);
-    FN(f2, LIB(ADD_STREAM))(answer, d);
+    number(p, d, p->at.k_type, MAP_STREAM); number(p, d, p->at.k_port, p->port);
+    FN(f2, LIB(p->at.add_stream))(answer, d);
     drop(p, d);
   }
   return go_on;
@@ -416,3 +450,6 @@ HOOK(inside_info, inside_on_info)
 HOOK(inside_session, inside_on_session)
 HOOK(inside_setup, inside_on_setup)
 HOOK(inside_report, inside_on_report)
+HOOK(inside_over, inside_on_over)
+HOOK(inside_tell, inside_on_tell)
+HOOK(inside_answer, inside_on_answer)

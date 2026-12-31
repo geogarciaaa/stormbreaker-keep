@@ -239,4 +239,4 @@ static void closed(void)
 static int is_joining(void) { return joining; }
 static unsigned shown(void) { return video_pictures; }
 
-const picture_way plane_way = { 1, 0, 8000, 100, 550, start, push, graph30_room, stop, closed, shown, found, fps, round_, graph30_anew, graph30_place, is_joining, graph30_covered, graph30_wants_key, graph30_alone };
+const picture_way plane_way = { 1, 0, 8000, 100, 550, start, push, graph30_room, stop, closed, graph30_waiting, shown, found, fps, round_, graph30_anew, graph30_place, is_joining, graph30_covered, graph30_wants_key, graph30_alone };

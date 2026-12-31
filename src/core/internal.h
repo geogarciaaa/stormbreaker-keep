@@ -59,7 +59,8 @@ extern u32 picture_left;                               /* ms until the picture t
 void carplay_on(int place);                            /* PLACE_... Only in full view are touches passed on */
 int dipo_peek(u32 at, void *to, u32 n), dipo_poke(u32 at, const void *from, u32 n);      /* DiPO.exe's memory */
 HANDLE dipo_process(void);
-extern u32 dipo_ui;                                    /* see places.ui */
+extern int dipo_map;                                   /* 1: this DiPO.exe is one that has had the map in it: a 3.2 of which car_places.ui is known, or a 3.0 */
+int carplay_waits(void);                               /* how many pictures of the middle screen wait for their decoder */
 int has_mark(const wchar_t *name);                     /* a file of that name in data */
 void keep_mark(const wchar_t *name, int on);
 void map_mark(int rate);                               /* remembers it for the next start; 0: off */
@@ -79,12 +80,14 @@ void into_gone(void);
 /* ---- pinch.c ---- */
 extern volatile int pinch_wakes;                       /* 1: the two below have something to do */
 void pinch_beat(u32 now, int session);                 /* on carplay.c's thread */
-void pinch_look(void);                                 /* on the thread for the fingers */
+void pinch_end(void);                                  /* the app ends, after the car has its own size again */
+int touch_place(u32 *p);                               /* touch.c: x, y, width, height of the picture, for touches; 0: not known */
 void pinch_gone(void), pinch_remembered(void);
 
 /* ---- map.c ---- */
 void map_beat(u32 now, int session);                   /* on carplay.c's thread */
 void map_gone(void);
+int map_idle(void);                                    /* 1: map_beat() has nothing to do before the page asks for the map */
 void map_was_on(int rate);
 int map_gap(void);                                     /* ms from one picture on the driver display to the next, at least */
 void dim_watch(u32 came, u32 decoded, u32 drawn);      /* how the middle screen does, each a second */
@@ -105,10 +108,17 @@ extern volatile int display_state;
 extern unsigned display_drawn, display_ms;
 typedef struct { void *it; u8 *va; u32 at, bytes, about[8]; } piece;      /* memory that the graphics can read too: ours, not cached; where it is; what the unit's EGL wants to know of it */
 void pieces_init(void);
-int piece_make(piece *p, u32 stride, u32 rows);        /* stride: a multiple of 64 */
+int piece_make(piece *p, u32 stride, u32 rows);        /* stride: a multiple of 64. For the graphics, so only on an IHU 3.2 */
+int piece_make_any(piece *p, u32 stride, u32 rows);    /* on any unit */
+u8 *memory_map(u32 at, u32 bytes);                     /* the unit's memory at that place; 0: it cannot be had */
+void memory_unmap(u8 *va);
 void piece_end(piece *p);
 void display_crashed(void);                            /* the car's own picture back, before anything else */
 void display_show(int what);
+
+/* ---- display30.c ---- */
+int display30_run(const volatile int *wanted, int what);
+void display30_crashed(void);
 
 /* ---- convert.c ---- */
 void row_colours(u32 *to, const u8 *y, const u8 *uv, int n);
@@ -118,12 +128,13 @@ void row_mixed(u8 *to, const u8 *u, const u8 *v, int n);
 extern volatile int video_failed;                      /* 1: the decoder cannot be had */
 void video_start(int width, int height, int crop_x, int crop_y, int crop_w, int crop_h);     /* a new stream */
 void video_push(const u8 *p, u32 n, u32 ts, int config);
+enum { VIDEO_SLOTS = 24 };
 int video_room(void);                                  /* how many more video_push takes now */
 void video_stop(void);
 void video_closed(void);                               /* waits until it is */
 void map_closed(void);
 
-/* ---- how the middle screen's pictures are decoded and shown. One for each kind of unit; carplay.c knows no more of it than this ---- */
+/* ---- how the middle screen's pictures are decoded and shown. One for each kind of unit; car32.c and car30.c say which one it is, and no other file knows more of it than this ---- */
 typedef struct {
   int under;                                           /* 1: it shows them under the window and by itself, and in full view only: carplay_plane. It has the camera's own surface then, so it is let go of before the camera comes */
   int block;                                           /* the sizes that it is told are whole blocks, of this + 1 */
@@ -135,6 +146,7 @@ typedef struct {
   int (*room)(void);                                   /* how many more push takes now */
   void (*stop)(void);
   void (*closed)(void);                                /* the app ends: waits until all is given back */
+  int (*waits)(void);                                  /* how many whole pictures wait for the decoder */
   unsigned (*shown)(void);                             /* pictures that have been on the screen */
   /* only if `under`: */
   void (*found)(void);                                 /* the unit is known now. Before anything else */
@@ -147,7 +159,7 @@ typedef struct {
   int (*wants_key)(void);
   int (*alone)(void);                                  /* the unit's own player has been ended */
 } picture_way;
-extern const picture_way plane_way;                    /* plane.c and graph30.c: an IHU 3.0. That of a 3.2 is in carplay.c */
+extern const picture_way plane_way;                    /* plane.c and graph30.c: an IHU 3.0. That of a 3.2 is in car32.c */
 void copy_large(u8 *to, const u8 *from, u32 n);        /* memory that is not cached, a multiple of 4 */
 void video_drawn(void);                                /* the picture that video_take gave has been drawn: for the log */
 u32 video_waited(void);                                /* how long ago, in ms, that picture came out of the decoder and was copied */

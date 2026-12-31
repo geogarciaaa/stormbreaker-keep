@@ -137,7 +137,7 @@ static int ready(void)
   if (!gone) gone = CreateEventW(0, 1, 0, 0);
   return qm && pm && cm && qev && gone;
 }
-/* asked for by name, as in carplay.c: an app that needs what is not there does not start */
+/* asked for by name, as in dipo.c: an app that needs what is not there does not start */
 static void *named(const char *name) { return dll_function(LoadLibraryW(L"coredll.dll"), name); }
 static int take(HANDLE m, u32 ms) { u32 r = WaitForSingleObject(m, ms); return r == 0 || r == 0x80; }
 
@@ -657,9 +657,10 @@ static hr draw(void *sample, int newer)                /* by one thread at a tim
   trace(newer ? PATH_DRAW_OLDER : PATH_DRAW);
   drawn_since = now_not_0();
   int direct = may && d ? direct_draw(renderer(), *(u32 *)d, plane_is_ours) : 0;
-  hr r = direct ? 0 : M(mid.to_mem, 6, void *)(mid.to_mem, sample);
+  void *to = mid.to_mem;                               /* 0: down() has not waited for this any longer, and has left all where it was. Found by mazzarin (Stormbreaker 0.2.0) */
+  hr r = direct || !to ? 0 : M(to, 6, void *)(to, sample);
   drawn_since = 0;
-  if (direct < 0) { if (moved) *(u32 *)d -= (u32)P.from; return 0; }
+  if (direct < 0 || (!direct && !to)) { if (moved) *(u32 *)d -= (u32)P.from; return 0; }
   if (direct) { on_way = 1; direct_no = number_of(sample); } else if (!r) seen(number_of(sample), GetTickCount());
   if (!r && !direct && may && d) direct_check(renderer(), *(u32 *)d, readable, plane_is_ours);
   if (moved) *(u32 *)d -= (u32)P.from;
@@ -1031,6 +1032,7 @@ static void watch(u32 t)
   fail("pictures go into the decoder and none comes out", 0);
 }
 /* each round of the graph thread: is the picture wanted, may it be up, and is the display still ours */
+enum { LOOK_MS = 100 };                               /* so often the display is asked for its mode: it tells nobody that it has changed */
 static void guard(void)
 {
   static u32 looked;
@@ -1038,7 +1040,7 @@ static void guard(void)
   int s = state, m;
   if (!want_w) { if (ours() || gate) hide(); return; }
   if (ours() && (want_x != up_x || want_y != up_y || want_w != up_w || want_h != up_h)) hide();
-  if (t - looked < 100) return;                        /* the display tells nobody that its mode has changed: it has to be read */
+  if (t - looked < LOOK_MS) return;
   looked = t;
   m = plane_mode();
   if (ours()) {
@@ -1053,7 +1055,7 @@ static void guard(void)
   }
   waits = NOBODY;
   if (need_key || filters == PARTED || display == COVERED || !current()) return;      /* and the gate stays closed: nothing may reach the renderer before its plane is up */
-  if (!I.plane_told) { I.plane_told = 1; STEP("the plane comes up"); return; }     /* that took time: the mode is read anew before anything is shown */
+  if (!I.plane_told) { I.plane_told = 1; STEP("the plane comes up"); looked = t - LOOK_MS; SetEvent(qev); return; }     /* that took time: all is looked at anew before anything is shown, and at once. Found by dkholode (Mjolnir 0.1.32) */
   gate = 1; FENCE();
   show(m);
   if (!want_w) hide();

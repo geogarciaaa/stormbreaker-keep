@@ -6,10 +6,10 @@ Shows the iPhone's CarPlay in your own app on a Volvo Sensus head unit: 748 × 8
 | | IHU 3.2 | IHU 3.0 |
 |---|---|---|
 | CarPlay in full view, with touches | yes | yes |
-| Two fingers: zoom, and a slide to the side. Off until an app asks for it | not tried in a car yet | not tried in a car yet |
+| Zoom with two fingers. Off until an app asks for it | yes | not tried in a car yet |
 | CarPlay comes back after the camera, a call or a message | yes | can fail, see [below](#ihu-30) |
 | CarPlay in the tile on the home screen, to look at | yes | no |
-| The iPhone's map on the driver display (experimental) | yes | no |
+| The iPhone's map on the driver display (experimental) | yes | yes, but only tried on a PC so far |
 | Has run in a car | one, a 2019 XC40 | not in this form |
 
 [example/](example/) is a small, complete app made with it, and [CarPlay Full](https://github.com/nis057489/Sensus_Fullscreen_Carplay) a larger one.
@@ -21,8 +21,8 @@ Shows the iPhone's CarPlay in your own app on a Volvo Sensus head unit: 748 × 8
 > been tested on a PC only.
 
 > [!IMPORTANT]
-> **Not affiliated with Volvo or Apple.** No firmware, CarPlay implementation or other files of the car are in here. It works with three
-> builds of the car's CarPlay program, `DiPO.exe`: `4971FD1F` and `0F5D5C05` (IHU 3.2) and `D9E75D0D` (IHU 3.0). Only the first has run
+> **Not affiliated with Volvo or Apple.** No firmware, CarPlay implementation or other files of the car are in here. It works with four
+> builds of the car's CarPlay program, `DiPO.exe`: `4971FD1F` and `0F5D5C05` (IHU 3.2), and `D9E75D0D` and `08B3C81F` (IHU 3.0). Only the first has run
 > in a car with this code. With any other build it changes nothing and says so.
 
 ## Build the example
@@ -110,7 +110,7 @@ has the other tests, and how to run them on your own app.
 **Performance and correctness cannot be compromised**: [AGENTS.md](AGENTS.md) says what that means for a change, whether a person or a coding agent makes it.
 
 * **Logs from an IHU 3.0**, above all with the reversing camera. Try that while parked.
-* **Other head units**, an IHU 3.1 for one. Send the checksum of your `DiPO.exe`, which the example shows on its page and writes in the log, and your IHU version. Please do not upload the car's files.
+* **Other head units.** An IHU 3.1 runs with it, as owners told us. Nothing is changed on a unit whose `DiPO.exe` is not known, so theirs has to be one of the four that are; which one, nobody has told us yet. For any other: send the checksum of your `DiPO.exe`, which the example shows on its page and writes in the log, and your IHU version. Please do not upload the car's files.
   [What has to be found](docs/how-it-works.md#another-dipoexe).
 * **More pictures a second.** The iPhone sent only about 31 to 35 a second in our car, though it is asked for 60.
 * **Touches in the tile**, and **the full size after an update**: see the [open questions](docs/how-it-works.md#open-questions).
@@ -133,9 +133,10 @@ Look through a log before you post it.
   display ([Lysview 2.0](https://github.com/Zephyre195/lysviewv2.0)). This repository continues its history.
 * **aaayd**, [SPAppstore](https://github.com/aaayd/SPAppstore), SensusAuto and SensusMirror: the decoder, the drawing, the window and the log.
 * **Salru13** and **KxP**, [Android Auto+](https://github.com/aaayd/SensusAndroidAutoPlus): the filters and the video plane of an IHU 3.0.
-* **mazzarin**: CarPlay on an IHU 3.0, and from [Mjolnir](https://github.com/mazzarin/sensus-apps) the thread that draws up to 60 pictures a second there, even steps, and the way straight into the display; from Stormbreaker, where the library passes a touch on, and its places on an IHU 3.0.
+* **mazzarin**: CarPlay on an IHU 3.0, and from [Mjolnir](https://github.com/mazzarin/sensus-apps) the thread that draws up to 60 pictures a second there, even steps, and the way straight into the display; from Stormbreaker, where the library passes a touch on, its places on an IHU 3.0, the map on the driver display there, and that the build `08B3C81F` has the same places.
 * **kaamo5**, [Lysview](https://github.com/kaamo5/lysviewv2.0): the addresses of `D9E75D0D`, and how an IHU 3.0 lets the iPhone have the screen.
-* **zengchao0215**: the addresses of `0F5D5C05` ([Lysview, pull request 2](https://github.com/Lystic317/lysviewv2.0/pull/2)).
+* **zengchao0215**: the addresses of `0F5D5C05` ([Lysview, pull request 2](https://github.com/Lystic317/lysviewv2.0/pull/2)),
+  and the files of that build, from which the place for the map was read.
 * **sls13n**, [sensus-capture](https://github.com/sls13n/sensus-capture): research on the Qt interface, and the width that the decoder has to be told.
 * [OpenIHU](https://github.com/x119/OpenIHU), which also showed that CarPlay can fill a Sensus screen, and the [FFmpeg](https://ffmpeg.org) developers.
 * **nis057489**: 60 pictures a second, redraw on arrival, the faster copy, CarPlay in the tile, and this split.

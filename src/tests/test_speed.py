@@ -15,13 +15,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 NOTED = os.path.join(HERE, "speed.json")
 MORE = {"gl": 1.02, "redraws": 1.02, "uploaded": 1.02, "written": 1.02}      # 2 % for what goes with the pictures, 10 % for the rest
 WHAT = {"code": "bytes of code run", "written": "bytes written to memory", "uploaded": "bytes given to the graphics", "gl": "OpenGL calls",
-        "redraws": "redraws asked for", "calls": "calls into the system", "wakes": "times that a thread wakes", "looks": "reads of DiPO.exe's memory", "log": "bytes logged"}
+        "redraws": "redraws asked for", "calls": "calls into the system", "wakes": "times that a thread wakes", "looks": "reads of DiPO.exe's memory", "log": "bytes logged",
+        "waits": "ms from the ring to the decoder"}
 
-ran = subprocess.run([sys.executable, os.path.join(HERE, "test_unit.py"), "speed"], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-got = {}
-for line in ran.stdout.splitlines():
+runs = [subprocess.Popen([sys.executable, os.path.join(HERE, "test_unit.py"), story], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for story in ("speed", "speedmap")]
+said, got = [r.communicate()[0] for r in runs], {}
+for line in "".join(said).splitlines():
     if line.startswith("count "): head, _, data = line[6:].partition(" {"); got[head] = json.loads("{" + data)
-if ran.returncode or len(got) != 5: sys.exit(ran.stdout + "FAILED: the program did not run as it should, so nothing was compared")
+if any(r.returncode for r in runs) or len(got) != 6: sys.exit("".join(said) + "FAILED: the program did not run as it should, so nothing was compared")
 
 fails, now = [], {}
 
@@ -46,7 +47,9 @@ if "--accept" in sys.argv:
 
 noted, less = json.load(open(NOTED)), []
 for name, values in now.items():
+    if name not in noted: check(name + ": noted down", False, "   it is new: run this with --accept"); continue
     for k, v in values.items():
+        if k not in noted[name]: check("%s: %s: noted down" % (name, WHAT[k]), False, "   it is new: run this with --accept"); continue
         old = noted[name][k]
         check("%s: %s" % (name, WHAT[k]), v <= old * MORE.get(k, 1.10) + (.5 if k in MORE else 1), "   %s, noted %s%s" % (v, old, " (%+.0f %%)" % (100 * v / old - 100) if old else ""))
         if v < old / 1.10 - 1: less.append("%s: %s" % (name, WHAT[k]))

@@ -3,7 +3,7 @@
  * Everything runs on carplay.c's thread and is in memory only: when the unit restarts, it is as it was. The code stays in DiPO.exe when the app ends,
  * as the iPhone is connected with it; the next start finds it there. Before anything is written, the places of DipoClient.dll that it depends on are
  * compared with those of the libraries that were read, word for word. Any other library is left alone. */
-#include "car.h"
+#include "dipo.h"
 #include "inside.h"
 
 /* what is relied on: { place, words }, without the addresses in between, which differ with where the library is */
@@ -35,15 +35,27 @@ static const part CODE_30[] = {
 
 static const struct { const part *code; u32 parts, sum; int map; lib_places at; } LIBRARY[] = {
   { CODE_32, sizeof CODE_32 / sizeof *CODE_32, SUM_32, 1, {
-    .client = 0xA2838, .copy = 0x74540, .made = 0x7956C, .ui = 0x74D38, .event = 0x1D88, .asked = 0x7F410, .asks = 0x7594, .stack = 0x58 / 4, .from = 8, .conn = 89, .back = 94, .answers = 0x78E0,
+    .client = 0xA2838, .copy = 0x74540, .made = 0x7956C, .event = 0x1D88, .asked = 0x7F410, .asks = 0x7594, .stack = 0x58 / 4, .from = 8, .conn = 89, .back = 94, .answers = 0x78E0,
     .hid = 0x7E44C, .screen = 0x7E384, .own = 0x9F458, .own_bytes = 71, .data_new = 0x1C79C, .data_at = 0x1C868, .data_bytes = 0x1C840, .dict_get = 0x1CAD4, .dict_set = 0x1CAF8,
     .dict_typed = 0x26160, .dict_type = 0x1CA5C, .list_type = 0x1C614, .list_typed = 0x25D54, .list_count = 0x1C720, .release = 0x1C5E4,
-    .touch = 0x30, .report = 0x3C, .context = 0x40, .s_ui = 0x3C, .settings = 0x3C } },
-  { CODE_30, sizeof CODE_30 / sizeof *CODE_30, SUM_30, 0, {
-    .client = 0x5A0D4, .copy = 0x3C8E0, .made = 0x3F704, .ui = 0x3D440, .event = 0x1910, .asked = 0x44D6C, .asks = 0x4ED0, .stack = 0x10 / 4, .from = 5,
+    .touch = 0x30, .report = 0x3C, .context = 0x40, .settings = 0x3C,
+    .k_displays = 0x7E460, .k_type = 0x7E14C, .k_uuid = 0x7E39C, .k_fps = 0x82050, .k_wide = 0x82038, .k_high = 0x82020, .k_width = 0x8200C, .k_height = 0x81FF4, .k_features = 0x7EC34,
+    .k_streams = 0x7E8F8, .k_id = 0x7FC48, .k_port = 0x81A98, .k_force_key = 0x811AC, .k_params = 0x7F38C, .k_url = 0x80BFC,
+    .dict_new = 0x1CA60, .dict_keys = 0x82E90, .dict_values = 0x82EA8, .dict_number = 0x26118, .dict_set_number = 0x2762C, .list_new = 0x1C6D0, .list_values = 0x82E68, .list_add = 0x1C768, .text_new = 0x1CCA4,
+    .add_stream = 0xBEF0, .listen = 0x543E4, .key_old = 0x18580, .key_new = 0xC248, .aes_begin = 0x2ADD0, .aes_run = 0x2A864, .aes_end = 0x2AA70,
+    .chacha_begin = 0x2C264, .chacha_also = 0x2C878, .chacha_run = 0x2C920, .chacha_end = 0x2CAF0, .send_command = 0xE470,
+    .setup = 0x74E2C, .setup_from = 0x1622C, .setup_stack = 0x8C / 4, .setup_back = 8, .setup_caller = 0x8080, .request = 9, .s_setup = 0x48, .s_family = 0x94, .s_key = 0x11C, .s_paired = 0x310 } },
+  { CODE_30, sizeof CODE_30 / sizeof *CODE_30, SUM_30, 1, {
+    .client = 0x5A0D4, .copy = 0x3C8E0, .made = 0x3F704, .event = 0x1910, .asked = 0x44D6C, .asks = 0x4ED0, .stack = 0x10 / 4, .from = 5,
     .hid = 0x442B0, .screen = 0x441E8, .own = 0x58308, .own_bytes = 62, .data_new = 0x121C8, .data_at = 0x12240, .data_bytes = 0x12218, .dict_get = 0x12420, .dict_set = 0x14868,
     .dict_typed = 0x1A5E4, .dict_type = 0x13790, .list_type = 0x17CC0, .list_typed = 0x1A2BC, .list_count = 0x12134, .release = 0x12B5C,
-    .touch = 0x28, .report = 0x14, .context = 0x18, .s_ui = 0x34, .settings = 0x34 } },
+    .touch = 0x28, .report = 0x14, .context = 0x18, .settings = 0x34,
+    .k_displays = 0x442C4, .k_type = 0x440D0, .k_uuid = 0x44200, .k_fps = 0x46574, .k_wide = 0x4655C, .k_high = 0x46544, .k_width = 0x46530, .k_height = 0x46518, .k_features = 0x44984,
+    .k_streams = 0x4470C, .k_id = 0x461A8, .k_port = 0x45C18, .k_force_key = 0x45A38, .k_params = 0x45A6C, .k_url = 0x45AB8,
+    .dict_new = 0x123D4, .dict_keys = 0x471A0, .dict_values = 0x471B8, .dict_number = 0x1A564, .number_new = 0x192FC, .list_new = 0x1210C, .list_values = 0x47178, .list_add = 0x12F34, .text_new = 0x125A4,
+    .add_stream = 0x7214, .listen = 0x29FC0, .key_old = 0xE278, .aes_begin = 0x1E5A4, .aes_run = 0x1E138, .aes_end = 0x1E34C, .send_command = 0x82E0,
+    .setup = 0x3D534, .setup_from = 0xBFEC, .setup_stack = 0x88 / 4, .setup_back = 8, .setup_caller = 0x11510, .request = 13 + 0x38 / 4, .s_setup = 0x40, .s_family = 0x50, .s_key = 0xD4,
+    .async = 0x1D188, .requests = 0x59CC4, .let_go = 0x1C0C0, .over = 0x3CCEC, .s_over = 0x20, .s_events = 0x1D0 } },
 };
 enum { LIBRARIES = sizeof LIBRARY / sizeof *LIBRARY };
 enum { SERVER_COPY = 0x1C, SERVER_SESSION = 0x24 };    /* the server's two pointers that lead to us */
@@ -71,7 +83,7 @@ static int known(int i)
  * pointers: they are changed again each time. Session first: that one alone does nothing */
 static u32 server_now(u32 *hook)                       /* 0: there is none now, or it is not ready */
 {
-  u32 client = word(build->client), server = 0;
+  u32 client = dipo_word(dipo_at->client), server = 0;
   return client && dipo_peek(client, &server, 4) && server && dipo_peek(server + SERVER_COPY, hook, 12) && hook[0] && hook[2] ? server : 0;
 }
 static void attach(void)
@@ -98,7 +110,7 @@ static const u8 SCREEN[SCREEN_BYTES] = { 0x05, 0x0D, 0x09, 0x04, 0xA1, 0x01,  ON
 
 static int install(void)                               /* 1: it is there; 0: not yet; below 0: INTO_... */
 {
-  u32 hook[3] = { 0 }, server = server_now(hook), client = word(build->client), theirs = 0;
+  u32 hook[3] = { 0 }, server = server_now(hook), client = dipo_word(dipo_at->client), theirs = 0;
   if (!server) return 0;
   for (which = 0; which < LIBRARIES; which++) {
     lib = hook[0] - LIBRARY[which].at.copy;
@@ -121,8 +133,8 @@ static int install(void)                               /* 1: it is there; 0: not
   into_has_map = LIBRARY[which].map;
   HANDLE core = dll_load("coredll.dll"), ws = dll_load("ws2.dll");
   BOOL (*flush)(HANDLE, const void *, DWORD) = dll_function(core, "FlushInstructionCache");
-  static const struct { int net; const char *name; } DOES_NAME[DOES] = { { 0, "CreateThread" }, { 0, "WaitForSingleObject" }, { 0, "CloseHandle" }, { 1, "accept" }, { 1, "recv" }, { 1, "closesocket" }, { 1, "ioctlsocket" }, { 1, "select" }, { 0, "GetTickCount" } };
-  void (*const HOOK[HOOKS])(void) = { inside_info, inside_session, inside_setup, inside_report };
+  static const struct { int net; const char *name; } DOES_NAME[DOES] = { { 0, "CreateThread" }, { 0, "WaitForSingleObject" }, { 0, "CloseHandle" }, { 1, "accept" }, { 1, "recv" }, { 1, "closesocket" }, { 1, "ioctlsocket" }, { 1, "select" }, { 0, "GetTickCount" }, { 0, "Sleep" }, { 0, "ReadProcessMemory" }, { 1, "WSAGetLastError" } };
+  void (*const HOOK[HOOKS])(void) = { inside_info, inside_session, inside_setup, inside_report, inside_over, inside_tell, inside_answer, (void (*)(void))inside_reader };
   u32 from = (u32)inside_begin & ~1u;                  /* a function's address has the lowest bit set: Thumb */
   u32 code = ((u32)inside_end & ~1u) - from, data = (sizeof(inside) + 15) & ~15u, front = (data + code + 4095) & ~4095u;
   u8 *mine = ihu_alloc(front), *back = ihu_alloc(front);
@@ -132,8 +144,8 @@ static int install(void)                               /* 1: it is there; 0: not
   for (int i = 0; i < DOES; i++) if (!(p->does[i] = (u32)dll_function(DOES_NAME[i].net ? ws : core, DOES_NAME[i].name))) goto end;
   u32 at = into_room(front);
   if (!at) { LOGE("[inside] no memory in DiPO.exe, error %u", GetLastError()); goto end; }
-  p->magic = INSIDE_MAGIC; p->bytes = front; p->lib = lib; p->at = LIBRARY[which].at; p->input = build->input;
-  p->reader = at + data + ((u32)inside_reader - from);
+  p->magic = INSIDE_MAGIC; p->bytes = front; p->lib = lib; p->at = LIBRARY[which].at; p->input = dipo_at->input;
+  p->reader = at + (u32)__builtin_offsetof(inside, thunk[HOOK_READER]);
   for (int i = 0; i < HOOKS; i++) {
     p->thunk[i][0] = 0xE59FC000; p->thunk[i][1] = 0xE59FF000; p->thunk[i][2] = at;
     p->thunk[i][3] = at + data + ((u32)HOOK[i] - from);

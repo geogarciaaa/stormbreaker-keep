@@ -12,6 +12,8 @@
  * the two addresses only when the unit starts; a change of picture is one bit in the layer's mode. While the car
  * has no map it hides the layer: then the output's order is written too, which says that the layer is there. No other register is written.
  *
+ * All of this is an IHU 3.2's. display30.c has what a 3.0 needs.
+ *
  * Nothing here runs before it is asked for. From Lysview 2.0 by Zephyre195, without its other pictures; how often it draws is map.c's map_gap(). */
 #include "internal.h"
 
@@ -54,6 +56,17 @@ static void unmap(u8 *va)
   u32 where[2] = { (u32)va, 0 };
   library(memory, 2, where, sizeof where, 0, 0, 0);
 }
+u8 *memory_map(u32 at, u32 bytes)                      /* for display30.c. Asked through Windows whether it can be read: memory that is not there is an answer then, not a crash */
+{
+  u32 one;
+  DWORD got = 0;
+  BOOL (*look)(HANDLE, const void *, void *, DWORD, DWORD *) = dll_function(dll_load("coredll.dll"), "ReadProcessMemory");
+  u8 *va = look && memory_open() ? map(at, bytes) : 0;
+  if (va && look(SELF, va, &one, 4, &got) && look(SELF, va + bytes - 4, &one, 4, &got)) return va;
+  if (va) { LOGE("[layer] %x cannot be read, error %u", at, GetLastError()); unmap(va); }
+  return 0;
+}
+void memory_unmap(u8 *va) { unmap(va); }
 static int in_ram(u32 at, u32 bytes) { return !(at & 15) && bytes && bytes <= MOST_BYTES && at >= RAM && at < RAM_END && bytes <= RAM_END - at; }
 
 /* ---- the display chip ---- */
@@ -200,7 +213,7 @@ static int aside_never;
 
 static int ours(u32 at) { return at == aside.at || at == aside.at + aside.room; }
 static void lead(volatile u32 *reg, u32 first, u32 second) { reg[0] = first; reg[1] = second; }      /* DSA0R, DSA1R: taken over by the chip between two pictures */
-void display_crashed(void) { if (aside.on) { lead(aside.reg, aside.was[0], aside.was[1]); aside.let_go = 1; } }      /* if the program goes on after all, show_thread() leads it aside again */
+void display_crashed(void) { display30_crashed(); if (aside.on) { lead(aside.reg, aside.was[0], aside.was[1]); aside.let_go = 1; } }      /* if the program goes on after all, show_thread() leads it aside again */
 
 static int in_use(int layer)
 {
@@ -233,7 +246,10 @@ static void *piece_of(u32 stride, u32 all, u32 *at, u32 *about)      /* about: s
 }
 int piece_make(piece *p, u32 stride, u32 rows)
 {
-  if (!dll_load("libomxr_core.dll")) return 0;         /* an IHU 3.0: another chip, as in display_show */
+  return dll_load("libomxr_core.dll") && piece_make_any(p, stride, rows);      /* not on an IHU 3.0: its graphics are not known */
+}
+int piece_make_any(piece *p, u32 stride, u32 rows)
+{
   memset(p, 0, sizeof *p);
   lock_in(&memory_lock);
   if (memory_open() && (p->it = piece_of(stride, stride * rows, &p->at, p->about))) {
@@ -387,7 +403,7 @@ static DWORD show_thread(void *unused)
     unsigned newest = map_pictures;
     int w = 0, h = 0;
     if (!(y = map_look(&uv, &w, &h))) { if (buffers || aside.on) put_back(); Sleep(100); continue; }
-    if (seen != newest && t - last >= (u32)map_gap() && t - last >= 2 * cost && video_room() > 18) { number++; last = t; seen = newest; }
+    if (seen != newest && t - last >= (u32)map_gap() && t - last >= 2 * cost && carplay_waits() < 6) { number++; last = t; seen = newest; }
     int n = planes(p, 0);
     for (int i = 0; i < n; i++) {
       if (p[i].middle || !p[i].kind || (p[i].hidden && aside_never)) continue;      /* a hidden one painted over would show the car's own map at every change */
@@ -442,13 +458,14 @@ static DWORD show_thread(void *unused)
   return 0;
 }
 
+static DWORD show30_thread(void *what) { display_state = display30_run(&wanted, (int)what); return 0; }
+
 void display_show(int what)                            /* 0: off, 1: the iPhone's map */
 {
   if (!what) { wanted = 0; return; }
   if (display_state > 0) return;
-  if (!dll_load("libomxr_core.dll")) { display_state = DISPLAY_NONE; return; }      /* an IHU 3.0: another chip, whose addresses are not these. Nothing of it is touched */
   wanted = what;
   display_state = what;
-  HANDLE thread = thread_start("driver display", show_thread, (void *)what, 0, 252);
+  HANDLE thread = thread_start("driver display", carplay_plane ? show30_thread : show_thread, (void *)what, 0, 252);
   if (thread) CloseHandle(thread); else display_state = DISPLAY_NONE;
 }

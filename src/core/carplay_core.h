@@ -48,7 +48,7 @@ extern volatile int carplay_live;                      /* LIVE_YES: there is a p
 extern volatile int carplay_x, carplay_y, carplay_w, carplay_h;      /* the picture, and where it is in full view. carplay_w 0: there is none */
 /* 1: an IHU 3.0. The picture is on the unit's video plane, UNDER your window, and only in full view: your page has to be see-through where the picture
  * is while carplay_live is LIVE_YES (example/qml/main.qml), and there is nothing for screen_draw to draw. video_came is not called, and there is no
- * tile, no screen_hole and no map on the driver display. */
+ * tile and no screen_hole. */
 extern volatile int carplay_plane;
 
 /* ---- CarPlay ---- */
@@ -78,9 +78,8 @@ void screen_hole(int x, int y, int r);                 /* a round place left out
 extern void (*volatile video_came)(void);              /* called for each decoded picture, on the decoder's thread: only pass a signal on */
 extern volatile unsigned video_pictures, screen_drawn; /* how many have been decoded, and drawn */
 
-/* ---- two fingers on the picture in full view: zoom, where the iPhone's app has that (Apple Maps from iOS 26 on), and a slide to the side, which is not for
- * the iPhone: carplay_slides counts it, and your page leaves full view. Off until you ask for it; from the iPhone's next connection on. NOT TRIED IN A CAR
- * YET: if CarPlay takes no touches with it, turn it off and connect the iPhone again. ---- */
+/* ---- two fingers on the picture in full view: zoom, where the iPhone's app has that (Apple Maps from iOS 26 on). Off until you ask for it;
+ * from the iPhone's next connection on. Works in a car with an IHU 3.2. If CarPlay takes no touches with it, turn it off and connect the iPhone again. ---- */
 enum {
   PINCH_ONE = -2,                                      /* this iPhone could not be told of two fingers: it has one, as ever */
   PINCH_OTHER,                                         /* this unit's DipoClient.dll is not known. Nothing was changed */
@@ -88,9 +87,8 @@ enum {
   PINCH_REPLUG,                                        /* it had connected before: it has to be unplugged and connected again */
   PINCH_TWO                                            /* this iPhone knows of two */
 };
-extern volatile int pinch_state, carplay_slides;
+extern volatile int pinch_state;
 void carplay_fingers(int fingers);                     /* 2 or 1. Remembered for the next starts */
-void carplay_slide_by_car(int yes);                    /* 1: a slide also does what the car's own icon in CarPlay does. For a page that has no way out of full view */
 
 /* ---- the iPhone's own map on the driver display (DIM), whatever is open on the middle screen. Off until you ask for it. EXPERIMENTAL: it may
  * stutter, freeze or stop CarPlay, and the unit may restart. It is there from the iPhone's next connection on, in the place of the car's own map,
@@ -108,7 +106,7 @@ enum {
 };
 extern volatile int dim_state, dim_rate, dim_chip;
 extern volatile int carplay_route;                     /* who guides a route: 0 nobody, 1 the iPhone, 2 the car's own navigation. Only one can: the one that starts ends the other's */
-void dim_map(int rate);                                /* pictures a second, 30 or 60; 0: off. Remembered for the next starts */
+void dim_map(int rate);                                /* pictures a second, 30 or 60; 0: off. Remembered for the next starts. An IHU 3.0 asks for 15, whatever is given here */
 void dim_way(int chip);                                /* what decodes it. 0: the processor, so that the video chip is the middle screen's alone; 1: the video chip. Remembered too */
 
 /* ---- touches ---- */

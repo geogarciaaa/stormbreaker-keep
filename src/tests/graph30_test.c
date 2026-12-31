@@ -9,6 +9,7 @@
 #include <stdarg.h>
 
 static int fails, checks;
+static DWORD plane_said, plane_took;                    /* when the log said that the plane comes up; so many ms later it did */
 static char said[1 << 16], calls[1 << 14];
 static void check(const char *what, int ok) { checks++; printf("%s %s\n", ok ? "ok   " : "FAIL ", what); if (!ok) fails++; }
 static void called(const char *f, ...) { va_list a; va_start(a, f); vsnprintf(calls + strlen(calls), sizeof calls - strlen(calls) - 1, f, a); va_end(a); }
@@ -22,6 +23,7 @@ void log_line(int level, const char *f, ...)
   for (char *p = (char *)f; (p = strstr(p, "%S")); ) p[1] = 'l', memmove(p + 3, p + 2, strlen(p + 2) + 1), p[2] = 's';
 #endif
   va_start(a, f); vsnprintf(t, sizeof t, f, a); va_end(a);
+  if (strstr(t, "the plane comes up")) plane_said = GetTickCount();
   if (strlen(said) + strlen(t) + 2 < sizeof said) { strcat(said, t); strcat(said, "\n"); }
 }
 static char path[1 << 14];                             /* what trace.c would be told */
@@ -76,7 +78,7 @@ static void d_end(void *o) { (void)o; }
 static int before_up(void);
 static volatile int comes_at_up, comes_at_back;
 static int d_get(void *o) { (void)o; if (comes_at_up && before_up()) { comes_at_up = 0; the_mode = 7; } return the_mode; }
-static int d_set(void *o, int m) { (void)o; called("set %d;", m); the_mode = m; if (comes_at_back && m == 2) { comes_at_back = 0; the_mode = 7; } return 1; }
+static int d_set(void *o, int m) { (void)o; called("set %d;", m); if (m == PLANE_MODE) plane_took = GetTickCount() - plane_said; the_mode = m; if (comes_at_back && m == 2) { comes_at_back = 0; the_mode = 7; } return 1; }
 static void *d_surface(void *o) { surfaces++; return o; }
 static void d_surface_end(void *o) { (void)o; surfaces--; }
 static void d_show(void *o, int x, int y, int w, int h, int a, int b, int c, int d) { (void)o; called("show %d,%d,%d,%d,%d%d%d%d;", x, y, w, h, a, b, c, d); }
@@ -294,6 +296,7 @@ static void own_thread(void)
   fresh(); W.steps = 1; check("the picture comes up", SHOWN() && drawers == 1 && !graph30_in_turn() && graph30_apart());
   until(&drawing, 0, 500); *path = 0; picture(0); until((volatile int *)&I.drawn, 2, 1000); Sleep(30); check("the way of a picture is told step by step", !strcmp(path, "iods"));
   graph30_close(); fresh(); W.steps = 1; SHOWN(); until(&drawing, 0, 500); W.keeps_ms = 40;
+  check("the display's mode was read anew at once before the plane came up, not a tenth of a second later", plane_said && plane_took < 50);
   DWORD began = GetTickCount(); for (int i = 0; i < 20; i++) { picture(0); Sleep(4); } until((volatile int *)&I.decoded, 21, 3000); began = GetTickCount() - began;
   check("the decoder does not wait for the renderer", I.decoded == 21 && began < 20 * 40 / 2 && !W.none_free);
   until(&drawing, 0, 500); Sleep(120);
@@ -340,7 +343,7 @@ static void own_thread(void)
 /* ---- direct.c, which has a test of its own: here it only says how it was asked ---- */
 volatile int direct_state;
 static volatile int begins, ends;                      /* once each for each thread that draws, before the first picture and after the last */
-static struct { volatile int checks, draws, seens, waits; int bad, says_on, refuses, scale_ms, seen_ms, fails, out_at_seen, on_way, stays; u32 rest, checked, drawn, came_at[200]; void *renderer; } Y;
+static struct { volatile int checks, draws, seens, waits; int bad, says_on, refuses, scale_ms, seen_ms, fails, out_at_seen, on_way, stays, late_ms; u32 rest, checked, drawn, came_at[200]; void *renderer; } Y;
 void direct_begin(void) { if (begins != ends || drawing) Y.bad++; begins++; }
 void direct_end(void) { if (begins != ends + 1 || drawing || Y.on_way) Y.bad++; ends++; }
 static void until_gone(plane_ours ours) { Y.waits++; for (int i = 0; ours(0) && i < 1000; i++) Sleep(1); }
@@ -356,6 +359,7 @@ int direct_draw(void *renderer, u32 at, plane_ours ours)
   if (direct_state < DIRECT_ON) return 0;
   if (W.in_renderer || !drawing || !inside || !samples_out() || renderer != G.ren || Y.on_way) Y.bad++;
   if (Y.refuses) { Y.refuses--; return 0; }
+  if (Y.late_ms) { Y.waits++; Sleep((DWORD)Y.late_ms); Y.late_ms = 0; return 0; }
   if (Y.stays == 1) { until_gone(ours); return ours(0) ? 0 : -1; }
   Y.drawn = at; if (Y.scale_ms) Sleep((u32)Y.scale_ms); Y.on_way = 1; Y.draws++;
   return 1;
@@ -450,6 +454,11 @@ static void directly(void)
     if (!(how / 2)) check("it is not counted as drawn", (int)I.drawn == drawn);
     graph30_close(); the_mode = 2; graph30_tidy(); check("all is given back", ALL_BACK() && !older && !W.read_late && !W.order_bad && begins == ends && !Y.bad);
   }
+  fresh(); W.steps = 1; wants_direct(DIRECT_ON); SHOWN(); picture(0); until(&Y.seens, 1, 1000); Sleep(30); { int last = W.last; Y.late_ms = 2 * INSIDE_MS + 300; picture(0); check("the scaler is at work for long", until(&Y.waits, 1, 1000)); graph30_close(); check("closing gives up waiting, and says so", strstr(said, "still on its way") != 0);
+    check("it comes back and wants the renderer to draw, which is not to be had any more: the thread just ends", until((volatile int *)&drawers, 0, 2000) && W.last == last && !samples_out() && !inside); }
+  for (int i = 0; i < KINDS; i++) things[i].refs = 0;
+  graph30_tidy(); been_up = 0; display = OFF; state = G30_NONE; blocks = 0; W.com = file_there = left_behind = 0; the_mode = 2;
+
   { int was = begins; fresh(); W.steps = 1; wants_direct(DIRECT_ON); SHOWN(); picture(0); until(&Y.seens, 1, 1000); check("each thread that draws begins once", begins == was + 1 && ends == was); graph30_close(); check("and ends once, after its last picture", ends == was + 1 && !Y.bad); }
 
   fresh(); W.steps = 1; wants_direct(DIRECT_SOON); up(); until_state(G30_PICTURE, 3000); picture(0); until(&Y.checks, 1, 1000); check("a picture of which only a part is shown: the place of that part is told", Y.checked == W.address && P.from && Y.checks == 1);
