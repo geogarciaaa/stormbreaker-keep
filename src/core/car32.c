@@ -1,6 +1,7 @@
 /* car32.c - how DiPO.exe of an IHU 3.2 is dealt with, where it is more than a place or a number (those are in BUILDS, dipo.c), and how its pictures are shown: video.c and screen.c */
-#include "turn.h"
+#include "adapter.h"
 #include "size.h"
+#include "turn.h"
 
 static struct { u32 at, first, newest; } listed;       /* where the library keeps its list, the first one in it, and the newest at that time. 0: not known yet, or DiPO.exe is another one */
 /* DipoClient.dll makes a screen for each connection, adds it to a list (its 0x572B4) and never takes one out. What it tells an iPhone is always the first one's
@@ -32,6 +33,8 @@ static int told_forget(int all)
   return had;
 }
 
+static int allow_32(u32 no_after, int back) { (void)no_after; (void)back; return adapter_has_it() ? TAKE_HAS : TAKE_DONE; }
+
 static int taken_32(u32 in)
 {
   if (in == SAID_CARPLAY) dipo_poke_word(dipo_at->status, turn_said);
@@ -52,4 +55,4 @@ static unsigned drawn(void) { return screen_drawn; }
 enum { END_ROUNDS = 250 };                             /* 5 s. More than menu_call() needs to take a call back: if the app is gone before, DiPO.exe waits for its second signal for ever */
 static int waits(void) { return VIDEO_SLOTS - video_room(); }
 const picture_way video_way = { 0, 15, 3000, 0, END_ROUNDS, video_start, video_push, video_room, video_stop, video_closed, waits, drawn, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-const car car_32 = { "IHU 3.2", &video_way, 1, 1, 0, told_32, told_forget, 0, taken_32, 0, 0, 0 };
+const car car_32 = { "IHU 3.2", &video_way, 1, 1, 0, told_32, told_forget, allow_32, taken_32, 0, 0, 0 };

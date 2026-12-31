@@ -30,7 +30,15 @@ int turn_news(u32 now);                                /* OURS and LENT: DiPO.ex
 /* ---- taking the screen for the phone, and giving it back ---- */
 extern u32 turn_said;                                  /* what the menu had said when the phone was asked. Another word is news */
 int turn_take(u32 no_after, int back);                 /* TAKE_..., see car.allow */
-void turn_give_back(void);
+void turn_hold(u32 ms);                                /* on a 3.2, in each round after that until the phone's picture is there: what turn_take() has noted stays noted. ms: since then */
+int turn_give_back(void);                              /* 1: the car has taken it from the phone */
+int turn_pass_on(void);                                /* instead of that, when this page has gone and the car's own can show the picture. 1: that one may be what comes now, so the phone keeps the screen */
+
+/* ---- one that takes the screen without being asked: see adapter.h ---- */
+int turn_ahead(void);                                  /* in each round: the screen stays noted as the phone's before it has taken it. 1: it is noted so */
+void turn_not_ahead(int there);                        /* that is taken back, unless its picture has come meanwhile. there 0: DiPO.exe has ended */
+int turn_leave(void);                                  /* OURS, instead of turn_give_back(): the phone keeps the screen, and DiPO.exe goes on as it is. 0: it does not have it, or the menu has said something else */
+int turn_anew(void);                                   /* WAITING: 1: its stream runs already, and has to begin anew: the car has taken the screen for that */
 
 /* ---- lending it to the car. The states of a loan are in turn.c; carplay_lent tells the page of them ---- */
 enum { PAST_MS = 3000 };                               /* so long carplay_lent is 2 */

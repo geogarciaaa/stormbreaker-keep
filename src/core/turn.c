@@ -15,7 +15,7 @@ static int lent_to_car(u32 owner) { return owner >= OWNER_LENT && owner < dipo_a
 
 
 /* An iPhone that has connected tells DiPO.exe who has the screen: the car. Until that has come, nothing may be noted or asked: DiPO.exe would take our
- * note back, and have the menu switch to its own CarPlay page at the phone's next word. DiPO.exe keeps something of each such word at input + 0x40: 0, 1
+ * note back, and have the menu switch to its own CarPlay page at the phone's next word (turn_ahead() notes it all the same, and again after each such word). DiPO.exe keeps something of each such word at input + 0x40: 0, 1
  * or 2. Only its keys use it, and look for 1 and 2. So a 3 put there while the iPhone connects is gone once its first word has come. */
 #define NOT_YET 3u
 u32 turn_connected;                                  /* since when; 0: it was when the app started, or it has been asked since */
@@ -97,16 +97,18 @@ void turn_loan_forget(void) { loan_to(NO_LOAN); }
 /* As the screen is already noted as the phone's, DiPO.exe asks the phone but does not ask the menu to switch to its own CarPlay page,
  * which would end this one. Then its note of what the menu said is put back, so that the menu's next word counts as news. */
 static u8 it_asks;                                     /* 0: the phone has the screen already, and DiPO.exe only gets the touches ready with our word */
+static int ahead;                                      /* see turn_ahead() */
 static int take_notes(void)                            /* see menu_say(): all that DiPO.exe is to find when it comes to our word */
 {
-  if (dipo_word(dipo_at->status) != turn_said || dipo_word(dipo.screen + 0x1C) != dipo.owner || menu_unheard(turn_said)) return SAY_NOT;      /* what carplay_look() saw may be 40 ms old, and the camera's word would be lost */
+  u32 owner = dipo_word(dipo.screen + 0x1C);
+  if (dipo_word(dipo_at->status) != turn_said || (owner != dipo.owner && !(ahead && owner == OWNER_CAR)) || menu_unheard(turn_said)) return SAY_NOT;      /* what carplay_look() saw may be 40 ms old, and the camera's word would be lost */
   return dipo_poke_word(dipo.screen + 0x1C, OWNER_PHONE) && dipo_poke_word(dipo_at->ask_kind, 0) && dipo_poke(dipo_at->ask_not, &turn_no, 1) && dipo_poke(dipo_at->ask, &it_asks, 1) ? SAY_DONE : SAY_FAILED;
 }
 int turn_take(u32 no_after, int back)                /* TAKE_... see car.allow */
 {
   turn_said = dipo.status;
   if (!dipo.screen) return TAKE_FAILED;
-  u32 had = dipo.owner;
+  u32 had = ahead ? OWNER_CAR : dipo.owner;
   int may = dipo_at->kind->allow ? dipo_at->kind->allow(no_after, back) : TAKE_DONE;
   if (may != TAKE_DONE && may != TAKE_HAS) return may;
   it_asks = may != TAKE_HAS;
@@ -114,6 +116,7 @@ int turn_take(u32 no_after, int back)                /* TAKE_... see car.allow *
   LOG(it_asks ? "[car] asking the phone for its screen; the menu said %u" : "[car] the phone has its screen already; the menu said %u", turn_said);
   log_sync();
   int done = menu_say(SAID_CARPLAY, take_notes);
+  ahead = 0;
   if (done != SAY_DONE) {
     if (done == SAY_FAILED) dipo_poke(dipo_at->ask, &turn_no, 1);
     if (dipo_word(dipo.screen + 0x1C) == OWNER_PHONE) dipo_poke_word(dipo.screen + 0x1C, had);      /* allow() may have noted it, too */
@@ -123,15 +126,73 @@ int turn_take(u32 no_after, int back)                /* TAKE_... see car.allow *
   return dipo_at->kind->taken(turn_wait_status(SAID_CARPLAY, turn_said));
 }
 
-void turn_give_back(void)
+/* Between being asked and taking the screen an iPhone may say once more that the car has it: seen once in a car, 44 ms after it was asked. That takes back the note of take_notes(), so its taking the screen would be news
+ * after all, and the menu would switch to the car's own CarPlay page, which ends this app. If it is the car that takes the screen, the menu has just said something else, and nothing is done */
+void turn_hold(u32 ms)
 {
-  if (turn_phase != OURS) return;
+  enum { ANSWERS_MS = 2000 };                          /* its stream has begun within half a second in cars, each time */
+  if (dipo.stream || ms > ANSWERS_MS || dipo_word(dipo.screen + 0x1C) != OWNER_CAR || dipo_word(dipo_at->status) != turn_said || (menu_was_last() && menu_word() != (int)turn_said)) return;
+  LOG("[car] once more its word is that the car has the screen, %u ms after it was asked: that stays noted as the phone's", ms);
+  dipo_poke_word(dipo.screen + 0x1C, OWNER_PHONE);
+}
+
+int turn_give_back(void)
+{
+  if (turn_phase != OURS) return 0;
   turn_to(WAITING, "it is given back");
   dipo.status = dipo_word(dipo_at->status); dipo.owner = dipo_word(dipo.screen + 0x1C);
   LOG("[car] giving the screen back; the menu said %u, owner %u", dipo.status, dipo.owner);
-  if (dipo.status != turn_said) return;                       /* the menu has done it */
+  if (dipo.status != turn_said) return 0;                     /* the menu has done it */
   dipo_poke(dipo_at->ask, &turn_no, 1);                                   /* if it has not asked yet, it must not: the phone's answer would bring up the unit's own CarPlay */
-  if (dipo.owner >= dipo_at->phone) turn_car_takes();
+  return dipo.owner >= dipo_at->phone && turn_car_takes();
+}
+
+/* An adapter for CarPlay without a cable takes the screen without being asked (see adapter.h). If the car is noted as its owner then, that is news, and the menu switches to the car's own CarPlay page. So the
+ * phone is noted before that. The phone's word that the car has the screen takes the note back, and so does the car when it takes the screen: then it is noted anew, unless the menu has said something for that */
+int turn_ahead(void)
+{
+  u32 owner = dipo.screen ? dipo_word(dipo.screen + 0x1C) : OWNER_LENT;
+  if (owner != OWNER_CAR) return owner == OWNER_PHONE;
+  if (dipo_word(dipo_at->status) != dipo.status || (menu_was_last() && menu_word() != (int)dipo.status) || !dipo_poke_word(dipo.screen + 0x1C, OWNER_PHONE)) return 0;
+  dipo.owner = OWNER_PHONE;
+  return ahead = 1;
+}
+/* If the car's own CarPlay page has been opened meanwhile, DiPO.exe has not asked the phone for it, as that had the screen by our note */
+void turn_not_ahead(int there)
+{
+  int was = ahead;
+  ahead = 0;
+  if (!was || !there || !dipo.screen || (dipo.session == 4 && dipo.stream)) return;
+  if (dipo_word(dipo.screen + 0x1C) == OWNER_PHONE) dipo_poke_word(dipo.screen + 0x1C, dipo.owner = OWNER_CAR);      /* first of all: what the menu or the phone says from now on is news again */
+  if (dipo.session < 3 || dipo_word(dipo_at->status) != SAID_CARPLAY || dipo_word(dipo.screen + 0x1C) != OWNER_CAR) return;
+  LOG("[car] the car's own CarPlay has been opened meanwhile: the menu's word for that is said once more, so that the phone is asked");
+  if (dipo_poke_word(dipo_at->status, SAID_OTHER)) menu_say(SAID_CARPLAY, 0);
+}
+int turn_leave(void)
+{
+  if (turn_phase != OURS || (turn_said != SAID_MEDIA && turn_said != SAID_OTHER) || dipo_word(dipo_at->status) != turn_said || dipo_word(dipo.screen + 0x1C) != OWNER_PHONE) return 0;
+  turn_to(WAITING, "it keeps the screen");
+  return 1;
+}
+/* This app was ended by force while it had the picture, or an adapter has kept the screen: a stream has a whole picture only at its start */
+int turn_anew(void)
+{
+  if (turn_phase != WAITING || !dipo.stream || (dipo.status != SAID_MEDIA && dipo.status != SAID_OTHER) || dipo_word(dipo.screen + 0x1C) != OWNER_PHONE) return 0;
+  LOG("[car] its stream runs already, and the only whole picture has gone by: it has to begin anew");
+  turn_said = dipo.status;
+  turn_to(OURS, "its stream runs already");
+  return turn_give_back();
+}
+
+/* "CarPlay" was the menu's last word before the phone was asked, and is it still. So the car's own CarPlay page may be what comes now, and DiPO.exe would pass over the menu's "CarPlay" for it: if the
+ * car took the screen here, that page would stay black. Not on a 3.0: this app's picture has ended the unit's own player there, and DiPO.exe loads that only before a stream's first picture (see graph30.c).
+ * The phone's stream would go on without that player, so the page would stay black all the same, and the ring would fill up. NOT seen in a car, only in the emulator, with a stand-in that was changed to do that */
+int turn_pass_on(void)
+{
+  if (turn_phase != OURS || dipo_at->kind->way->under || turn_said != SAID_CARPLAY || dipo_word(dipo_at->status) != SAID_CARPLAY) return 0;
+  LOG("[car] the menu says \"CarPlay\" as before: the phone keeps the screen, for the car's own page");
+  turn_to(WAITING, "it is passed on");
+  return 1;
 }
 
 /* The menu said "CarPlay" at the end of the loan, which was passed over: the car takes the screen, and then the phone is asked as ever */

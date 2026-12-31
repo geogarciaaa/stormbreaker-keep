@@ -39,7 +39,11 @@ void (*volatile video_came)(void);
 volatile int video_failed;
 
 /* ---- the queue from carplay.c ---- */
+#ifndef SECOND
 enum { SLOTS = VIDEO_SLOTS };
+#else
+enum { SLOTS = MAP_SLOTS };
+#endif
 static struct { u8 *p; u32 n, cap, ts; int config; } slot[SLOTS];
 static u32 slot_in, slot_out, slots_full;
 static int in_use = -1;                                /* the decoder is reading this one, also if a video_start has emptied the queue meanwhile */

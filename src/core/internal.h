@@ -128,7 +128,9 @@ void row_mixed(u8 *to, const u8 *u, const u8 *v, int n);
 extern volatile int video_failed;                      /* 1: the decoder cannot be had */
 void video_start(int width, int height, int crop_x, int crop_y, int crop_w, int crop_h);     /* a new stream */
 void video_push(const u8 *p, u32 n, u32 ts, int config);
-enum { VIDEO_SLOTS = 24 };
+/* So many pictures can wait for the decoder. An adapter for CarPlay without a cable keeps what its iPhone draws until it has the screen, and sends that at once: in a car 48 pictures within 0.11 seconds, 60 and 61 within 0.6. The
+ * decoder needed up to a tenth of a second to come to the first one, the ring has room for 450 KB, and its writer does not wait for us. So all has to be out of there in time. Memory is taken for as many as have waited at once */
+enum { VIDEO_SLOTS = 128, MAP_SLOTS = 24 };
 int video_room(void);                                  /* how many more video_push takes now */
 void video_stop(void);
 void video_closed(void);                               /* waits until it is */
