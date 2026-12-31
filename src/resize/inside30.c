@@ -160,6 +160,8 @@ HERE static u32 map_screen(inside *p)
   number(p, d, K_FEATURES, 0, &ok); number(p, d, K_FPS, p->map_fps, &ok); number(p, d, K_WIDTH, p->map_width, &ok); number(p, d, K_HEIGHT, p->map_height, &ok);
   number(p, d, K_WIDE, p->map_wide_mm, &ok); number(p, d, K_HIGH, p->map_high_mm, &ok);
   set_new(p, d, LIB(K_UUID), text(p, p->map_id), &ok);
+  number(p, d, K_TYPE, MAP_STREAM, &ok);               /* an iPhone tells the two screens apart by their uuid. A wireless adapter may go by the type: without it an Ottocast U2-Air did not get past its own page on an IHU 3.0, and with it
+                                                        * CarPlay and the map came (BlazingUFO, a 2018 S90, 30 December 2026; proposals 11 and 12 for CarPlay Core). A Carlinkit Mini Ultra 3 needed it, too, on a 3.2 (ppftt) */
   set_named(p, d, W_URL, text(p, url(p)), &ok);
   add_new(p, l, area(p, p->map_area, p->map_safe, 0, &ok), &ok);
   set_named(p, d, W_AREAS, l, &ok);

@@ -4,9 +4,9 @@ Full-screen CarPlay **and your iPhone's map between the gauges**, on a Volvo wit
 
 | Head unit | Version | Seen in a car |
 |---|---|---|
-| **IHU 3.0** | Nordlys 0.17.1 | Yes, in a 2017 XC90 with earlier versions. This build: not yet |
-| **IHU 3.2** | Nordlys 0.2.0 | Its core, [Sensus CarPlay Core](https://github.com/nis057489/Sensus-CarPlay-Core), yes. This app: not yet |
-| **IHU 3.1** | Nordlys 0.2.0 | Not yet. If your car is not a known one, it changes nothing and shows a number |
+| **IHU 3.0** | Nordlys 0.17.2 | Yes, in a 2017 XC90 with earlier versions. This build: not yet |
+| **IHU 3.2** | Nordlys 0.4.0 | Its core, [Sensus CarPlay Core](https://github.com/nis057489/Sensus-CarPlay-Core), yes. This app: not yet |
+| **IHU 3.1** | Nordlys 0.4.0 | Not yet. If your car is not a known one, it changes nothing and shows a number |
 
 "Stable" says what is in it: only what has worked in a car, and corrections. It is no promise that nothing goes wrong. What is new and not yet seen in a car is in the beta, `mortymortmort/Nordlys@beta` (IHU 3.0). The rest of this page is about the IHU 3.0; for the others see the [branch ihu32](../../tree/ihu32).
 
@@ -53,6 +53,9 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 **Map speed** and **Large text** count from the next time that you turn the driver map on *and* connect the iPhone again. **Smoother CarPlay** counts from the next time that you open CarPlay.
 
 ## What was changed
+
+**0.17.2** (on the branch `stable` only, no car has run it)
+- **Wireless adapters and the driver map**: the car now says of what type its second screen is. Without that, an Ottocast U2-Air on an IHU 3.0 did not get past its own page while a map was offered. With it CarPlay and the map came, in a 2018 S90 with another app (BlazingUFO, proposal 12 for CarPlay Core).
 
 **0.17.1** (on the branch `stable` only, no car has run it)
 - **The song line comes back after you connect the iPhone again.** Sometimes it was gone until the next song: the car empties the name when the iPhone goes, and passes over the first song that it is told after each new connection. Now the song from before stays, without a time, or the line says "Music", until the next song.
