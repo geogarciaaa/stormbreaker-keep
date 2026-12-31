@@ -149,7 +149,7 @@ for v, words in ((-1, "Look at your driver map"), (58, "Your display: 58 a secon
 tell(tested=0); check("the display's test: not yet", part("test60").property("label") == "Test 60 pictures a second"); tap("reportBack")
 
 if not part("settingsPage").isVisible(): tap("settings")
-for tab in ("tabMap", "tabCarPlay", "tabSound", "tabLook", "tabCar"): tap(tab); check("save: it is there in %s" % tab, seen("save")); apart("save in %s" % tab, "save", "tabs"); apart("back in %s" % tab, "back", "tabs"); check("save in %s: beside the way back" % tab, edge("save").x() > edge("back").x() + edge("back").width() + 200)
+for tab in ("tabMap", "tabCarPlay", "tabSound", "tabLook", "tabCar"): tap(tab); check("save: it is there in %s" % tab, seen("save")); apart("save in %s" % tab, "save", "tabs"); apart("back in %s" % tab, "back", "tabs"); check("save in %s: beside the way back" % tab, edge("save").left() > edge("back").right() + 200)
 commands.clear(); tap("save"); did("save: a tap", (55, 1)); tell(saved=1); check("save: it says so", part("save").property("label") == "Saved"); look("settings, saved"); QTest.qWait(3300); check("save: and is ready again", part("save").property("label") == "Save settings")
 tap("save"); tell(saved=-1); check("save: it did not go well", part("save").property("label") == "Not saved"); QTest.qWait(3300); commands.clear()
 # the stable version: what no car has had is not to be found there
