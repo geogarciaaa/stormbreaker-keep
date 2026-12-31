@@ -188,7 +188,7 @@ static int put_rate(u32 *to, int end, int rate, u32 colour)
   char t[8]; fmt(t, sizeof t, "%d", rate < 0 ? 0 : rate);
   end = put_plain(to, end, t, colour) + GAP - 6;
   int mid = end - R;
-  u32 lit = rate >= 45 ? CALLS : rate >= 25 ? look.edge : 0xFFF2B84B;
+  u32 lit = look.edge == DARK ? DARK : rate >= 45 ? CALLS : rate >= 25 ? look.edge : 0xFFF2B84B;
   for (int y = -R; y <= 0; y++) for (int x = -R; x < R; x++) {
     int in = 0, on = 0;
     for (int q = 0; q < PER * PER; q++) {
