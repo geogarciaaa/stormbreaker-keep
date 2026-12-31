@@ -1,0 +1,24 @@
+zig: warning: argument unused during compilation: '-nostdinc++' [-Wunused-command-line-argument]
+zig: warning: argument unused during compilation: '-nostdinc++' [-Wunused-command-line-argument]
+  imports COREDLL.dll         39
+  imports Qt5Core.dll         26
+  imports Qt5Gui.dll          11
+  imports Qt5Quick.dll         7
+  ok Nordlys32.exe (876 kB)
+package folder /home/runner/work/Nordlys/Nordlys/src/nordlys/build/pkg (1102 kB)
+zig: warning: argument unused during compilation: '-nostdinc++' [-Wunused-command-line-argument]
+zig: warning: argument unused during compilation: '-nostdinc++' [-Wunused-command-line-argument]
+  imports COREDLL.dll         39
+  imports Qt5Core.dll         26
+  imports Qt5Gui.dll          11
+  imports Qt5Quick.dll         7
+  ok CarPlayExample.exe (876 kB)
+package folder /home/runner/work/Nordlys/Nordlys/src/build/pkg (949 kB)
+zig: warning: argument unused during compilation: '-nostdinc++' [-Wunused-command-line-argument]
+zig: warning: argument unused during compilation: '-nostdinc++' [-Wunused-command-line-argument]
+  imports COREDLL.dll         39
+  imports Qt5Core.dll         26
+  imports Qt5Gui.dll          11
+  imports Qt5Quick.dll         7
+  ok CarPlayExample.exe (848 kB)
+package folder /home/runner/work/Nordlys/Nordlys/src/build/fake30/pkg (921 kB)

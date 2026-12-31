@@ -1,0 +1,592 @@
+ok     the page is there
+ok     tile: inside: Your iPhone is ready
+ok     tile: inside: Open CarPlay
+ok     tile: inside: Driver map
+ok     tile: inside: Your iPhone's map between the gauges
+ok     tile: inside: Map speed
+ok     tile: inside: As many pictures as your iPhone sends
+ok     tile: inside: Smoother
+ok     tile: inside: Map is drawn by
+ok     tile: inside: CarPlay has the video chip for itself
+ok     tile: inside: Processor
+ok     the tile asks for no picture
+ok     Open CarPlay: full view is asked for
+ok     the map is asked for with 60
+ok     tile, map: inside: Your iPhone is ready
+ok     tile, map: inside: Open CarPlay
+ok     tile, map: inside: Driver map
+ok     tile, map: inside: It is on your driver display
+ok     tile, map: inside: Map speed
+ok     tile, map: inside: As many pictures as your iPhone sends
+ok     tile, map: inside: Smoother
+ok     tile, map: inside: Map is drawn by
+ok     tile, map: inside: CarPlay has the video chip for itself
+ok     tile, map: inside: Processor
+ok     and turned off
+ok     30 instead
+ok     the chip
+ok     the processor
+ok     tile, too slow: inside: Your iPhone is ready
+ok     tile, too slow: inside: Open CarPlay
+ok     tile, too slow: inside: Driver map
+ok     tile, too slow: inside: Off: CarPlay fell behind. Unplug your iPhone to try again
+ok     tile, too slow: inside: Map speed
+ok     tile, too slow: inside: 30 a second, less work for the head unit
+ok     tile, too slow: inside: Smooth
+ok     tile, too slow: inside: Map is drawn by
+ok     tile, too slow: inside: Smoother, and CarPlay shares the chip with it
+ok     tile, too slow: inside: Video chip
+ok     it gave up: a tap tries again
+ok     full view: the picture is asked for
+ok     over CarPlay there is nothing of ours
+ok     a finger is passed on
+ok     home again: no picture
+ok     full, car -3, live -5: inside: Nordlys
+ok     full, car -3, live -5: inside: Another CarPlay app is running. Close it first.
+ok     full, car -3, live -5: inside: Try again
+ok     full, car -3, live -5: inside: Driver map
+ok     full, car -3, live -5: inside: Not in this car: its programs are not known
+ok     full, car -3, live -5: inside: Map speed
+ok     full, car -3, live -5: inside: 30 a second, less work for the head unit
+ok     full, car -3, live -5: inside: Smooth
+ok     full, car -3, live -5: inside: Map is drawn by
+ok     full, car -3, live -5: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -3, live -5: inside: Video chip
+ok     full, car -3, live -5: inside: Pinch to zoom
+ok     full, car -3, live -5: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -3, live -1: inside: Nordlys
+ok     full, car -3, live -1: inside: Another CarPlay app is running. Close it first.
+ok     full, car -3, live -1: inside: Try again
+ok     full, car -3, live -1: inside: Driver map
+ok     full, car -3, live -1: inside: Not in this car: its programs are not known
+ok     full, car -3, live -1: inside: Map speed
+ok     full, car -3, live -1: inside: 30 a second, less work for the head unit
+ok     full, car -3, live -1: inside: Smooth
+ok     full, car -3, live -1: inside: Map is drawn by
+ok     full, car -3, live -1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -3, live -1: inside: Video chip
+ok     full, car -3, live -1: inside: Pinch to zoom
+ok     full, car -3, live -1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -3, live 0: inside: Nordlys
+ok     full, car -3, live 0: inside: Another CarPlay app is running. Close it first.
+ok     full, car -3, live 0: inside: Open CarPlay
+ok     full, car -3, live 0: inside: Driver map
+ok     full, car -3, live 0: inside: Not in this car: its programs are not known
+ok     full, car -3, live 0: inside: Map speed
+ok     full, car -3, live 0: inside: 30 a second, less work for the head unit
+ok     full, car -3, live 0: inside: Smooth
+ok     full, car -3, live 0: inside: Map is drawn by
+ok     full, car -3, live 0: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -3, live 0: inside: Video chip
+ok     full, car -3, live 0: inside: Pinch to zoom
+ok     full, car -3, live 0: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -3, live 1: inside: Nordlys
+ok     full, car -3, live 1: inside: Another CarPlay app is running. Close it first.
+ok     full, car -3, live 1: inside: Open CarPlay
+ok     full, car -3, live 1: inside: Driver map
+ok     full, car -3, live 1: inside: Not in this car: its programs are not known
+ok     full, car -3, live 1: inside: Map speed
+ok     full, car -3, live 1: inside: 30 a second, less work for the head unit
+ok     full, car -3, live 1: inside: Smooth
+ok     full, car -3, live 1: inside: Map is drawn by
+ok     full, car -3, live 1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -3, live 1: inside: Video chip
+ok     full, car -3, live 1: inside: Pinch to zoom
+ok     full, car -3, live 1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -3, live 3: inside: Nordlys
+ok     full, car -3, live 3: inside: Another CarPlay app is running. Close it first.
+ok     full, car -3, live 3: inside: Open CarPlay
+ok     full, car -3, live 3: inside: Driver map
+ok     full, car -3, live 3: inside: Not in this car: its programs are not known
+ok     full, car -3, live 3: inside: Map speed
+ok     full, car -3, live 3: inside: 30 a second, less work for the head unit
+ok     full, car -3, live 3: inside: Smooth
+ok     full, car -3, live 3: inside: Map is drawn by
+ok     full, car -3, live 3: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -3, live 3: inside: Video chip
+ok     full, car -3, live 3: inside: Pinch to zoom
+ok     full, car -3, live 3: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -2, live -5: inside: Nordlys
+ok     full, car -2, live -5: inside: This car has a CarPlay program that Nordlys does not know. Nothing was changed. Its number: DEADBEEF
+ok     full, car -2, live -5: inside: Try again
+ok     full, car -2, live -5: inside: Driver map
+ok     full, car -2, live -5: inside: Not in this car: its programs are not known
+ok     full, car -2, live -5: inside: Map speed
+ok     full, car -2, live -5: inside: 30 a second, less work for the head unit
+ok     full, car -2, live -5: inside: Smooth
+ok     full, car -2, live -5: inside: Map is drawn by
+ok     full, car -2, live -5: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -2, live -5: inside: Video chip
+ok     full, car -2, live -5: inside: Pinch to zoom
+ok     full, car -2, live -5: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -2, live -1: inside: Nordlys
+ok     full, car -2, live -1: inside: This car has a CarPlay program that Nordlys does not know. Nothing was changed. Its number: DEADBEEF
+ok     full, car -2, live -1: inside: Try again
+ok     full, car -2, live -1: inside: Driver map
+ok     full, car -2, live -1: inside: Not in this car: its programs are not known
+ok     full, car -2, live -1: inside: Map speed
+ok     full, car -2, live -1: inside: 30 a second, less work for the head unit
+ok     full, car -2, live -1: inside: Smooth
+ok     full, car -2, live -1: inside: Map is drawn by
+ok     full, car -2, live -1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -2, live -1: inside: Video chip
+ok     full, car -2, live -1: inside: Pinch to zoom
+ok     full, car -2, live -1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -2, live 0: inside: Nordlys
+ok     full, car -2, live 0: inside: This car has a CarPlay program that Nordlys does not know. Nothing was changed. Its number: DEADBEEF
+ok     full, car -2, live 0: inside: Open CarPlay
+ok     full, car -2, live 0: inside: Driver map
+ok     full, car -2, live 0: inside: Not in this car: its programs are not known
+ok     full, car -2, live 0: inside: Map speed
+ok     full, car -2, live 0: inside: 30 a second, less work for the head unit
+ok     full, car -2, live 0: inside: Smooth
+ok     full, car -2, live 0: inside: Map is drawn by
+ok     full, car -2, live 0: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -2, live 0: inside: Video chip
+ok     full, car -2, live 0: inside: Pinch to zoom
+ok     full, car -2, live 0: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -2, live 1: inside: Nordlys
+ok     full, car -2, live 1: inside: This car has a CarPlay program that Nordlys does not know. Nothing was changed. Its number: DEADBEEF
+ok     full, car -2, live 1: inside: Open CarPlay
+ok     full, car -2, live 1: inside: Driver map
+ok     full, car -2, live 1: inside: Not in this car: its programs are not known
+ok     full, car -2, live 1: inside: Map speed
+ok     full, car -2, live 1: inside: 30 a second, less work for the head unit
+ok     full, car -2, live 1: inside: Smooth
+ok     full, car -2, live 1: inside: Map is drawn by
+ok     full, car -2, live 1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -2, live 1: inside: Video chip
+ok     full, car -2, live 1: inside: Pinch to zoom
+ok     full, car -2, live 1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -2, live 3: inside: Nordlys
+ok     full, car -2, live 3: inside: This car has a CarPlay program that Nordlys does not know. Nothing was changed. Its number: DEADBEEF
+ok     full, car -2, live 3: inside: Open CarPlay
+ok     full, car -2, live 3: inside: Driver map
+ok     full, car -2, live 3: inside: Not in this car: its programs are not known
+ok     full, car -2, live 3: inside: Map speed
+ok     full, car -2, live 3: inside: 30 a second, less work for the head unit
+ok     full, car -2, live 3: inside: Smooth
+ok     full, car -2, live 3: inside: Map is drawn by
+ok     full, car -2, live 3: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -2, live 3: inside: Video chip
+ok     full, car -2, live 3: inside: Pinch to zoom
+ok     full, car -2, live 3: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -1, live -5: inside: Nordlys
+ok     full, car -1, live -5: inside: The car's CarPlay cannot be reached. Restart your head unit.
+ok     full, car -1, live -5: inside: Try again
+ok     full, car -1, live -5: inside: Driver map
+ok     full, car -1, live -5: inside: Your iPhone's map between the gauges
+ok     full, car -1, live -5: inside: Map speed
+ok     full, car -1, live -5: inside: 30 a second, less work for the head unit
+ok     full, car -1, live -5: inside: Smooth
+ok     full, car -1, live -5: inside: Map is drawn by
+ok     full, car -1, live -5: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -1, live -5: inside: Video chip
+ok     full, car -1, live -5: inside: Pinch to zoom
+ok     full, car -1, live -5: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -1, live -1: inside: Nordlys
+ok     full, car -1, live -1: inside: The car's CarPlay cannot be reached. Restart your head unit.
+ok     full, car -1, live -1: inside: Try again
+ok     full, car -1, live -1: inside: Driver map
+ok     full, car -1, live -1: inside: Your iPhone's map between the gauges
+ok     full, car -1, live -1: inside: Map speed
+ok     full, car -1, live -1: inside: 30 a second, less work for the head unit
+ok     full, car -1, live -1: inside: Smooth
+ok     full, car -1, live -1: inside: Map is drawn by
+ok     full, car -1, live -1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -1, live -1: inside: Video chip
+ok     full, car -1, live -1: inside: Pinch to zoom
+ok     full, car -1, live -1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -1, live 0: inside: Nordlys
+ok     full, car -1, live 0: inside: The car's CarPlay cannot be reached. Restart your head unit.
+ok     full, car -1, live 0: inside: Open CarPlay
+ok     full, car -1, live 0: inside: Driver map
+ok     full, car -1, live 0: inside: Your iPhone's map between the gauges
+ok     full, car -1, live 0: inside: Map speed
+ok     full, car -1, live 0: inside: 30 a second, less work for the head unit
+ok     full, car -1, live 0: inside: Smooth
+ok     full, car -1, live 0: inside: Map is drawn by
+ok     full, car -1, live 0: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -1, live 0: inside: Video chip
+ok     full, car -1, live 0: inside: Pinch to zoom
+ok     full, car -1, live 0: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -1, live 1: inside: Nordlys
+ok     full, car -1, live 1: inside: The car's CarPlay cannot be reached. Restart your head unit.
+ok     full, car -1, live 1: inside: Open CarPlay
+ok     full, car -1, live 1: inside: Driver map
+ok     full, car -1, live 1: inside: Your iPhone's map between the gauges
+ok     full, car -1, live 1: inside: Map speed
+ok     full, car -1, live 1: inside: 30 a second, less work for the head unit
+ok     full, car -1, live 1: inside: Smooth
+ok     full, car -1, live 1: inside: Map is drawn by
+ok     full, car -1, live 1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -1, live 1: inside: Video chip
+ok     full, car -1, live 1: inside: Pinch to zoom
+ok     full, car -1, live 1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car -1, live 3: inside: Nordlys
+ok     full, car -1, live 3: inside: The car's CarPlay cannot be reached. Restart your head unit.
+ok     full, car -1, live 3: inside: Open CarPlay
+ok     full, car -1, live 3: inside: Driver map
+ok     full, car -1, live 3: inside: Your iPhone's map between the gauges
+ok     full, car -1, live 3: inside: Map speed
+ok     full, car -1, live 3: inside: 30 a second, less work for the head unit
+ok     full, car -1, live 3: inside: Smooth
+ok     full, car -1, live 3: inside: Map is drawn by
+ok     full, car -1, live 3: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car -1, live 3: inside: Video chip
+ok     full, car -1, live 3: inside: Pinch to zoom
+ok     full, car -1, live 3: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 0, live -5: inside: Nordlys
+ok     full, car 0, live -5: inside: Looking for the car's CarPlay
+ok     full, car 0, live -5: inside: Try again
+ok     full, car 0, live -5: inside: Driver map
+ok     full, car 0, live -5: inside: Your iPhone's map between the gauges
+ok     full, car 0, live -5: inside: Map speed
+ok     full, car 0, live -5: inside: 30 a second, less work for the head unit
+ok     full, car 0, live -5: inside: Smooth
+ok     full, car 0, live -5: inside: Map is drawn by
+ok     full, car 0, live -5: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 0, live -5: inside: Video chip
+ok     full, car 0, live -5: inside: Pinch to zoom
+ok     full, car 0, live -5: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 0, live -1: inside: Nordlys
+ok     full, car 0, live -1: inside: Looking for the car's CarPlay
+ok     full, car 0, live -1: inside: Try again
+ok     full, car 0, live -1: inside: Driver map
+ok     full, car 0, live -1: inside: Your iPhone's map between the gauges
+ok     full, car 0, live -1: inside: Map speed
+ok     full, car 0, live -1: inside: 30 a second, less work for the head unit
+ok     full, car 0, live -1: inside: Smooth
+ok     full, car 0, live -1: inside: Map is drawn by
+ok     full, car 0, live -1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 0, live -1: inside: Video chip
+ok     full, car 0, live -1: inside: Pinch to zoom
+ok     full, car 0, live -1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 0, live 0: inside: Nordlys
+ok     full, car 0, live 0: inside: Looking for the car's CarPlay
+ok     full, car 0, live 0: inside: Open CarPlay
+ok     full, car 0, live 0: inside: Driver map
+ok     full, car 0, live 0: inside: Your iPhone's map between the gauges
+ok     full, car 0, live 0: inside: Map speed
+ok     full, car 0, live 0: inside: 30 a second, less work for the head unit
+ok     full, car 0, live 0: inside: Smooth
+ok     full, car 0, live 0: inside: Map is drawn by
+ok     full, car 0, live 0: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 0, live 0: inside: Video chip
+ok     full, car 0, live 0: inside: Pinch to zoom
+ok     full, car 0, live 0: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 0, live 1: inside: Nordlys
+ok     full, car 0, live 1: inside: Looking for the car's CarPlay
+ok     full, car 0, live 1: inside: Open CarPlay
+ok     full, car 0, live 1: inside: Driver map
+ok     full, car 0, live 1: inside: Your iPhone's map between the gauges
+ok     full, car 0, live 1: inside: Map speed
+ok     full, car 0, live 1: inside: 30 a second, less work for the head unit
+ok     full, car 0, live 1: inside: Smooth
+ok     full, car 0, live 1: inside: Map is drawn by
+ok     full, car 0, live 1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 0, live 1: inside: Video chip
+ok     full, car 0, live 1: inside: Pinch to zoom
+ok     full, car 0, live 1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 0, live 3: inside: Nordlys
+ok     full, car 0, live 3: inside: Looking for the car's CarPlay
+ok     full, car 0, live 3: inside: Open CarPlay
+ok     full, car 0, live 3: inside: Driver map
+ok     full, car 0, live 3: inside: Your iPhone's map between the gauges
+ok     full, car 0, live 3: inside: Map speed
+ok     full, car 0, live 3: inside: 30 a second, less work for the head unit
+ok     full, car 0, live 3: inside: Smooth
+ok     full, car 0, live 3: inside: Map is drawn by
+ok     full, car 0, live 3: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 0, live 3: inside: Video chip
+ok     full, car 0, live 3: inside: Pinch to zoom
+ok     full, car 0, live 3: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 1, live -5: inside: Nordlys
+ok     full, car 1, live -5: inside: Your iPhone did not come back. Unplug it, and connect it again.
+ok     full, car 1, live -5: inside: Try again
+ok     full, car 1, live -5: inside: Driver map
+ok     full, car 1, live -5: inside: Your iPhone's map between the gauges
+ok     full, car 1, live -5: inside: Map speed
+ok     full, car 1, live -5: inside: 30 a second, less work for the head unit
+ok     full, car 1, live -5: inside: Smooth
+ok     full, car 1, live -5: inside: Map is drawn by
+ok     full, car 1, live -5: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 1, live -5: inside: Video chip
+ok     full, car 1, live -5: inside: Pinch to zoom
+ok     full, car 1, live -5: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 1, live -1: inside: Nordlys
+ok     full, car 1, live -1: inside: Connect your iPhone with the cable
+ok     full, car 1, live -1: inside: Try again
+ok     full, car 1, live -1: inside: Driver map
+ok     full, car 1, live -1: inside: Your iPhone's map between the gauges
+ok     full, car 1, live -1: inside: Map speed
+ok     full, car 1, live -1: inside: 30 a second, less work for the head unit
+ok     full, car 1, live -1: inside: Smooth
+ok     full, car 1, live -1: inside: Map is drawn by
+ok     full, car 1, live -1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 1, live -1: inside: Video chip
+ok     full, car 1, live -1: inside: Pinch to zoom
+ok     full, car 1, live -1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 1, live 0: inside: Nordlys
+ok     full, car 1, live 0: inside: Connect your iPhone with the cable
+ok     full, car 1, live 0: inside: Open CarPlay
+ok     full, car 1, live 0: inside: Driver map
+ok     full, car 1, live 0: inside: Your iPhone's map between the gauges
+ok     full, car 1, live 0: inside: Map speed
+ok     full, car 1, live 0: inside: 30 a second, less work for the head unit
+ok     full, car 1, live 0: inside: Smooth
+ok     full, car 1, live 0: inside: Map is drawn by
+ok     full, car 1, live 0: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 1, live 0: inside: Video chip
+ok     full, car 1, live 0: inside: Pinch to zoom
+ok     full, car 1, live 0: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 1, live 1: inside: Nordlys
+ok     full, car 1, live 1: inside: Connect your iPhone with the cable
+ok     full, car 1, live 1: inside: Open CarPlay
+ok     full, car 1, live 1: inside: Driver map
+ok     full, car 1, live 1: inside: Your iPhone's map between the gauges
+ok     full, car 1, live 1: inside: Map speed
+ok     full, car 1, live 1: inside: 30 a second, less work for the head unit
+ok     full, car 1, live 1: inside: Smooth
+ok     full, car 1, live 1: inside: Map is drawn by
+ok     full, car 1, live 1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 1, live 1: inside: Video chip
+ok     full, car 1, live 1: inside: Pinch to zoom
+ok     full, car 1, live 1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 1, live 3: inside: Nordlys
+ok     full, car 1, live 3: inside: Your iPhone connects again. This takes about 10 seconds.
+ok     full, car 1, live 3: inside: Open CarPlay
+ok     full, car 1, live 3: inside: Driver map
+ok     full, car 1, live 3: inside: Your iPhone's map between the gauges
+ok     full, car 1, live 3: inside: Map speed
+ok     full, car 1, live 3: inside: 30 a second, less work for the head unit
+ok     full, car 1, live 3: inside: Smooth
+ok     full, car 1, live 3: inside: Map is drawn by
+ok     full, car 1, live 3: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 1, live 3: inside: Video chip
+ok     full, car 1, live 3: inside: Pinch to zoom
+ok     full, car 1, live 3: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 2, live -5: inside: Nordlys
+ok     full, car 2, live -5: inside: Your iPhone did not come back. Unplug it, and connect it again.
+ok     full, car 2, live -5: inside: Try again
+ok     full, car 2, live -5: inside: Driver map
+ok     full, car 2, live -5: inside: Your iPhone's map between the gauges
+ok     full, car 2, live -5: inside: Map speed
+ok     full, car 2, live -5: inside: 30 a second, less work for the head unit
+ok     full, car 2, live -5: inside: Smooth
+ok     full, car 2, live -5: inside: Map is drawn by
+ok     full, car 2, live -5: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 2, live -5: inside: Video chip
+ok     full, car 2, live -5: inside: Pinch to zoom
+ok     full, car 2, live -5: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 2, live -1: inside: Nordlys
+ok     full, car 2, live -1: inside: CarPlay did not open. Tap to try again. (-1)
+ok     full, car 2, live -1: inside: Try again
+ok     full, car 2, live -1: inside: Driver map
+ok     full, car 2, live -1: inside: Your iPhone's map between the gauges
+ok     full, car 2, live -1: inside: Map speed
+ok     full, car 2, live -1: inside: 30 a second, less work for the head unit
+ok     full, car 2, live -1: inside: Smooth
+ok     full, car 2, live -1: inside: Map is drawn by
+ok     full, car 2, live -1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 2, live -1: inside: Video chip
+ok     full, car 2, live -1: inside: Pinch to zoom
+ok     full, car 2, live -1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 2, live 0: inside: Nordlys
+ok     full, car 2, live 0: inside: Your iPhone is ready
+ok     full, car 2, live 0: inside: Open CarPlay
+ok     full, car 2, live 0: inside: Driver map
+ok     full, car 2, live 0: inside: Your iPhone's map between the gauges
+ok     full, car 2, live 0: inside: Map speed
+ok     full, car 2, live 0: inside: 30 a second, less work for the head unit
+ok     full, car 2, live 0: inside: Smooth
+ok     full, car 2, live 0: inside: Map is drawn by
+ok     full, car 2, live 0: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 2, live 0: inside: Video chip
+ok     full, car 2, live 0: inside: Pinch to zoom
+ok     full, car 2, live 0: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 2, live 1: inside: Nordlys
+ok     full, car 2, live 1: inside: Opening CarPlay
+ok     full, car 2, live 1: inside: Open CarPlay
+ok     full, car 2, live 1: inside: Driver map
+ok     full, car 2, live 1: inside: Your iPhone's map between the gauges
+ok     full, car 2, live 1: inside: Map speed
+ok     full, car 2, live 1: inside: 30 a second, less work for the head unit
+ok     full, car 2, live 1: inside: Smooth
+ok     full, car 2, live 1: inside: Map is drawn by
+ok     full, car 2, live 1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 2, live 1: inside: Video chip
+ok     full, car 2, live 1: inside: Pinch to zoom
+ok     full, car 2, live 1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, car 2, live 3: inside: Nordlys
+ok     full, car 2, live 3: inside: Your iPhone connects again. This takes about 10 seconds.
+ok     full, car 2, live 3: inside: Open CarPlay
+ok     full, car 2, live 3: inside: Driver map
+ok     full, car 2, live 3: inside: Your iPhone's map between the gauges
+ok     full, car 2, live 3: inside: Map speed
+ok     full, car 2, live 3: inside: 30 a second, less work for the head unit
+ok     full, car 2, live 3: inside: Smooth
+ok     full, car 2, live 3: inside: Map is drawn by
+ok     full, car 2, live 3: inside: Smoother, and CarPlay shares the chip with it
+ok     full, car 2, live 3: inside: Video chip
+ok     full, car 2, live 3: inside: Pinch to zoom
+ok     full, car 2, live 3: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     an unknown CarPlay program: its number is said, and nothing can be turned on
+ok     a tap does nothing
+ok     tile, unknown: inside: This car has a CarPlay program that Nordlys does not know. Nothing was changed. Its number: DEADBEEF
+ok     tile, unknown: inside: Open CarPlay
+ok     tile, unknown: inside: Driver map
+ok     tile, unknown: inside: Not in this car: its programs are not known
+ok     tile, unknown: inside: Map speed
+ok     tile, unknown: inside: 30 a second, less work for the head unit
+ok     tile, unknown: inside: Smooth
+ok     tile, unknown: inside: Map is drawn by
+ok     tile, unknown: inside: Smoother, and CarPlay shares the chip with it
+ok     tile, unknown: inside: Video chip
+ok     full, map -5: inside: Nordlys
+ok     full, map -5: inside: Your iPhone is ready
+ok     full, map -5: inside: Open CarPlay
+ok     full, map -5: inside: Driver map
+ok     full, map -5: inside: Off: CarPlay fell behind. Unplug your iPhone to try again
+ok     full, map -5: inside: Map speed
+ok     full, map -5: inside: As many pictures as your iPhone sends
+ok     full, map -5: inside: Smoother
+ok     full, map -5: inside: Map is drawn by
+ok     full, map -5: inside: Smoother, and CarPlay shares the chip with it
+ok     full, map -5: inside: Video chip
+ok     full, map -5: inside: Pinch to zoom
+ok     full, map -5: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, map -4: inside: Nordlys
+ok     full, map -4: inside: Your iPhone is ready
+ok     full, map -4: inside: Open CarPlay
+ok     full, map -4: inside: Driver map
+ok     full, map -4: inside: The map cannot be decoded here
+ok     full, map -4: inside: Map speed
+ok     full, map -4: inside: As many pictures as your iPhone sends
+ok     full, map -4: inside: Smoother
+ok     full, map -4: inside: Map is drawn by
+ok     full, map -4: inside: Smoother, and CarPlay shares the chip with it
+ok     full, map -4: inside: Video chip
+ok     full, map -4: inside: Pinch to zoom
+ok     full, map -4: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, map -3: inside: Nordlys
+ok     full, map -3: inside: Your iPhone is ready
+ok     full, map -3: inside: Open CarPlay
+ok     full, map -3: inside: Driver map
+ok     full, map -3: inside: Not in this car: its programs are not known
+ok     full, map -3: inside: Map speed
+ok     full, map -3: inside: As many pictures as your iPhone sends
+ok     full, map -3: inside: Smoother
+ok     full, map -3: inside: Map is drawn by
+ok     full, map -3: inside: Smoother, and CarPlay shares the chip with it
+ok     full, map -3: inside: Video chip
+ok     full, map -3: inside: Pinch to zoom
+ok     full, map -3: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, map -2: inside: Nordlys
+ok     full, map -2: inside: Your iPhone is ready
+ok     full, map -2: inside: Open CarPlay
+ok     full, map -2: inside: Driver map
+ok     full, map -2: inside: The car's CarPlay cannot be reached
+ok     full, map -2: inside: Map speed
+ok     full, map -2: inside: As many pictures as your iPhone sends
+ok     full, map -2: inside: Smoother
+ok     full, map -2: inside: Map is drawn by
+ok     full, map -2: inside: Smoother, and CarPlay shares the chip with it
+ok     full, map -2: inside: Video chip
+ok     full, map -2: inside: Pinch to zoom
+ok     full, map -2: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, map -1: inside: Nordlys
+ok     full, map -1: inside: Your iPhone is ready
+ok     full, map -1: inside: Open CarPlay
+ok     full, map -1: inside: Driver map
+ok     full, map -1: inside: It did not go well. Tap to try again
+ok     full, map -1: inside: Map speed
+ok     full, map -1: inside: As many pictures as your iPhone sends
+ok     full, map -1: inside: Smoother
+ok     full, map -1: inside: Map is drawn by
+ok     full, map -1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, map -1: inside: Video chip
+ok     full, map -1: inside: Pinch to zoom
+ok     full, map -1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, map 0: inside: Nordlys
+ok     full, map 0: inside: Your iPhone is ready
+ok     full, map 0: inside: Open CarPlay
+ok     full, map 0: inside: Driver map
+ok     full, map 0: inside: Show the car's own map between the gauges first
+ok     full, map 0: inside: Map speed
+ok     full, map 0: inside: As many pictures as your iPhone sends
+ok     full, map 0: inside: Smoother
+ok     full, map 0: inside: Map is drawn by
+ok     full, map 0: inside: Smoother, and CarPlay shares the chip with it
+ok     full, map 0: inside: Video chip
+ok     full, map 0: inside: Pinch to zoom
+ok     full, map 0: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, map 1: inside: Nordlys
+ok     full, map 1: inside: Your iPhone is ready
+ok     full, map 1: inside: Open CarPlay
+ok     full, map 1: inside: Driver map
+ok     full, map 1: inside: Show the car's own map between the gauges first
+ok     full, map 1: inside: Map speed
+ok     full, map 1: inside: As many pictures as your iPhone sends
+ok     full, map 1: inside: Smoother
+ok     full, map 1: inside: Map is drawn by
+ok     full, map 1: inside: Smoother, and CarPlay shares the chip with it
+ok     full, map 1: inside: Video chip
+ok     full, map 1: inside: Pinch to zoom
+ok     full, map 1: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, map 2: inside: Nordlys
+ok     full, map 2: inside: Your iPhone is ready
+ok     full, map 2: inside: Open CarPlay
+ok     full, map 2: inside: Driver map
+ok     full, map 2: inside: Unplug your iPhone once, and connect it again
+ok     full, map 2: inside: Map speed
+ok     full, map 2: inside: As many pictures as your iPhone sends
+ok     full, map 2: inside: Smoother
+ok     full, map 2: inside: Map is drawn by
+ok     full, map 2: inside: Smoother, and CarPlay shares the chip with it
+ok     full, map 2: inside: Video chip
+ok     full, map 2: inside: Pinch to zoom
+ok     full, map 2: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, map 3: inside: Nordlys
+ok     full, map 3: inside: Your iPhone is ready
+ok     full, map 3: inside: Open CarPlay
+ok     full, map 3: inside: Driver map
+ok     full, map 3: inside: Show the car's own map between the gauges first
+ok     full, map 3: inside: Map speed
+ok     full, map 3: inside: As many pictures as your iPhone sends
+ok     full, map 3: inside: Smoother
+ok     full, map 3: inside: Map is drawn by
+ok     full, map 3: inside: Smoother, and CarPlay shares the chip with it
+ok     full, map 3: inside: Video chip
+ok     full, map 3: inside: Pinch to zoom
+ok     full, map 3: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, map 4: inside: Nordlys
+ok     full, map 4: inside: Your iPhone is ready
+ok     full, map 4: inside: Open CarPlay
+ok     full, map 4: inside: Driver map
+ok     full, map 4: inside: This iPhone sends no map
+ok     full, map 4: inside: Map speed
+ok     full, map 4: inside: As many pictures as your iPhone sends
+ok     full, map 4: inside: Smoother
+ok     full, map 4: inside: Map is drawn by
+ok     full, map 4: inside: Smoother, and CarPlay shares the chip with it
+ok     full, map 4: inside: Video chip
+ok     full, map 4: inside: Pinch to zoom
+ok     full, map 4: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     full, map 5: inside: Nordlys
+ok     full, map 5: inside: Your iPhone is ready
+ok     full, map 5: inside: Open CarPlay
+ok     full, map 5: inside: Driver map
+ok     full, map 5: inside: It is on your driver display
+ok     full, map 5: inside: Map speed
+ok     full, map 5: inside: As many pictures as your iPhone sends
+ok     full, map 5: inside: Smoother
+ok     full, map 5: inside: Map is drawn by
+ok     full, map 5: inside: Smoother, and CarPlay shares the chip with it
+ok     full, map 5: inside: Video chip
+ok     full, map 5: inside: Pinch to zoom
+ok     full, map 5: inside: Two fingers in Apple Maps. Needs iOS 26
+ok     two fingers
+ok     one
+ok     no word against it from Qt
+0 failed

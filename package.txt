@@ -1,0 +1,3 @@
+updated Nordlys 0.4.0 (0x000000ED, 586 kB)
+note: "summary" is longer than 199 bytes and is cut on the screen
+once pushed, users add it in the Store as:  mortymortmort/Nordlys@ihu32
