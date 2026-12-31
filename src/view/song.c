@@ -149,6 +149,10 @@ static int settled(const song *s, const song *shown, u32 now)
 /* DiPO.exe empties a song's place in the middle of it: when its picture does not come over whole (NotifyFileTransferGetSize, 2C074, and GetData, 2C450), or a state cannot be read (2AFF0). And its note that the sound is CarPlay's goes
  * with each change of the source (2DF58). In a car the line was gone after some minutes, 29 December 2026. So the last song stays while the iPhone plays, until another one is there, and a little longer if it does not */
 enum { KEPT_MS = 8000 };
+/* After each new connection DiPO.exe passes over the first song that it is told ("notifyTrackInfo skip", 2B2A8: a byte at 28 that initialize() sets, 29C7C), and when the last iPhone went it emptied the place (29DF4). An iPhone that is connected in the
+ * middle of a song may tell it once only, and then nothing was there until the next one: the line was gone, now and then. That the iPhone plays is told in any case. So then the song from before stays, if it is not long ago, without a time, as nobody
+ * knows where it is; or only the word that there is music */
+enum { COMES_MS = 2000, BACK_MS = 600000, LATE_MS = 10000 };      /* so long the car may take to have it; so long the iPhone may have been away; a name that comes later than this is that of the next song */
 /* What was learned about songs is kept in the car, in a file of this app, and nowhere else: names of songs do not go into the logs. Written on a thread of its own, seldom, and whole: a new file, which then takes the place of the old one */
 #define SONGS L"songs"
 enum { SAVE_MS = 300000 };
@@ -226,7 +230,10 @@ void song_look(u32 now, int phone)                     /* on the thread of carpl
   if (phone && (note || look_is(LOOK_PLAYER) || look_is(LOOK_RATE) || look_is(LOOK_TRIP))) letters_there();
   player_looks(look_is(LOOK_ACCENT), look_is(LOOK_LINE)); player_brief(look_is(LOOK_BRIEF));
   player_shows(look_is(LOOK_BAR), look_is(LOOK_NEXT), phone && look_is(LOOK_RATE) ? map_now : -1); player_note(note);
-  if (!look_is(LOOK_PLAYER) || !phone) { player_song(0, now); was = kept = 0; return; }
+  static song before; static u32 gone_at, silent_since, stands_since; static int has_before, silent, stands;      /* stands: one stands in for the song that the car has not */
+  if (!phone && kept) { before = last; gone_at = now; has_before = 1; }
+  if (!phone && has_before && now - gone_at >= BACK_MS) has_before = 0;
+  if (!look_is(LOOK_PLAYER) || !phone) { player_song(0, now); was = kept = silent = stands = 0; return; }
   player_pops(look_is(LOOK_POPS));
   int is = read_song(&s, &plays);
   if (is && !settled(&s, kept ? &last : 0, now)) { if (!kept) return; s = last; s.plays = plays; held = 0; }      /* what was there stays until then */
@@ -235,6 +242,24 @@ void song_look(u32 now, int phone)                     /* on the thread of carpl
     if (!held || plays) lost_at = now;
     if (!held) { held = 1; LOG("[song] its place is empty, and the iPhone %s: the last one stays", plays ? "plays" : "does not play"); }
     if (now - lost_at < KEPT_MS) { s = last; s.plays = plays; is = 1; } else kept = 0;
+  }
+  if (is) {
+    if (stands && now - stands_since < LATE_MS) player_song(0, now);      /* no new song, but the name of this one: so nobody knows when it began */
+    stands = silent = has_before = 0;
+  } else if (!plays) {
+    if (stands && now - lost_at < KEPT_MS) return;
+    silent = stands = 0;
+  } else {
+    static const u16 MUSIC[] = { 'M', 'u', 's', 'i', 'c', 0 };
+    lost_at = now;
+    if (!silent) { silent = 1; silent_since = now; }
+    if (now - silent_since >= COMES_MS) {
+      if (!stands) { stands = 1; stands_since = now; LOG("[song] the iPhone plays, and the car has no name for it: %s", has_before ? "the song from before stands in" : "it says Music"); }
+      if (has_before) s = before; else { memset(&s, 0, sizeof s); memcpy(s.title, MUSIC, sizeof MUSIC); }
+      s.plays = 1; s.wound = 0;
+      player_song(&s, now);
+      return;
+    }
   }
   if (is != was) LOG("[song] %s", is ? "there is one" : "there is none now");
   was = is;

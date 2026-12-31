@@ -61,9 +61,28 @@ static void car_song(int which, int how, const char *title, const char *artist, 
   w32(e + KIND, 1); text_at(e + TITLE, TEXTS + 0x400 * which, how, title); text_at(e + ARTIST, TEXTS + 0x400 * which + 0x200, how, artist);
 }
 static int says(const char *title, const char *artist) { u16 a[SONG_ROOM], b[SONG_ROOM]; return player_strip() && same(now_on.is.title, wide(a, title)) && same(now_on.is.artist, wide(b, artist)); }
+/* the cable is taken out and put in again: DiPO.exe has emptied the place, and passes over the first song that it is told */
+static void in_again(u32 *t, u32 away) { w32(STORE_AT + ENTRIES + EACH * *(u32 *)(mem + MANAGER + WHICH) + KIND, 0); w32(MANAGER + PLAYS, 0); mem[MANAGER + FROM_PHONE] = 0; for (u32 k = 0; k < away; k += 500) song_look(*t += 500, 0); }
+static void on(u32 *t, int n) { for (; n; n--) song_look(*t += 250, 1); }
+static void connected_again(void)
+{
+  u32 t = 40000000; int always = 1, gone = 1;
+  way = NOT_YET; sure = 0; memset(mem, 0, sizeof mem); car_song(1, 2, "Harbor", "The Pier", 1); on(&t, 200); check("again: a song", says("Harbor", "The Pier"));
+  for (int k = 0; k < 50; k++) {
+    in_again(&t, 1000 + 997 * k); gone &= !player_strip(); on(&t, 4); w32(MANAGER + PLAYS, 1); on(&t, 12); always &= says("Harbor", "The Pier") && !now_on.begun; on(&t, 400); always &= says("Harbor", "The Pier") && !now_on.begun;
+    if (k % 3 == 0) { car_song(1, 2, "Harbor", "The Pier", 1); on(&t, 3); always &= says("Harbor", "The Pier"); }
+  }
+  check("again: fifty times out and in, and the car is told nothing: the line is there each time, without a time", always); check("again: and none without an iPhone", gone);
+  car_song(2, 2, "Lanterns", "Kite", 1); on(&t, 3); check("again: the next song, with its time", says("Lanterns", "Kite") && now_on.begun);
+  in_again(&t, 3000); w32(MANAGER + PLAYS, 1); on(&t, 14); car_song(3, 2, "Other One", "Kite", 1); on(&t, 3); check("again: another name soon after: that one, and no wrong time", says("Other One", "Kite") && !now_on.begun);
+  in_again(&t, 700000); w32(MANAGER + PLAYS, 1); on(&t, 14); check("again: after a long time: only that there is music", says("Music", "")); on(&t, 80); car_song(4, 2, "Morning", "Kite", 1); on(&t, 3); check("again: and then the next song", says("Morning", "Kite") && now_on.begun);
+  in_again(&t, 3000); on(&t, 40); check("again: it does not play: no line", !player_strip()); w32(MANAGER + PLAYS, 1); on(&t, 12); check("again: it plays later", says("Morning", "Kite")); w32(MANAGER + PLAYS, 2); on(&t, 60); check("again: it stops for long: no line", !player_strip());
+  in_again(&t, 3000);
+}
 static void in_the_car(void)
 {
-  u32 t = 5000000; int well = 0, goes = 0;
+  connected_again();
+  u32 t = 50000000; int well = 0, goes = 0;
   for (int how = 0; how < WAYS_ALL; how++) {
     way = NOT_YET; sure = 0; memset(mem, 0, sizeof mem); song_look(t += 500, 1);
     car_song(0, how, "Blinding Lights", "The Weeknd", 1); for (int i = 0; i < 4; i++) song_look(t += 500, 1);

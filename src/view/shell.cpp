@@ -190,6 +190,7 @@ public:
     else if (what == 44) second_test();
     else if ((what >= 45 && what <= 50) || (what >= 52 && what <= 54)) { static const int LINE[] = { LOOK_BAR, LOOK_NEXT, LOOK_RATE, LOOK_BREAK, LOOK_LINE, LOOK_BRIEF, 0, LOOK_MIRROR, LOOK_FIRST, LOOK_TRIP }; look_choose(LINE[what - 45], v); choices_save(); }
     else if (what == 51) songs_forget();
+    else if (what == 55) set("saved", choices_save() ? 1 : -1);
     else if (what >= 37 && what <= 39) { sound_choose(LOOK_TONE + what - 37, v); choices_save(); }
     else if (what == 36) { look_choose(LOOK_PLACE, v); choices_save(); }
     else if (what == 33) { look_choose(LOOK_PLAYER, v); choices_save(); }

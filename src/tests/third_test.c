@@ -152,6 +152,11 @@ int main(void)
   }
   /* the scaler leaves the fourth bytes at 0, as in each car: Stormbreaker's way, the display passes over them */
   u32 *mode = &regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + MODE]; dim_quick = 1;
+#ifdef STABLE
+  enum { TRIES = 0 };                                  /* the stable version leaves the display as it is */
+#else
+  enum { TRIES = 1 };
+#endif
   for (int how = 0; how < 6; how++) {
     static const char *const HOW[] = { "it stays", "the car sets the bit with its own picture, soon", "the car sets it a minute later", "the driver refuses it", "the car has the layer in another way", "the app breaks" };
     *mode = how == 4 ? PLAIN | 0x4000 : PLAIN | AS_THE_MAP; mark_not = mark_passes = 0; bit_refused = how == 3; bit_writes = through = slow_bytes = 0; slow_ms = 12; dying = 0;
@@ -162,12 +167,13 @@ int main(void)
     if (how == 1) { *mode |= LOOKS_THROUGH; *mode ^= SECOND_ONE; }
     end = now_ms + 4000; while (now_ms < end) show_clear();
     n = 0; slow_bytes = 0; end = now_ms + 10000; while (now_ms < end) n += show_clear(); printf("      %s: %u a second, %d pictures needed the processor\n", HOW[how], n / 10, slow_bytes);
-    if (!how) { check("bytes: then not any more, and 55 a second and more are there", n / 10 >= 55 && !slow_bytes && !dim_solid_ms() && dim_passes() == SOLID_BY_DISPLAY && !(*mode & LOOKS_THROUGH) && mark_passes); }
+    if (!how && !TRIES) check("bytes: stable: the display is left as it is", !bit_writes && slow_bytes >= (int)n && dim_passes() == SOLID_BY_HAND);
+    if (!how && TRIES) { check("bytes: then not any more, and 55 a second and more are there", n / 10 >= 55 && !slow_bytes && !dim_solid_ms() && dim_passes() == SOLID_BY_DISPLAY && !(*mode & LOOKS_THROUGH) && mark_passes); }
     if (how == 1 || how == 3 || how == 4) check("bytes: set for each picture, as before", slow_bytes >= (int)n && dim_passes() == SOLID_BY_HAND);
-    if (how == 1) check("bytes: noted, so that it is not tried again", mark_not && !mark_passes);
+    if (how == 1 && TRIES) check("bytes: noted, so that it is not tried again", mark_not && !mark_passes);
     if (how == 4) check("bytes: nothing is touched", !bit_writes);
-    if (how == 2) { *mode |= LOOKS_THROUGH; *mode ^= SECOND_ONE; through = 0; show_clear(); show_clear(); int moment = through; for (int i = 0; i < 100; i++) show_clear(); check("bytes: they are back at once, seen for a refresh or two", through <= 3 && through == moment && dim_passes() == SOLID_BY_HAND && mark_not); }
-    if (how == 5) { dim_crash(); check("bytes: it breaks: the bit and the layer are the car's, at once", *mode & LOOKS_THROUGH && regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + PICTURE_1] == led.was[0] && !is_our(led.was[0], live.at) && mark_passes); dying = 0; }
+    if (how == 2 && TRIES) { *mode |= LOOKS_THROUGH; *mode ^= SECOND_ONE; through = 0; show_clear(); show_clear(); int moment = through; for (int i = 0; i < 100; i++) show_clear(); check("bytes: they are back at once, seen for a refresh or two", through <= 3 && through == moment && dim_passes() == SOLID_BY_HAND && mark_not); }
+    if (how == 5 && TRIES) { dim_crash(); check("bytes: it breaks: the bit and the layer are the car's, at once", *mode & LOOKS_THROUGH && regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + PICTURE_1] == led.was[0] && !is_our(led.was[0], live.at) && mark_passes); dying = 0; }
     int closed = dim_live_close(); check("bytes: at the end the layer is as the car had it", closed && (*mode & HOW_THROUGH) == (how == 4 ? 0x4000 : AS_THE_MAP) && (how == 5 || !mark_passes)); check("bytes: and the memory", sum(base, 2 * bytes) == was);
     if (how != 2) check("bytes: nothing was seen through", !through);
     later(200);

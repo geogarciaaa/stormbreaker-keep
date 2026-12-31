@@ -71,6 +71,7 @@ Item {
     property int stick: 0                         // the logs, view/stick.c. 0: nothing, 1: they are being saved, 2: they are on the stick, -1: there is none, -2: it did not go well
     property string report: ""                  // view/report.h, set when it is asked for
     property bool reporting: false
+    property int saved: 0                        // 1: "Save settings" has written them and read them back; -1: it could not
     property int stable: 0                       // 1: the version with only what has been seen in a car
     property int tone: 0                         // the sound of CarPlay's music, view/sound.c: 0 flat, 1 bass, 2 warm, 3 clear voice, 4 bright
     property int wide: 0                         // 0 off, 1 wide, 2 extra wide
@@ -489,6 +490,13 @@ Item {
                 Rectangle { anchors.fill: parent; color: plane.c.surface }      // calm: the lights are for the main page
                 Key { objectName: "back"; x: 36; y: 18; width: 130; height: 64; size: 28; label: "Back"; onTapped: plane.settings = false }
                 Words { x: 190; y: 30; text: "Settings"; color: plane.c.text; font.pixelSize: 34; strong: true }
+                Key {                             // each choice is kept at once. This writes all of them again, reads them back, and says so
+                    objectName: "save"
+                    x: parent.width - 36 - width; y: 18; width: 220; height: 64; size: 26
+                    label: plane.saved === 1 ? "Saved" : plane.saved === -1 ? "Not saved" : "Save settings"
+                    onTapped: { plane.saved = 0; plane.command(55, 1); savedFor.restart() }
+                    Timer { id: savedFor; interval: 3000; onTriggered: plane.saved = 0 }
+                }
                 Choice {
                     objectName: "tabs"
                     x: 36; y: 98; width: parent.width - 72; height: 64; size: 26

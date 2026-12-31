@@ -6,25 +6,40 @@
 enum { FORM = '1', ONES = 23, BYTES = 1 + ONES, PATH_ROOM = 300 };      /* FORM, and a digit for each of KEPT. Another version of it gets another first byte */
 static const int KEPT[ONES] = { LOOK_VIEW, LOOK_ARRIVAL, LOOK_COMPASS, LOOK_DOCK, LOOK_NIGHT, LOOK_MENU, LOOK_ACCENT, LOOK_PLAYER, LOOK_PLACE, LOOK_TONE, LOOK_WIDE, LOOK_EVEN, LOOK_CALLS, LOOK_POPS, LOOK_BAR, LOOK_NEXT, LOOK_RATE, LOOK_BREAK, LOOK_LINE, LOOK_BRIEF, LOOK_MIRROR, LOOK_FIRST, LOOK_TRIP };
 
-static const wchar_t *path(void) { static wchar_t is[PATH_ROOM]; if (!is[0]) wsprintfW(is, L"%s%s", g_data, CHOICES); return is; }
-void choices_save(void)                                /* on the page's thread */
+static wchar_t *path(wchar_t *to, const wchar_t *more) { wsprintfW(to, L"%s%s%s", g_data, CHOICES, more); return to; }
+static int read_file(const wchar_t *from, char is[BYTES + 1], DWORD *got)      /* 1: there is one, and it reads like ours */
 {
-  char is[BYTES] = { FORM };
+  *got = 0;
+  HANDLE h = CreateFileW(from, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+  if (h == INVALID_HANDLE_VALUE) return -1;
+  int read = ReadFile(h, is, BYTES + 1, got, 0) != 0;
+  CloseHandle(h);
+  return read && *got >= 2 && *got <= BYTES && is[0] == FORM;
+}
+/* On the page's thread. Whole into a new file, which then takes the place of the old one: if the car goes off in the middle of it, one of the two is good. And read again: 1 only if all of it is there */
+int choices_save(void)
+{
+  char is[BYTES] = { FORM }, again[BYTES + 1];
+  wchar_t to[PATH_ROOM], fresh[PATH_ROOM];
   DWORD put = 0;
   for (int i = 0; i < ONES; i++) is[1 + i] = (char)('0' + look_is(KEPT[i]));
-  HANDLE h = CreateFileW(path(), GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-  if (h == INVALID_HANDLE_VALUE) { LOGE("[choices] they cannot be written, error %u", GetLastError()); return; }
-  if (!WriteFile(h, is, BYTES, &put, 0) || put != BYTES || !FlushFileBuffers(h)) LOGE("[choices] they may be lost, error %u", GetLastError());
+  HANDLE h = CreateFileW(path(fresh, L".new"), GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+  if (h == INVALID_HANDLE_VALUE) { LOGE("[choices] they cannot be written, error %u", GetLastError()); return 0; }
+  int ok = WriteFile(h, is, BYTES, &put, 0) && put == BYTES && FlushFileBuffers(h);
   CloseHandle(h);
+  if (!ok) { LOGE("[choices] they may be lost, error %u", GetLastError()); DeleteFileW(fresh); return 0; }
+  DeleteFileW(path(to, L""));
+  if (!MoveFileW(fresh, to)) { LOGE("[choices] the new file cannot take the place of the old one, error %u", GetLastError()); return 0; }      /* it is found under its own name, too */
+  return read_file(to, again, &put) == 1 && put == BYTES && !memcmp(is, again, BYTES);
 }
 void choices_load(void)                                /* before anything else runs */
 {
   char is[BYTES + 1];
-  DWORD got = 0;
-  HANDLE h = CreateFileW(path(), GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
-  if (h == INVALID_HANDLE_VALUE) return;               /* the first start */
-  int read = ReadFile(h, is, sizeof is, &got, 0) != 0;
-  CloseHandle(h);
-  if (!read || got < 2 || got > BYTES || is[0] != FORM) { LOGE("[choices] they cannot be read, %u bytes: all is as at the first start", got); return; }
+  wchar_t from[PATH_ROOM];
+  DWORD got = 0, other = 0;
+  int read = read_file(path(from, L""), is, &got);
+  if (read != 1) { int is_new = read_file(path(from, L".new"), is, &other); if (is_new == 1) { read = 1; got = other; } }
+  if (read == -1) return;                              /* the first start */
+  if (!read) { LOGE("[choices] they cannot be read, %u bytes: all is as at the first start", got); return; }
   for (int i = 0; i < ONES && 1 + i < (int)got; i++) if (is[1 + i] != '0' + look_is(KEPT[i])) look_choose(KEPT[i], is[1 + i] - '0');      /* it refuses what is not one of the choices */
 }

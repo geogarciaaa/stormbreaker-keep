@@ -255,7 +255,7 @@ void look_choose(int what, int value);                 /* from the page */
 int look_is(int what);
 /* What was chosen is still so at the next start, see keep.c */
 void choices_load(void);                               /* choices.c: before the threads begin */
-void choices_save(void);                               /* a tap has changed one of them */
+int choices_save(void);                               /* a tap has changed one of them */
 u32 look_changes(void);                                /* counts them, so that others see that there was one */
 void look_text(char *to, int room);                    /* the address of it, for the iPhone */
 /* ---- gauge.c: decodes the iPhone's map and has it drawn. All but the first three are for the thread of carplay.c ---- */

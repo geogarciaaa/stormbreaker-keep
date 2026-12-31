@@ -77,6 +77,7 @@ int graph30_second_give(unsigned run, const unsigned char *sets, unsigned nsets,
   if (second_event) SetEvent(second_event);
   return 1;
 }
+volatile int graph30_mirrors; int graph30_first_done(unsigned number, unsigned *at) { (void)number; *at = 0; return 0; }
 int graph30_second_done(unsigned number, unsigned *at)
 {
   unsigned came = ts->stalls || ts->given < ts->lag ? 0 : ts->given - ts->lag;
