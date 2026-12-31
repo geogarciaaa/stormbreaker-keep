@@ -6,13 +6,13 @@
     {
       "id": "0x000000EC",
       "name": "Nordlys",
-      "version": "0.18.0",
-      "versionCode": 47,
+      "version": "0.19.0",
+      "versionCode": 48,
       "summary": "Test app: iPhone Maps on the driver display, kept on. Changed Stormbreaker 0.1.13. No car has run it yet. Test it while parked.",
       "author": "mazzarin, changed",
-      "url": "packages/0x000000EC-0.18.0.zip",
-      "size": 937635,
-      "sha256": "b7beb9896ceaf9ffe530057ac252da68546c42f76eb6427a11c72d0dd339006b",
+      "url": "packages/0x000000EC-0.19.0.zip",
+      "size": 945317,
+      "sha256": "847a5b4c52cddf3b881afc21376048a7a89254e75eeb34602d23a7c40edc459d",
       "ihu": [
         "3.0"
       ],
