@@ -429,10 +429,16 @@ Item {
                 Key { objectName: "reportBack"; x: 24; y: 18; width: 130; height: 64; size: 28; label: "Back"; onTapped: plane.reporting = false }
                 Key {                             // the map that is there goes up and down for 8 seconds: what the display takes, also in a parked car. Its result is in the report then
                     objectName: "test60"; visible: !plane.stable
-                    x: 170; y: 18; width: parent.width - 194; height: 64; size: 26; enabled: plane.tested !== -1
-                    label: plane.tested === -1 ? "Look at your driver map" : plane.tested > 0 ? "Your display: " + plane.tested + " a second" : plane.tested === -2 ? "Show the map first, then tap again"
+                    x: 170; y: 18; width: parent.width - 194; height: 64; size: 26; enabled: plane.tested !== -1 && plane.tested !== -5
+                    label: plane.tested === -5 ? "Open CarPlay to begin" : plane.tested === -1 ? "Look at your driver map" : plane.tested > 0 ? "Your display: " + plane.tested + " a second" : plane.tested === -2 ? "No map by the video chips. Try again"
                         : plane.tested === -3 ? "Choose Smoothest first" : plane.tested === -4 ? "It failed. Take a photo" : "Test 60 pictures a second"
-                    onTapped: plane.command(44, 1)
+                    onTapped: {                   // the chips draw the map only while CarPlay is on the screen: so back to it, and the result is on the driver display
+                        plane.command(44, 1)
+                        if (plane.mapRate < 60 || plane.car !== 2) return
+                        plane.reporting = false; plane.settings = false; plane.asked = true
+                        if (!plane.large) plane.command(1, 1)
+                        plane.command(2, 1)
+                    }
                 }
                 Words { visible: plane.stable; x: 176; y: 34; text: "Take a photo of this page"; color: plane.c.text; font.pixelSize: 28; strong: true }
                 Item {
@@ -581,7 +587,7 @@ Item {
                     Option {                      // view/direct.c, which is called Solvind: the solar wind, which makes the northern lights. Mjolnir's name for it is Odinforce
                         objectName: "direct"
                         visible: plane.direct >= 0
-                        width: parent.width; height: 80; title: "Smoother CarPlay"; sub: plane.direct === 2 ? "Your car went back to the usual way" : plane.mapRate >= 30 ? "Rests while the map is smoother" : "For scrolling"
+                        width: parent.width; height: 80; title: "Smoother CarPlay"; sub: plane.direct === 2 ? "Your car went back to the usual way" : plane.stable && plane.mapRate >= 30 ? "Rests while the map is smoother" : "Up to 60 a second"
                         on: plane.direct === 1; value: plane.direct === 2 ? "Failed" : ""; enabled: plane.calm
                         onTapped: plane.command(22, plane.direct === 1 ? 0 : 1)
                     }

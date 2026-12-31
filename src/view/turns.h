@@ -3,6 +3,7 @@
 #include "unit.h"
 enum { TURNS_MAIN, TURNS_SECOND, TURNS_VIDEOS };       /* CarPlay's own; the driver display's */
 enum { TURNS_KEPT = 16, TURNS_SETTINGS = 64, TURNS_MORE = 512 };      /* so many pictures one video may keep; bytes of one of its settings; so many bytes a picture may grow by */
+enum { TURNS_SIZES = 2 };                              /* turns.never: only as one of the two has another size, which a new connection may change */
 typedef struct { u32 w, h, eights, is_cut, cut[4], frame_bits, order, count_bits, keeps; } turns_first;      /* what the heads of the pictures depend on, of the first settings; w and h in blocks of 16 */
 typedef struct { u32 refs, edges; } turns_second;      /* and of the second */
 enum { TURNS_SHORT = -1 };

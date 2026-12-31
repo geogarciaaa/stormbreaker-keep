@@ -790,7 +790,7 @@ static void two_break(const char *what)                /* any thread; the graph 
 }
 void graph30_second_bad(void) { if (two.on) { two.alone = 1; two_break("the pictures are not decoded as they should be"); } }
 static void two_anew(void) { two.anew = two.in; FENCE(); two.proven = 0; ADD(two.run, 1); }      /* the second video has to begin with a whole picture again. What went in before does not prove anything any more */
-int graph30_second_never(void) { return two.never || two.alone; }
+int graph30_second_never(void) { return two.never == TURNS_SIZES && !two.alone ? TWO_SIZES : two.never || two.alone; }
 /* How soon does the decoder use a picture's place again when no later one needs that picture any more? Its chip decides that, and its program cannot be read here, so it is measured for the log. The driver
  * display's scaler reads the newest picture of the second video for some ms, and that one may be free as soon as the next one has come: with long-term pictures often only the newest one is kept without a gap */
 static void places_seen(u32 at, u32 number, int second)      /* before two.came counts it */

@@ -7,6 +7,7 @@
 #include "unit.h"
 #include "player.h"
 #include "known.h"
+#include "second.h"
 
 enum { STORE = 0, WHICH = 0xC, PLAYS = 0x20, FROM_PHONE = 0x2F, ENTRIES = 44, EACH = 48, ENTRIES_MOST = 5 };      /* FROM_PHONE: a byte, the car's sound is CarPlay's */
 enum { KIND = 4, TITLE = 8, ARTIST = 16, TEXT_AT = 4, IS_MUSIC = 1 };
@@ -222,7 +223,8 @@ void song_look(u32 now, int phone)                     /* on the thread of carpl
   if (now - looked < LOOK_MS) return;
   looked = now;
   songs_look(now, phone);
-  const char *note = way_note(now, phone);
+  const char *note = way_note(now, phone), *of_test = phone ? second_test_note(now) : 0;
+  if (of_test) note = of_test;
   static char says[64];
   int k = 0; for (; k < 63 && car_says[k]; k++) says[k] = car_says[k];
   says[k] = 0;

@@ -46,7 +46,13 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
-**0.17.0, the beta** (on the branches `beta` and `more-fps`. No car has run it)
+**0.18.0, the beta** (on the branches `beta` and `more-fps`. No car has run it)
+- **Smoother CarPlay works together with the driver map.** Until 0.17.0 it rested while the video chips drew the map, so the middle screen stayed at 30 or less (29 in a car). Now the map comes first, and some 20 seconds later Smoother CarPlay begins. It is off until you turn it on, in Settings, CarPlay. If the pictures pile up it goes off again. That both work together is as in Stormbreaker 0.3.1, and is not confirmed in a car.
+- **High resolution together with the driver map: a mistake is gone.** While it is turned on, CarPlay's picture has the new size for a moment and the map still the old one. Nordlys took that for a decoder that cannot do both, and gave one of them up for good. Now it waits until the iPhone has connected again. In Stormbreaker both have worked together in one car. In Nordlys this is not confirmed.
+- **Test 60 can work now.** The chips draw the map only while CarPlay is on the middle screen, and the button is on a page of Nordlys, so it always said "Show the map first". Now a tap goes back to CarPlay, the test begins by itself after some seconds, and the result is on the driver display.
+- **Show report** begins with how it went the last time that CarPlay was on the screen, and not only with what is so while you read it.
+
+**0.17.0** (in a car on 31 December 2026: the map with 31 pictures a second from the iPhone, 19 shown while a page of Nordlys was open)
 - **The song line comes back after you connect the iPhone again.** Sometimes it was gone until the next song. The car empties the name when the iPhone goes, and its own CarPlay program passes over the first song that it is told after each new connection. Now the song from before stays on the line, without a time, or the line says "Music". The next song is right again.
 - **Save settings**, at the top of Settings. Each choice was always kept at once. This writes all of them again, reads them back, and says "Saved" or "Not saved". They are also safe now if the car goes off in the middle of the writing.
 - The map speed gauge can be seen on each colour.

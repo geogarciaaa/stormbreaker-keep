@@ -1187,12 +1187,20 @@ static void direct_choose(void)
 }
 /* Each picture if it goes into the display directly and that is quick enough, else each second one: in a car the movement was three times as even with it as with the newest one, at the same 30 a second
  * (0.1.21, 28 Dec). graph30.c shows the newest one all the same if the stream does not keep enough pictures for it, and so does this run once they have piled up. */
-static int usual_way(void) { return graph30_two ? WAY_NEWEST : direct_state == DIRECT_ON ? WAY_ORDER : left_out[WAY_SECOND] ? WAY_NEWEST : WAY_SECOND; }
+static int usual_way(void) { return direct_state == DIRECT_ON ? WAY_ORDER : graph30_two ? WAY_NEWEST : left_out[WAY_SECOND] ? WAY_NEWEST : WAY_SECOND; }
+/* Together with the driver map by the chips it rested until 0.17.0, as nobody had seen the two together: so CarPlay itself stayed at 30 or less (in a car, 31 December 2026: 29 at most). Stormbreaker 0.3.1 has both, one new thing
+ * after the other: the map comes first, and once it has gone well for a while this one begins, while CarPlay is up. If the pictures pile up it goes, see watch_drawing() */
+static int direct_waits;
 static void direct_begins(void)                        /* right before the decoder is opened. Not beside another trial: one thing at a time */
 {
   int on = carplay_direct == CHOICE_ON;
   carplay_smooth = on ? SMOOTH_NOT_YET : SMOOTH_OFF; carplay_best = 0;
-  if (on && graph30_two) { LOG("[car] direct drawing rests while the video chips draw the driver display as well: nobody has seen the two together"); on = 0; carplay_smooth = SMOOTH_WAITS; }
+  direct_waits = 0;
+#ifdef STABLE
+  if (on && graph30_two) { LOG("[car] direct drawing rests while the video chips draw the driver display as well"); on = 0; carplay_smooth = SMOOTH_WAITS; }
+#else
+  if (on && graph30_two && !second_proven()) { LOG("[car] direct drawing waits until the video chips have drawn the driver display for a while"); on = 0; direct_waits = 1; carplay_smooth = SMOOTH_NOT_YET; }
+#endif
   if (on && (high.on || drawn.on)) { LOG("[car] direct drawing waits for the next time: another trial comes first"); on = 0; carplay_smooth = SMOOTH_WAITS; }
   if (on && !trial_begins(&direct)) { LOGE("[car] without a mark direct drawing does not begin"); on = 0; }
   direct_want(on);
@@ -1210,6 +1218,7 @@ static void best_second(u32 now)                       /* each time round while 
 static u32 direct_since;                               /* the pictures go there directly since then; 0: they do not */
 static void direct_goes_on(u32 now)                    /* each time round while the picture is up */
 {
+  if (direct_waits && (second_proven() || !graph30_two)) { direct_waits = 0; LOG("[car] now it is direct drawing's turn"); direct_begins(); }
   if (direct_state == DIRECT_ON) carplay_smooth = SMOOTH_ON; else if (direct_state == DIRECT_SLOW) carplay_smooth = SMOOTH_HALF;
   if (direct_state < DIRECT_ON) direct_since = 0; else if (!direct_since) direct_since = now | 1;
   if (carplay_direct == CHOICE_ON && direct_state == DIRECT_REFUSED) direct_off("the picture cannot go into the display directly");

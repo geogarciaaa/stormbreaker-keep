@@ -21,6 +21,7 @@ static unsigned test_clock(void) { return now_ms; }
 #define wsprintfW(to, ...) (*(to) = 0)
 #include "../view/keep.c"
 #include "../view/rate.c"
+int dim_passes(void) { return 2; } int dim_solid_ms(void) { return 0; }
 #include "../view/resize.c"
 
 static int checks, fails;

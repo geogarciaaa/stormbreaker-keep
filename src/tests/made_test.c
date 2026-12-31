@@ -25,6 +25,8 @@ static int marks_there;
 #include "../view/between.c"
 #undef CAP
 #undef ROWS
+#include <stdarg.h>
+volatile int map_rate = 60; int fmt(char *to, int room, const char *f, ...) { va_list a; va_start(a, f); int n = vsnprintf(to, (size_t)room, f, a); va_end(a); return n; }
 #include "../view/second.c"
 
 static int checks, fails;
@@ -69,7 +71,7 @@ void log_line(int level, const char *f, ...) { (void)level; (void)f; }
 int gauge_urgency(void) { return 252; }
 void thread_urgency(int p) { (void)p; }
 unsigned graph30_second_run(void) { return 7; }
-int graph30_second_never(void) { return 0; }
+static int never_is; int graph30_second_never(void) { return never_is; }
 void graph30_second_bad(void) {}
 void graph30_second_tell(void *e) { (void)e; }
 int graph30_second_give(unsigned run, const u8 *s, u32 ns, const u8 *p, u32 n, unsigned number) { (void)run; (void)s; (void)ns; (void)p; (void)n; (void)number; return 1; }
@@ -162,10 +164,10 @@ int main(void)
     solid_takes = 5; memset(&own, 0, sizeof own); r = drive_solid(90, 20); printf("      the fourth bytes by the processor, 5 ms: %d a second, %d ours (without: %d)\n", r.shown, r.made, plain); check("made: a see-through picture does not turn ours off", r.shown >= 50 && !r.wrong);
     solid_takes = 14; r = drive_solid(90, 20); check("made: only if that takes too long", !r.made); solid_takes = 0; is.solid = was; (void)n; (void)t0; (void)came; }
   { u32 came; unsigned stop; drive(1, 0, 0, 90, 20); between_anew(); bet_move at0 = own.at; for (stop = now_ms + 3000; now_ms < stop;) if (second_new() || second_moved()) second_draw(&came); else now_ms++;      /* parked: the iPhone sends nothing */
-    second_test(); check("test: it runs", second_tested() == TEST_RUNS); unsigned from = (unsigned)flips; for (stop = now_ms + 9500; now_ms < stop;) { second_test_tick(); if (second_new() || second_moved()) second_draw(&came); else now_ms++; }
+    is.state = SECOND_OFF; second_test(); second_test_tick(); check("test: asked for on our own page, where the chips do not draw: it waits", second_tested() == TEST_WAITS && second_test_note(now_ms)); now_ms += 20000; is.state = SECOND_RUNS; is.since = now_ms; second_test_tick(); check("test: not at once", second_tested() == TEST_WAITS); now_ms += 4500; second_test_tick(); check("test: CarPlay is there again: it runs by itself", second_tested() == TEST_RUNS); unsigned from = (unsigned)flips; for (stop = now_ms + 9500; now_ms < stop;) { second_test_tick(); if (second_new() || second_moved()) second_draw(&came); else now_ms++; }
     printf("      the display's own test, parked: %d a second\n", second_tested()); check("test: 55 and more a second in a parked car, and the map is back in its place", second_tested() >= 55 && between_none(own.at)); (void)at0; (void)from;
     unsigned drawn = sum.drawn; for (stop = now_ms + 2000; now_ms < stop;) { second_test_tick(); if (second_new() || second_moved()) second_draw(&came); else now_ms++; } check("test: then it is quiet", sum.drawn == drawn);
-    dim_quick = 0; second_test(); second_test_tick(); check("test: without Smoothest it says so", second_tested() == TEST_NOT_QUICK); dim_quick = 1; is.state = SECOND_OFF; second_test(); second_test_tick(); check("test: and without the chips", second_tested() == TEST_NO_CHIPS); }
+    check("test: its result is on the driver display", second_test_note(now_ms) != 0); now_ms += 31000; check("test: and goes", !second_test_note(now_ms)); map_rate = 30; second_test(); check("test: at 30 it says so at once", second_tested() == TEST_NOT_QUICK); map_rate = 60; dim_quick = 0; second_test(); second_test_tick(); second_test_tick(); check("test: without Smoothest it says so", second_tested() == TEST_NOT_QUICK); dim_quick = 1; is.state = SECOND_OFF; second_test(); second_test_tick(); now_ms += 91000; check("test: and without the chips, after a while", second_tested() == TEST_NO_CHIPS); }
   { /* the mirror: CarPlay's own picture between the gauges, 60 a second, while the iPhone's map goes on coming behind it */
     u32 came; tilted = 0; dim_quick = 1; memset(&own, 0, sizeof own); memset(&is, 0, sizeof is); is.proven = 1; memset(film_no, 0, sizeof film_no); newest = 0; u32 part[4] = { 48, 240, BET_W, BET_H }; second_begin(part); is.state = SECOND_RUNS; first_place = FILMS - 2; first_n = 0; mirror_on = 2;
     static u32 car[2][8]; unsigned number = 0, next = now_ms, next_car = now_ms, begun = flips, drew = 0, wrong = 0; int stalled = 0; unsigned t0 = now_ms;
@@ -190,10 +192,14 @@ int main(void)
         if (second_new() || second_moved()) { second_draw(&came); } else now_ms++;
         (void)second_tested();
       }
-      int says = second_tested(); ends += says != TEST_RUNS; if (!second_soon() || is.state != SECOND_RUNS || sends) back++; else back += between_none(own.at) || between_moves(); wrong += says > 62; if (is.state == SECOND_RUNS && !tilted && sends) wrong += broken() > 60;
+      int says = second_tested(); if (says == TEST_WAITS) { now_ms += 91000; says = second_tested(); } ends += says != TEST_RUNS && says != TEST_WAITS; if (!second_soon() || is.state != SECOND_RUNS || sends) back++; else back += between_none(own.at) || between_moves(); wrong += says > 62; if (is.state == SECOND_RUNS && !tilted && sends) wrong += broken() > 60;
     }
     has_line = 0; tilted = 0; dim_quick = 1; solid_takes = 0; printf("      %d runs with anything: %d tests ended, %d wrong, %d orders that must not be\n", tests, ends, wrong, bad_orders);
     check("test: it ends, whatever happens meanwhile, and leaves nothing wrong behind", ends == tests && !wrong && back == tests && !bad_orders); }
+  { u32 part[4] = { 48, 240, BET_W, BET_H }; const u8 *n = (const u8 *)"";      /* High resolution is turned on: for a moment the two have not the same size */
+    memset(&is, 0, sizeof is); refused = 0; second_begin(part); second_opens(); second_opened(1); never_is = TWO_SIZES; for (int i = 0; i < 1000; i++) { second_give(n, 0, n, 1, 1, now_ms); now_ms += 30; } check("sizes: half a minute with two sizes gives nothing up", !refused && second_may());
+    never_is = 0; second_opens(); second_opened(1); second_give(n, 0, n, 1, 1, now_ms); check("sizes: then both go on together", !refused && is.feeding);
+    never_is = TWO_SIZES; for (int i = 0; i < 2500; i++) { second_give(n, 0, n, 1, 1, now_ms); now_ms += 30; } check("sizes: if it stays so the processor draws the map", refused); refused = 0; never_is = 1; second_opens(); second_give(n, 0, n, 1, 1, now_ms); check("sizes: what it said of the last one does not count", !refused); second_opened(1); second_begin(part); second_give(n, 0, n, 1, 1, now_ms); check("sizes: but what it says of this one", refused); refused = 0; never_is = 0; }
   marks_there = 1; memset(&own, 0, sizeof own); check("made: what an earlier run has found does not count for ever", may_make() && own.state == 1); marks_there = 0;
   printf("%d checks, %d failed\n", checks, fails);
   return fails != 0;

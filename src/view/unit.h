@@ -171,6 +171,7 @@ enum { RESIZE_BY_BUTTON = 2 };
 void resize_turn(int which);                           /* the buttons on the page. 0: off; 1: the resize test; RESIZE_BY_BUTTON: with the iPhone's own button for the size instead of steps */
 void map_turn(int on);                                 /* that of the map test */
 extern volatile int map_keeps;                         /* "Keep driver display on": it begins with the app, and comes back by itself after a failure, see keep.h */
+extern volatile int chips_best, chips_last, chips_made, chips_solid, chips_ms;      /* resize.c: how it went the last time that they drew */
 extern volatile int map_chips;                         /* for the page: 1: the unit's video chips draw the map now */
 extern volatile int map_made;                          /* for the page: how many of map_now were our own, see between.c */
 extern volatile int map_refused;                       /* for the page: 1: the connection broke off each time that the map was offered, as with some wireless adapters: CarPlay goes on without it */

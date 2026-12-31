@@ -43,6 +43,7 @@ static int path_of(int three, const wchar_t *a, const wchar_t *b, const wchar_t 
 void *ihu_alloc(size_t n) { return calloc(1, n); }
 #include <stdarg.h>
 void log_line(int level, const char *f, ...) { char t[600]; va_list a; va_start(a, f); vsnprintf(t, sizeof t, f, a); va_end(a); told_name += strstr(t, "555") || strstr(t, "Anna") || strstr(t, "Weeknd"); (void)is_logged; }
+const char *second_test_note(u32 now) { (void)now; return 0; }
 #include "../view/song.c"
 static void w32(u32 at, u32 v) { memmove(mem + at, &v, 4); }
 static void text_at(u32 field, u32 room, int how, const char *t)      /* a text of eight bytes at `field`, whose letters are at `room` */

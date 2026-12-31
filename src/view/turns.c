@@ -276,7 +276,7 @@ static int too_old(const turns *t, int whose)          /* one that is kept for l
 static int fits(turns *t)                              /* the second video to the main one */
 {
   const turns_first *a = &t->video[TURNS_MAIN].first, *b = &t->video[TURNS_SECOND].first;
-  if (a->w != b->w || a->h != b->h || a->eights != b->eights || a->is_cut != b->is_cut || memcmp(a->cut, b->cut, sizeof a->cut)) return refuse(t, "the two videos have not the same size", 1);
+  if (a->w != b->w || a->h != b->h || a->eights != b->eights || a->is_cut != b->is_cut || memcmp(a->cut, b->cut, sizeof a->cut)) return refuse(t, "the two videos have not the same size", TURNS_SIZES);
   return b->keeps <= KEEPS || refuse(t, "the second video keeps too many pictures", 1);
 }
 static int now_kept(const turns *t, turns_video *v, const work *k)      /* 0: these are more than it said */

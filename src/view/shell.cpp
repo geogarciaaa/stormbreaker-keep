@@ -109,7 +109,7 @@ public:
   void show_report()
   {
     static char t[5200]; static wchar_t w[5200];
-    int n = fmt(t, sizeof t, "Nordlys %s | High %d, middle %d, apart %d | CarPlay size %d, best %d | map: asked %d, told %d, now %d, best %d, ours %d (%d), extra on %d, test %d, solid %d ms (%d), chips %d, state %d | keep %d, again %d\n", APP_VERSION, carplay_high, fine_middle, fine_apart,
+    int n = fmt(t, sizeof t, "Nordlys %s | WITH CARPLAY ON THE SCREEN: best %d, last %d, extra %d, bytes %d (2 is good), %d ms | High %d, middle %d, apart %d | CarPlay size %d, best %d | map: asked %d, told %d, now %d, best %d, ours %d (%d), extra on %d, test %d, solid %d ms (%d), chips %d, state %d | keep %d, again %d\n", APP_VERSION, chips_best, chips_last, chips_made, chips_solid, chips_ms, carplay_high, fine_middle, fine_apart,
       carplay_size, carplay_best, map_rate, map_told, map_now, map_best, map_made, second_own(), dim_quick, second_tested(), dim_solid_ms(), dim_passes(), map_chips, resize_state, map_keeps, carplay_again);
     n += log_report(t + n, (int)sizeof t - n);
     int i = 0;

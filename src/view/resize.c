@@ -71,6 +71,7 @@ enum { RISK_MS = 60000, ALONE_MS = 60000 };            /* ALONE: so long the car
 #define RATE_30  L"map-30"                            /* by the video chips; second.c has marks of its own about whether they can */
 #define RATE_60  L"map-60"
 #define LARGE_ON L"map-large"                          /* "Large text", for the map that begins with the app */
+volatile int chips_best, chips_last, chips_made, chips_solid = -1, chips_ms;      /* the last time that the chips drew the map: a page of ours, from which it is read, is where they do not */
 volatile int map_told, map_now, map_best, map_chips, map_made, map_refused;
 volatile int map_rate = RATE_USUAL;                    /* what the next map test asks for */
 static int rate_now = RATE_USUAL, strikes, ask_known;  /* what this one has asked for; ask_known: none came with the usual one, so MAP_FPS_KNOWN */
@@ -1012,6 +1013,7 @@ void map_live(const rate_look *l)
   map_chips = l->chips;
   map_made = (int)((l->made * 1000 + l->ms / 2) / l->ms);
   if (map_now > map_best) map_best = map_now;
+  if (l->chips) { static int is; if (map_now > chips_best) chips_best = map_now; chips_last = map_now; if (map_made > chips_made) chips_made = map_made; chips_solid = dim_passes(); chips_ms = dim_solid_ms(); if (is != chips_solid) { is = chips_solid; LOG("[map] by the chips: the fourth bytes: %d", is); } }
 }
 void map_load(const rate_look *l)                      /* on gauge.c's thread */
 {

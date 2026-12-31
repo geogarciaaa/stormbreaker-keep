@@ -166,6 +166,7 @@ static int open_graph(int w, int h)
   broken = 0; fed = fed_bytes = ready_told = 0;
   second_opens();
   int r = graph30_open(w, h, now.x, now.cw, FULL_W, resize_top(now.cw, now.ch) ? now.ch : FULL_H);
+  second_opened(r > 0);
   lock_in(&lk); plane = r > 0 ? (graph30_capture() ? 2 : 1) : 0; plane_seen = 0; lock_out(&lk);     /* 1: on the plane. 2: capture - the decoder runs, we draw its pictures */
   return r;
 }
