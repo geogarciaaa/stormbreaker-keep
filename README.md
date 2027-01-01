@@ -8,7 +8,7 @@ Full-screen CarPlay **and your iPhone's map between the gauges**, on a Volvo wit
 | **IHU 3.2** | Nordlys 0.4.0 | Its core, [Sensus CarPlay Core](https://github.com/nis057489/Sensus-CarPlay-Core), yes. This app: not yet |
 | **IHU 3.1** | Nordlys 0.4.0 | Not yet. If your car is not a known one, it changes nothing and shows a number |
 
-Since 0.20.0 the IHU 3.0 version has **every feature of the beta** and its newest pages. What no car has confirmed yet is **off until you turn it on**, and it is marked below. Only the two newest ways to draw are left out: the faster map way ("Faster DIM" in Stormbreaker), and Smoother CarPlay at the same time as the smoother driver map. They are in the beta, `mortymortmort/Nordlys@beta`. "Stable" is no promise that nothing goes wrong. The rest of this page is about the IHU 3.0; for the others see the [branch ihu32](../../tree/ihu32).
+Since 0.20.0 the IHU 3.0 version has **every feature of the beta** and its newest pages. High resolution, map speed Smoothest, Sound, Open with the car, the mirror and the car information are **off until you turn them on**: no car has confirmed them yet. Only the two newest ways to draw are left out: the faster map way ("Faster DIM" in Stormbreaker), and Smoother CarPlay at the same time as the smoother driver map. They are in the beta, `mortymortmort/Nordlys@beta`. "Stable" is no promise that nothing goes wrong. The rest of this page is about the IHU 3.0; for the others see the [branch ihu32](../../tree/ihu32).
 
 Nordlys (Norwegian for *northern lights*, called Storm Keep before 0.2.0) is a changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensus-apps) 0.1.10. It has its own app number, so **it installs next to the original** and does not replace it.
 
