@@ -163,6 +163,34 @@ static void line(void)
   extra[LOOK_BAR] = extra[LOOK_NEXT] = 0; check("nothing of songs is in the log", !told_name);
 }
 
+/* the other two designs. What is not inside the shape is the map's; what is, is never seen through, and nothing is written beside the strip */
+static void designs(u8 *big)
+{
+  static u8 more[2][262144]; static const char *const NAME[] = { "view/letters1.bin", "view/letters2.bin" };
+  (void)big;
+  for (int i = 0; i < 2; i++) { FILE *f = fopen(NAME[i], "rb"); u32 n = f ? fread(more[i], 1, sizeof more[i], f) : 0; check("the smaller letters are there", player_letters_of(1 + i, more[i], n)); if (f) fclose(f); }
+  u32 t = 9000000; int bad = 0, whole = 1, sides = 1;
+  player_shows(1, 1, 31); player_pops(1);
+  for (int d = 0; d < DESIGNS; d++) {
+    player_design = d; player_song(0, t += 500);
+    for (int y = 0; y < player_high(); y++) for (int x = 0; x < PLAYER_W; x++) { int p = player_part(x, y); sides &= p == player_part(PLAYER_W - 1 - x, y) && p == player_part(x, player_high() - 1 - y) && p >= 0 && p <= EDGE_PARTS; whole &= x < player_in() + ROUND_MOST || x >= PLAYER_W - player_in() - ROUND_MOST || p == EDGE_PARTS; }
+    song s = one("Hey Jude", "The Beatles", 1); player_song(&s, t += 500); s = one("Yesterday", "The Beatles", 1); player_song(&s, t += 500); keep();
+    check("design: a song", player_strip() && lit(player_strip(), 80, 300) > 200);
+    s.plays = 0; player_song(&s, t += 500); keep(); s.plays = 1; player_song(&s, t += 500);
+    for (int st = 0; st < 4; st++) { player_looks(st * 2, st); player_song(&s, t += 500); } player_looks(0, 0);
+    call_is c; memset(&c, 0, sizeof c); wide(c.name, "Anna Berg"); c.state = CALL_COMES; player_call(&c, t += 100); u32 mid = player_strip()[PLAYER_W * 8 + 300]; check("design: a call stands out", mid == CALLS); player_call(0, t += 100);
+    player_note("!Tailgate is open"); player_song(&s, t += 500); check("design: a warning, too", player_strip()[PLAYER_W * 8 + 400] == 0xFFFFB02E || player_strip()[PLAYER_W * 8 + 380] == 0xFFFFB02E); player_note(0); player_song(&s, t += 500);
+    player_info("FL 36  FR 36  RL 35  RR 34 psi"); player_song(0, t += 500); check("design: no song, what the car says", player_strip() != 0); player_info(0);
+    srand(5 + d); for (int i = 0; i < 20000; i++) {
+      for (int k = 0; k < SONG_ROOM - 1; k++) s.title[k] = rand() % 9 ? 32 + rand() % 400 : 0, s.artist[k] = 32 + rand() % 300;
+      s.title[SONG_ROOM - 1] = s.artist[SONG_ROOM - 1] = 0; s.plays = rand() & 1; player_song(&s, t += rand() % 9000); player_tick(t += 20);
+      const u32 *q = player_strip(); if (q) for (int y = 0; y < player_high(); y++) for (int x = 0; x < PLAYER_W; x += 13) bad += player_part(x, y) && q[y * PLAYER_W + x] >> 24 != 255; }
+  }
+  check("design: both sides are alike, and only the ends are round", sides && whole); check("design: any text, and nothing can be seen through", !bad);
+  player_design = DESIGN_PILL; look = calm_look; ground(sheet, look.ground, look.edge, look.track); { int seen = 0; u32 was = 0; for (u32 at = 1; at <= RING_STEPS + 1; at++) { draw_ring(sheet, at); u32 n = 0; for (int y = 4; y < 30; y++) for (int x = PILL_IN + 4; x < PILL_IN + 30; x++) n += sheet[y * PLAYER_W + x] == look.edge; seen += n + 2 < was; was = n; } check("design: the ring only grows, and is full at the end", !seen && was > 120); draw_ring(sheet, 0); int lit_now = 0; for (int y = 4; y < 30; y++) for (int x = PILL_IN + 4; x < PILL_IN + 30; x++) lit_now += sheet[y * PLAYER_W + x] == look.edge; check("design: and empty without a length", !lit_now); }
+  player_design = DESIGN_LINE; player_pops(0); player_shows(0, 0, -1); player_song(0, t += 500);
+}
+
 int main(int argc, char **argv)
 {
   static u8 file[262144]; u16 gap[SONG_ROOM]; FILE *f = fopen("view/letters.bin", "rb"); u32 n = f ? fread(file, 1, sizeof file, f) : 0;
@@ -185,6 +213,7 @@ int main(int argc, char **argv)
   int bad = 0; srand(3); for (int i = 0; i < 20000; i++) { for (int k = 0; k < SONG_ROOM - 1; k++) s.title[k] = rand() % 9 ? 32 + rand() % 400 : 0, s.artist[k] = 32 + rand() % 300; s.title[SONG_ROOM - 1] = s.artist[SONG_ROOM - 1] = 0; s.plays = rand() & 1; player_song(&s, t += rand() % 9000); const u32 *q = player_strip(); if (q) for (int k = 0; k < PLAYER_W * PLAYER_H; k += 97) bad += q[k] >> 24 != 255; } check("any text: it stays inside, and nothing can be seen through", !bad);
   c = player_changes(); player_song(0, t); check("no song: the line goes", !player_strip() && player_changes() == c + 1); player_song(0, t += 500); check("once", player_changes() == c + 1);
   in_the_car();
+  designs(file);
   calls(); line();
   if (out) { while (drawn_n < 40) { static u8 black[PLAYER_W * PLAYER_H * 3]; fwrite(black, 1, sizeof black, out); drawn_n++; } fclose(out); }
   printf("%d checks, %d failed\n", checks, fails);

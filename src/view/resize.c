@@ -608,7 +608,9 @@ static u32 look_told;                                  /* which of the owner's c
 static int no_wide;                     /* no map has come from an iPhone that was told of the large picture, or of so many: the next test asks in another way */
 static int has_line(void) { static const u8 ITS[] = { LOOK_PLAYER, LOOK_RATE, LOOK_TRIP, LOOK_TRIPS, LOOK_ROAD, LOOK_FORCE, LOOK_TIRES }; for (u32 i = 0; i < sizeof ITS; i++) if (look_is(ITS[i])) return 1; return 0; }
 enum { BELOW_LINE = PLAYER_TOP + PLAYER_H + 2, SEEN_BELOW = 328 };      /* with the line above the map: as many rows as an arrival time needs, see look.c */
-static u32 seen_high(void) { return !has_line() ? MAP_SEEN_H : look_is(LOOK_TOP) ? SEEN_BELOW : PLAYER_Y - MAP_Y; }      /* the song has its line below it, or above */
+enum { CARD_MAP_Y = 8, BELOW_CARD = PLAYER_CARD_TOP + PLAYER_MOST + 2 };      /* the card is higher: so the iPhone gets the rows that are missing above, where the map can be seen as well */
+static int design(void) { return has_line() ? look_is(LOOK_DESIGN) : DESIGN_LINE; }
+static u32 seen_high(void) { return !has_line() ? MAP_SEEN_H : look_is(LOOK_TOP) ? SEEN_BELOW : design() == DESIGN_CARD ? PLAYER_CARD_Y - CARD_MAP_Y : PLAYER_Y - MAP_Y; }      /* the song has its line below it, or above */
 static u32 eighths_of(int wide)                        /* so many eighths of the dots the iPhone gets for the same place. It draws streets and letters for a certain number of dots: fewer, and they are larger. The processor alone does not take more than there are */
 {
   static const u8 IS[SIZES_ALL] = { [SIZE_NORMAL] = 8, [SIZE_LARGE] = 6, [SIZE_SMALL] = 9, [SIZE_MEDIUM] = 7, [SIZE_HUGE] = 5 };
@@ -638,8 +640,10 @@ static void size_map(void)
   int fine = carplay_high == HIGH_ON, middle = is_middle(), may = !no_wide && second_may(), wide = may && !(fine && is_apart() && !look_is(LOOK_FIRST));
   u32 n = eighths_of(wide);
   begun_apart = may && !wide;
-  player_y = has_line() && look_is(LOOK_TOP) ? PLAYER_TOP : PLAYER_Y;
-  u32 w = MAP_W * n / 8, h = MAP_H * n / 8, from_y = player_y == PLAYER_TOP ? BELOW_LINE : MAP_Y, all_w = !fine ? FULL_W : middle ? MID_W : HIGH_W, all_h = !fine ? FULL_H : middle ? MID_H : HIGH_H;
+  int top = has_line() && look_is(LOOK_TOP), card = design() == DESIGN_CARD;
+  player_design = design();
+  player_y = card ? top ? PLAYER_CARD_TOP : PLAYER_CARD_Y : top ? PLAYER_TOP : PLAYER_Y;
+  u32 w = MAP_W * n / 8, h = MAP_H * n / 8, from_y = card ? top ? BELOW_CARD : CARD_MAP_Y : top ? BELOW_LINE : MAP_Y, all_w = !fine ? FULL_W : middle ? MID_W : HIGH_W, all_h = !fine ? FULL_H : middle ? MID_H : HIGH_H;
   u32 x = wide ? (!fine ? MAP_MIDDLE_X : middle ? MIDDLE_MIDDLE_X : HIGH_MIDDLE_X) - w / 2 : 0, y = wide ? (!fine ? MAP_MIDDLE_Y : middle ? MIDDLE_MIDDLE_Y : HIGH_MIDDLE_Y) - h / 2 : 0;
   u32 seen_h = safe_high = seen_high();
   const u32 area[4] = { x, y, w, h }, safe[4] = { x + MAP_X * n / 8, y + (from_y * n / 8 & ~1u), MAP_SEEN_W * n / 8, seen_h * n / 8 & ~1u }, none[4] = { 0 };
@@ -953,7 +957,7 @@ void resize_look(const resize_car *c)
   if (alone_since && (int)(t - alone_since) >= alone_least && (car.library || t - alone_since >= ALONE_MS)) { alone_since = 0; alone_least = 0; }
   if (phase == OFF && wanted && !alone_since) begin(t);
   if (phase == ON && mode == MAP_TEST && wanted == mode && other_size()) { LOG("[map] CarPlay's picture is of another size now: the map begins anew with it"); leave(RESIZE_OFF, t); }      /* it is wanted still, so it begins again at once */
-  if (phase == ON && mode == MAP_TEST && wanted == mode && !other_size() && safe_high != seen_high()) { LOG("[map] the song's line comes or goes: the map begins anew, and an iPhone hears at its next connection what is free"); leave(RESIZE_OFF, t); }      /* until 0.7.0 only a map that was turned on later knew of it, and the line lay over the arrival time */
+  if (phase == ON && mode == MAP_TEST && wanted == mode && !other_size() && (safe_high != seen_high() || player_design != design())) { LOG("[map] the song's line comes or goes, or looks another way: the map begins anew, and an iPhone hears at its next connection what is free"); leave(RESIZE_OFF, t); }      /* until 0.7.0 only a map that was turned on later knew of it, and the line lay over the arrival time */
   if (phase == ON && wanted != mode) {
     if (mode == MAP_TEST && map.pictures) log_map(t, "at the end");
     leave(mode == MAP_TEST && gauge_shown ? MAP_DONE : mode == BUTTON_TEST && shown ? RESIZE_DONE : RESIZE_OFF, t);

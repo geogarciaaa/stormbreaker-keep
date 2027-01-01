@@ -191,7 +191,7 @@ public:
     else if (what == 44) second_test();
     else if ((what >= 45 && what <= 50) || (what >= 52 && what <= 54)) { static const int LINE[] = { LOOK_BAR, LOOK_NEXT, LOOK_RATE, LOOK_BREAK, LOOK_LINE, LOOK_BRIEF, 0, LOOK_MIRROR, LOOK_FIRST, LOOK_TRIP }; look_choose(LINE[what - 45], v); choices_save(); }
     else if (what == 51) songs_forget();
-    else if (what >= 56 && what <= 66) { look_choose(LOOK_TRIPS + what - 56, v); choices_save(); }
+    else if (what >= 56 && what <= 67) { look_choose(LOOK_TRIPS + what - 56, v); choices_save(); }
     else if (what == 55) set("saved", choices_save() ? 1 : -1);
     else if (what >= 37 && what <= 39) { sound_choose(LOOK_TONE + what - 37, v); choices_save(); }
     else if (what == 36) { look_choose(LOOK_PLACE, v); choices_save(); }
@@ -214,7 +214,7 @@ public:
   /* what choices.c has read: the page's keys begin with it */
   void kept_choices()
   {
-    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT }, { "player", LOOK_PLAYER }, { "cardAt", LOOK_PLACE }, { "tone", LOOK_TONE }, { "wide", LOOK_WIDE }, { "even", LOOK_EVEN }, { "calls", LOOK_CALLS }, { "pops", LOOK_POPS }, { "bar", LOOK_BAR }, { "upNext", LOOK_NEXT }, { "gauge", LOOK_RATE }, { "breaks", LOOK_BREAK }, { "lineStyle", LOOK_LINE }, { "brief", LOOK_BRIEF }, { "mirror", LOOK_MIRROR }, { "mapFirst", LOOK_FIRST }, { "trip", LOOK_TRIP }, { "trips", LOOK_TRIPS }, { "road", LOOK_ROAD }, { "force", LOOK_FORCE }, { "tires", LOOK_TIRES }, { "warns", LOOK_WARN }, { "fastAt", LOOK_FAST }, { "mix", LOOK_MIX }, { "lineTop", LOOK_TOP }, { "lineDims", LOOK_DIMS }, { "songColor", LOOK_SONGS }, { "hello", LOOK_HELLO } };
+    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT }, { "player", LOOK_PLAYER }, { "cardAt", LOOK_PLACE }, { "tone", LOOK_TONE }, { "wide", LOOK_WIDE }, { "even", LOOK_EVEN }, { "calls", LOOK_CALLS }, { "pops", LOOK_POPS }, { "bar", LOOK_BAR }, { "upNext", LOOK_NEXT }, { "gauge", LOOK_RATE }, { "breaks", LOOK_BREAK }, { "lineStyle", LOOK_LINE }, { "brief", LOOK_BRIEF }, { "mirror", LOOK_MIRROR }, { "mapFirst", LOOK_FIRST }, { "trip", LOOK_TRIP }, { "trips", LOOK_TRIPS }, { "road", LOOK_ROAD }, { "force", LOOK_FORCE }, { "tires", LOOK_TIRES }, { "warns", LOOK_WARN }, { "fastAt", LOOK_FAST }, { "mix", LOOK_MIX }, { "lineTop", LOOK_TOP }, { "lineDims", LOOK_DIMS }, { "songColor", LOOK_SONGS }, { "hello", LOOK_HELLO }, { "design", LOOK_DESIGN } };
     for (unsigned i = 0; i < sizeof ONES / sizeof *ONES; i++) set(ONES[i].name, look_is(ONES[i].what));
   }
 

@@ -73,20 +73,20 @@ static int read_song(song *s, int *plays)              /* 0: there is none now, 
   s->plays = *plays; s->wound = m[PLAYS / 4] == 3 || m[PLAYS / 4] == 4;
   return s->title[0] || s->artist[0];
 }
-static void read_letters(void)
+static void read_letters(int which, const wchar_t *name)
 {
   enum { MOST = 262144 };
   wchar_t path[300];
   DWORD got = 0;
-  wsprintfW(path, L"%sapp\\letters.bin", g_base);
+  wsprintfW(path, L"%sapp\\%s", g_base, name);
   HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
   u8 *room = h != INVALID_HANDLE_VALUE ? ihu_alloc(MOST) : 0;
-  int ok = room && ReadFile(h, room, MOST, &got, 0) && player_letters(room, got);
+  int ok = room && ReadFile(h, room, MOST, &got, 0) && player_letters_of(which, room, got);
   if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
-  if (!ok) LOGE("[song] the letters cannot be read, %u bytes", got);
+  if (!ok) LOGE("[song] the letters cannot be read, %d: %u bytes", which, got);
 }
 static int letters_read;
-static void letters_there(void) { if (!letters_read) { letters_read = 1; read_letters(); } }
+static void letters_there(void) { if (!letters_read) { letters_read = 1; read_letters(0, L"letters.bin"); read_letters(1, L"letters1.bin"); read_letters(2, L"letters2.bin"); } }
 /* A call, READ in the same DiPO.exe: records of 28 bytes one after the other, with its state, a number of its own, then two texts of the same kind as a song's: the telephone number, and the name from the iPhone's contacts. A telephone
  * number has digits only and little else, so it tells by which way texts are read, also if there was no song yet. Neither is ever written into the log */
 enum { CALL_EACH = 28, CALL_NUMBER = 12, CALL_NAME = 20, CALLS_MOST = 8, CALL_LOOK_MS = 250 };

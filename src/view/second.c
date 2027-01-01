@@ -219,7 +219,7 @@ static bet_move moved_now(unsigned number)      /* where the map is when the pic
 }
 static int is_same(bet_move a, bet_move b) { return a.tilt == b.tilt && a.x == b.x && a.y16 == b.y16; }
 static int in_still(const bet_part *p, int map, int n, int x, int y) { for (int i = map; i < n; i++) if (x >= p[i].to_x && x < p[i].to_x + p[i].w && y >= p[i].to_y && y < p[i].to_y + p[i].h) return 1; return 0; }
-static int in_player(int x, int y) { return x >= PLAYER_X && x < PLAYER_X + PLAYER_W && y >= player_y - PROOF_BESIDE && y < player_y + PLAYER_H && player_strip() != 0; }      /* the song's line lies over the map in what was shown before, and is not drawn yet in the new one */
+static int in_player(int x, int y) { return x >= PLAYER_X + player_in() && x < PLAYER_X + player_in() + player_wide() && y >= player_y - PROOF_BESIDE && y < player_y + player_high() && player_strip() != 0; }      /* the song's line lies over the map in what was shown before, and is not drawn yet in the new one */
 static int differs(u32 a, u32 b) { for (int k = 0; k < 24; k += 8) { int d = (int)(a >> k & 255) - (int)(b >> k & 255); if (d > PROOF_NEAR || d < -PROOF_NEAR) return 1; } return 0; }
 /* The same picture of the iPhone is on the display already, moved as `was` says. So each dot of the new one is there as well, at a place that is known: that the scaler does with a part of a picture, and with a place of its own for
  * it, what we think, is not taken for granted. Only dots count beside which
@@ -413,7 +413,7 @@ int second_draw(u32 *came)
     is.undrawn = 0;
     u32 t = GetTickCount();
     const volatile u32 *dots = may_make() && !test.since ? dim_live_dots(0) : 0;
-    if (dots) { between_cover((bet_box){ PLAYER_X, player_y, PLAYER_W, player_strip() ? PLAYER_H : 0 }); between_saw((const volatile unsigned *)dots, d.at, came_of(is.seen)); sum.look += GetTickCount() - t; sum.looks++; }
+    if (dots) { between_cover((bet_box){ PLAYER_X + player_in(), player_y, player_wide(), player_strip() ? player_high() : 0 }); between_saw((const volatile unsigned *)dots, d.at, came_of(is.seen)); sum.look += GetTickCount() - t; sum.looks++; }
     if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_LEAN_MS && !own.lean) { LOG("[second] looking at a picture takes %u ms: from now on at half of it", sum.look / sum.looks); own.lean = 1; between_lean(1); sum.look = sum.looks = 0; }
     if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_MOST_MS) { LOGE("[second] looking at a picture takes %u ms: too long here, so there are no pictures of our own in this run", sum.look / sum.looks); own.state = -2; own.slow_at = GetTickCount(); own.slows++; }
   }

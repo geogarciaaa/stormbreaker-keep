@@ -659,12 +659,35 @@ static void draw_row(int n, u32 r, u64 which, const u8 *y, const u8 *u, const u8
   }
 }
 /* The song's line, see player.h: over each picture before it is shown, whoever has drawn that. And at once into the one on show when it changes, as an iPhone sends nothing while its map stands still */
-static u32 player_was; static u8 has_player[3]; static short has_at[3];        /* where; */ /* which of our pictures have it */
-static void add_player(int n, volatile u32 *va)
+static u32 player_was; static u8 has_player[3]; static short has_at[3]; static u8 has_high[3];      /* where; */ /* which of our pictures have it */
+/* One with rounded ends: its whole dots as they are, and those that are partly the map's mixed with that. They are read from the display's memory, which is slow: 4 or so in a row, and only while nothing of ours lies there yet, as they
+ * would be mixed twice */
+static void add_rounded(u32 *to, const u32 *s, int mixes)
+{
+  static u8 part[PLAYER_MOST][ROUND_MOST], whole[PLAYER_MOST]; static int known;
+  int in = player_in(), high = player_high();
+  if (known != player_design) {
+    known = player_design;
+    for (int y = 0; y < high; y++) { whole[y] = ROUND_MOST; for (int x = ROUND_MOST - 1; x >= 0; x--) { part[y][x] = (u8)player_part(in + x, y); if (part[y][x] == EDGE_PARTS) whole[y] = (u8)x; } }
+  }
+  for (int y = 0; y < high; y++, to += DIM_W, s += PLAYER_W) {
+    int from = in + whole[y], end = PLAYER_W - from, a = (from + GROUP - 1) / GROUP * GROUP, b = end / GROUP * GROUP;
+    for (int x = from; x < a; x++) to[x] = s[x];
+    copy_groups(to + a, s + a, (u32)(b - a) / GROUP);
+    for (int x = b; x < end; x++) to[x] = s[x];
+    if (mixes) for (int x = 0; x < whole[y]; x++) if (part[y][x]) for (int k = 0; k < 2; k++) {
+      int at = k ? PLAYER_W - 1 - in - x : in + x;
+      u32 p = part[y][x], q = EDGE_PARTS - p, m = to[at], o = s[at];
+      to[at] = (((m & 0xFF00FF) * q + (o & 0xFF00FF) * p) / EDGE_PARTS & 0xFF00FF) | (((m & 0xFF00) * q + (o & 0xFF00) * p) / EDGE_PARTS & 0xFF00) | 0xFF000000;
+    }
+  }
+}
+static void add_player(int n, volatile u32 *va, int fresh)      /* fresh: the map was just drawn there */
 {
   const u32 *s = player_strip();
-  int y = player_y;
-  has_player[n] = s != 0; has_at[n] = (short)y;
+  int y = player_y, mixes = fresh || !has_player[n];
+  has_player[n] = s != 0; has_at[n] = (short)y; has_high[n] = (u8)player_high();
+  if (player_design != DESIGN_LINE) { if (s && va) add_rounded((u32 *)va + (TOP + (u32)y) * DIM_W + PLAYER_X, s, mixes); return; }
   if (s && va) for (u32 r = 0; r < PLAYER_H; r++) copy_groups((u32 *)va + (TOP + (u32)y + r) * DIM_W + PLAYER_X, s + r * PLAYER_W, PLAYER_W / GROUP);
 }
 static int rest(u32 *t)                                /* until the display has let go of the picture that was there before ours. 0: the car wants its layer */
@@ -681,7 +704,7 @@ static pace paced;                                     /* each picture that is s
 static int show_next(u32 t)                            /* the picture that nobody sees yet is ready */
 {
   int n = live.next, layer = live.map.layer;
-  add_player(n, live.va[n]);
+  add_player(n, live.va[n], 1);
   __sync_synchronize();                                /* all of it is in the memory before the display is led there */
   t = took(TOOK_WRITE, t);
   if (!still_ours(1)) return DRAW_OVER;                /* once more: the car may have set its addresses while this was drawn, and they would be lost */
@@ -705,7 +728,7 @@ int dim_live_draw(const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, in
   if (!is_new && !live.first && !live.chip_shows && !goes && t - live.last < SAME_MS) return DRAW_SAME;      /* what is on show has all of it */
   u32 turn = live.round[n]++ % ANYWAY;
   if (!rest(&t)) return DRAW_OVER;
-  if (has_player[n]) for (u32 r = (u32)has_at[n] / 2; r < ((u32)has_at[n] + PLAYER_H) / 2; r++) live.due[n][r] = EVERY_GROUP;      /* the map is not there under it */
+  if (has_player[n]) for (u32 r = (u32)has_at[n] / 2; r < ((u32)has_at[n] + has_high[n]) / 2; r++) live.due[n][r] = EVERY_GROUP;      /* the map is not there under it */
   for (u32 r = 0; r < PAIRS; r++) {
     u64 which = r % ANYWAY == turn ? EVERY_GROUP : live.due[n][r];
     if (!which) continue;
@@ -838,7 +861,7 @@ void dim_live_player(void)                             /* often, on the thread t
   player_was = is;
   if (!player_strip()) return;                         /* it goes with the next picture */
   int n = live.third ? live.last_place : !live.next;
-  add_player(n, place_va(n));
+  add_player(n, place_va(n), 0);
 }
 u32 dim_live_due(void) { return pace_due(&paced); }
 static int fast(dim_writer *write, void *about, int solid, u32 t)
@@ -848,7 +871,7 @@ static int fast(dim_writer *write, void *about, int solid, u32 t)
   if (n < 2) chip_draws(n);
   if (!write(place_at(n) + TOP * DIM_W * DOT, about)) return DRAW_SAME;
   scaled_solid(n, solid);
-  add_player(n, place_va(n));
+  add_player(n, place_va(n), 1);
   __sync_synchronize();
   t = took(TOOK_WRITE, t);
   if (dim_quick) { int early = (int)(pace_due(&paced) - t); if (early > 0 && early <= REFRESH_MS + 1) Sleep((u32)early); }
