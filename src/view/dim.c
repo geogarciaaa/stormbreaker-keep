@@ -560,6 +560,13 @@ int dim_live_open(void)                                /* DIM_OFF: it can begin,
 enum { SOLID_BY_HAND, SOLID_WATCHED, SOLID_BY_DISPLAY, WATCH_MS = 5000, TELLS_MS = 500 };
 #define PASSES_NOT L"dim-passes-not-" APP_VERSION
 int forget_refusal;                                     /* tests/third_test.c */
+/* One driver's head unit restarted twice with this on, in Stormbreaker, and nobody knows yet whether it was the reason; and here one froze when the iPhone was disconnected (31 December 2026). So if a run with it ends badly, this
+ * version does without it from then on */
+static void went_down(void)
+{
+  LOGE("[dim] the last run ended badly while the display passed over the fourth bytes: this version does without that from now on");
+  carplay_mark(PASSES_NOT, 1);
+}
 static int refuses_it(void) { static int is = -1; if (is < 0 || forget_refusal) is = carplay_marked(PASSES_NOT); return is; }
 static void make_solid(volatile u32 *va);
 static void by_hand(void)                              /* the picture that is on show has its fourth bytes again, and then the others */
@@ -983,7 +990,11 @@ void dim_crash(void)                                   /* the app is about to en
 }
 
 /* ---- for the page, on its thread ---- */
-void dim_start(void) { if ((GetFileAttributesW(path_of(NOTE)) != INVALID_FILE_ATTRIBUTES || carplay_marked(PASSES)) && claim()) begin(0); }
+void dim_start(void)
+{
+  if (box_end_was != BOX_WELL && carplay_marked(PASSES)) went_down();
+  if ((GetFileAttributesW(path_of(NOTE)) != INVALID_FILE_ATTRIBUTES || carplay_marked(PASSES)) && claim()) begin(0);
+}
 void dim_turn(int way)
 {
   if (!way) wanted = 0;

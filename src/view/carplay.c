@@ -1106,9 +1106,6 @@ static void high_first(void)                           /* like draw_first() */
     LOGE("[car] an earlier run ended while the finer picture was up for the first time: the usual one again");
     DeleteFileW(kept(HIGH)); DeleteFileW(kept(high.mark));
   }
-#ifdef STABLE
-  if (there(HIGH)) DeleteFileW(kept(HIGH));            /* the driver map did not come with it in a car (29 December 2026) */
-#endif
   chosen_as = there(HIGH) ? AS_HIGH : AS_USUAL;
   carplay_high = died ? HIGH_FAILED : chosen_as == AS_HIGH ? HIGH_ON : HIGH_OFF;
   if (chosen_as == AS_HIGH) LOG("[car] the finer picture is chosen: up to %dx%d", HIGH_W, HIGH_H);
@@ -1116,11 +1113,7 @@ static void high_first(void)                           /* like draw_first() */
 static int tapped;                                     /* the driver has chosen in this run, and so wants this iPhone to be tried, whatever a note says */
 static void high_choose(void)                          /* the page has asked for it, or for the usual one */
 {
-#ifdef STABLE
-  int on = 0;
-#else
   int on = high_asked > 0;
-#endif
   high_asked = 0;
   if (carplay_high == HIGH_NOT) return;
   tapped = 1;
@@ -1191,6 +1184,21 @@ static int usual_way(void) { return direct_state == DIRECT_ON ? WAY_ORDER : grap
 /* Together with the driver map by the chips it rested until 0.17.0, as nobody had seen the two together: so CarPlay itself stayed at 30 or less (in a car, 31 December 2026: 29 at most). Stormbreaker 0.3.1 has both, one new thing
  * after the other: the map comes first, and once it has gone well for a while this one begins, while CarPlay is up. If the pictures pile up it goes, see watch_drawing() */
 static int direct_waits;
+/* A mark is on the disk while both are on. If a run ends badly with it, this version has only one of them at a time from then on: the map */
+#define BOTH L"direct-and-map"
+#define BOTH_NOT L"direct-and-map-not-" APP_VERSION
+static int both_on;
+static int both_may(void)
+{
+  static int may = -1;
+  if (may < 0) {
+    if (box_end_was != BOX_WELL && carplay_marked(BOTH)) { LOGE("[car] the last run ended badly with direct drawing and the driver map together: this version has only the map then"); carplay_mark(BOTH_NOT, 1); }
+    carplay_mark(BOTH, 0);
+    may = !carplay_marked(BOTH_NOT);
+  }
+  return may;
+}
+void carplay_both_ended(void) { if (both_on) { both_on = 0; carplay_mark(BOTH, 0); } }
 static void direct_begins(void)                        /* right before the decoder is opened. Not beside another trial: one thing at a time */
 {
   int on = carplay_direct == CHOICE_ON;
@@ -1199,10 +1207,14 @@ static void direct_begins(void)                        /* right before the decod
 #ifdef STABLE
   if (on && graph30_two) { LOG("[car] direct drawing rests while the video chips draw the driver display as well"); on = 0; carplay_smooth = SMOOTH_WAITS; }
 #else
+  if (on && graph30_two && !both_may()) { on = 0; carplay_smooth = SMOOTH_WAITS; }
   if (on && graph30_two && !second_proven()) { LOG("[car] direct drawing waits until the video chips have drawn the driver display for a while"); on = 0; direct_waits = 1; carplay_smooth = SMOOTH_NOT_YET; }
 #endif
   if (on && (high.on || drawn.on)) { LOG("[car] direct drawing waits for the next time: another trial comes first"); on = 0; carplay_smooth = SMOOTH_WAITS; }
   if (on && !trial_begins(&direct)) { LOGE("[car] without a mark direct drawing does not begin"); on = 0; }
+#ifndef STABLE
+  if (on && graph30_two) { both_on = 1; if (!carplay_mark(BOTH, 1)) { LOGE("[car] without a mark direct drawing does not begin beside the map"); on = both_on = 0; carplay_smooth = SMOOTH_WAITS; } }
+#endif
   direct_want(on);
 }
 static void best_second(u32 now)                       /* each time round while the picture is up, for the page */

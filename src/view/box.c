@@ -18,6 +18,7 @@ enum { MONTH_S = 31 * 24 * 60 * 60 };
 
 volatile u32 box_seen[SEEN_ALL];
 volatile unsigned box_slept;
+char box_last[200];                                    /* if the last run ended badly: what it did last, for the page's report */
 int box_end_was = BOX_WELL;                            /* also if there was no last run, or nothing is known of it */
 static HANDLE steps = INVALID_HANDLE_VALUE, beats = INVALID_HANDLE_VALUE, busy;
 static lock lk;
@@ -150,6 +151,8 @@ static void tell(const char *all)
     u32 i = BEATS + (at - BEATS + STEPS + 1 - k) % STEPS, n = number_at(all, i);
     if (n && n >= first) LOG("[box]   %s", text_at(all, i));
   }
+  int n = fmt(box_last, sizeof box_last, "%s", text_at(all, at));
+  if (beat > first) fmt(box_last + n, (int)sizeof box_last - n, " | %s", text_at(all, beat_at));
   if (beat > first) LOG("[box] its last sign of life: %s", text_at(all, beat_at));
   LOG("[box] CarPlay's picture was %s; the unit %s", shows ? "up, or on its way" : "not up", clock < 0 ? "says nothing of the time between" : ran_on ? "has run on since" : at_once ? "was there again at once" : "was off for longer, or its clock has been set");
 }

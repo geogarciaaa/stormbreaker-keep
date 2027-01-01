@@ -85,6 +85,7 @@ void *fake_function(HANDLE dll, const wchar_t *name) { (void)dll; (void)name; re
 void log_line(int level, const char *f, ...) { (void)level; (void)f; }
 void box_step(const char *f, ...) { (void)f; }
 int carplay_mark(const wchar_t *n, int on) { int is_not = n[5] == 'a' && n[10] == '-'; if (is_not) mark_not = on; else mark_passes = on; return 1; }
+int box_end_was;
 int carplay_marked(const wchar_t *n) { return n[10] == '-' ? mark_not : mark_passes; }
 HANDLE thread_start(const char *n, DWORD (*f)(void *), void *a, unsigned s, int p) { (void)n; (void)f; (void)a; (void)s; (void)p; return 0; }
 void row_colours(u32 *to, const u8 *y, const u8 *u, const u8 *v, int n, int all) { (void)u; (void)v; (void)all; for (int i = 0; i < n; i++) to[i] = BLACK | y[i] * 0x10101u; }
@@ -181,6 +182,9 @@ int main(void)
   }
   mode = &regs[LAYER_1 + 1 * NEXT_LAYER + MODE]; note_there = 0;      /* without a note it is the layer that it was in each car */
   *mode = PLAIN | (AS_THE_MAP & ~LOOKS_THROUGH); mark_passes = 1; bit_refused = 0; open_driver(); int mended = repair(); close_driver(); check("bytes: the app was ended by force: the next start gives the bit back", mended == DIM_OFF && (*mode & LOOKS_THROUGH) && !mark_passes);
+  mark_passes = 1; mark_not = 0; box_end_was = BOX_WELL; dim_start(); check("bytes: a good end: it may go on", !mark_not);
+  mark_passes = 1; box_end_was = BOX_BROKE_OFF; dim_start(); check("bytes: the unit went down with it, or had to be switched off: not again in this version", mark_not);
+  mark_passes = mark_not = 0; dim_start(); check("bytes: a bad end without it says nothing about it", !mark_not);
   printf("%d checks, %d failed\n", checks, fails);
   return fails != 0;
 }

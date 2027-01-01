@@ -156,12 +156,12 @@ if not part("settingsPage").isVisible(): tap("settings")
 for tab in ("tabMap", "tabCarPlay", "tabSound", "tabLook", "tabCar"): tap(tab); check("save: it is there in %s" % tab, seen("save")); apart("save in %s" % tab, "save", "tabs"); apart("back in %s" % tab, "back", "tabs"); check("save in %s: beside the way back" % tab, edge("save").left() > edge("back").right() + 200)
 commands.clear(); tap("save"); did("save: a tap", (55, 1)); tell(saved=1); check("save: it says so", part("save").property("label") == "Saved"); look("settings, saved"); QTest.qWait(3300); check("save: and is ready again", part("save").property("label") == "Save settings")
 tap("save"); tell(saved=-1); check("save: it did not go well", part("save").property("label") == "Not saved"); QTest.qWait(3300); commands.clear()
-# the stable version: what no car has had is not to be found there
-tell(stable=1, high=0, boot=0, door=0); QTest.qWait(250)
-for n, tab, names in ((0, "tabMap", ("mapKeep", "speed", "view", "cardAt", "arrival", "compass", "player", "largeMap")), (1, "tabCarPlay", ("pinch", "tile", "dock")), (2, "tabLook", ()), (3, "tabCar", ("reconnect", "saveLogs", "clearLogs"))):
+# the stable version has every feature since 0.20.0; only direct drawing rests there beside the map
+tell(stable=1, high=0, boot=0, door=0, direct=1, mapRate=30); QTest.qWait(250)
+for n, tab, names in ((0, "tabMap", ("mapKeep", "speed", "rate60", "view", "cardAt", "arrival", "compass", "player", "largeMap")), (1, "tabCarPlay", ("high", "mapFirst", "pinch", "tile", "dock", "direct")), (4, "tabSound", ("tones",)), (2, "tabLook", ("openLine",)), (3, "tabCar", ("reconnect", "boot", "wireless", "saveLogs", "clearLogs"))):
     if not part("settingsPage").isVisible(): tap("settings")
     tap(tab); QTest.qWait(250); look("stable, " + tab); check("stable: the tab %s" % tab, root.property("tab") == n and all(part(x).isVisible() for x in names), (root.property("tab"), [x for x in names if not part(x).isVisible()]))
-check("stable: without the ones that are tried", not any(part(x).isVisible() for x in ("tones", "even", "openLine", "mapFirst", "wireless", "boot", "doorSays"))); tap("tabMap"); QTest.qWait(200); commands.clear(); tap("rate30"); did("stable: Smoother is there", (23, 30)); tap("tabCarPlay"); QTest.qWait(200); check("stable: no High resolution", not part("high").isVisible()); tell(stable=0)
+check("stable: it says that direct drawing rests", "Rests" in part("direct").property("sub")); tell(stable=0)
 
 tap("tabCar"); QTest.qWait(150); commands.clear(); tap("showReport"); did("report: a tap", (41, 1)); root.setProperty("report", "Nordlys 0.12.0 | High 1, middle 1, apart 0 | CarPlay size 2, best 31\n" + "\n".join("%d [map] the iPhone is to send 880 x 1008, 30 a second, and to draw in 112,304 640x384 of it; and more words that a line may have, up to its end" % (900 - i) for i in range(14)))
 QTest.qWait(200); look("report"); check("report: it lies over the settings", part("reportPage").isVisible() and "880 x 1008" in part("reportText").property("text")); tap("reportBack"); QTest.qWait(150); check("report: and back", not part("reportPage").isVisible() and part("settingsPage").isVisible()); tap("tabMap"); tap("back")
