@@ -11,8 +11,8 @@ Full-screen CarPlay **and your iPhone's map on the driver display**, for Volvo c
 
 | | Add this in Homebrew | Head unit |
 |---|---|---|
-| **[Stable](https://github.com/mortymortmort/Nordlys/tree/stable)** | `mortymortmort/Nordlys@stable` | **3.0, 3.1 and 3.2**. Homebrew offers the one that fits your car. On the 3.0: only features that have been seen in a car |
-| **[Beta](https://github.com/mortymortmort/Nordlys/tree/beta)** | `mortymortmort/Nordlys@beta` | **3.0**. Everything, with what is still being tested |
+| **[Stable](https://github.com/mortymortmort/Nordlys/tree/stable)** | `mortymortmort/Nordlys@stable` | **3.0, 3.1 and 3.2**. Homebrew offers the one that fits your car. On the 3.0: every feature, without the two newest ways to draw |
+| **[Beta](https://github.com/mortymortmort/Nordlys/tree/beta)** | `mortymortmort/Nordlys@beta` | **3.0**. Also the newest ways to draw, for a smoother map and CarPlay, still being tested |
 
 No car has run this app on an IHU 3.1 or 3.2 yet. On a 3.2 its core has. If your car is not a known one, it changes nothing and shows a number.
 
@@ -30,7 +30,7 @@ Only one CarPlay app can run at a time. Close or uninstall the others first.
 ## Features
 
 - **Seen in a car (IHU 3.0):** full-screen CarPlay, Apple Maps on the 12.3" driver display at about 30 pictures a second, the song line under the map, the CarPlay size button
-- **In the beta, being tested:** up to 60 pictures a second, a mirror of CarPlay on the driver display (also for Waze and Google Maps), High resolution, a song line with progress bar and "Up next", who is calling, a map speed gauge, range and fuel use, 8 themes, sound for music, start with the car, wireless CarPlay adapters
+- **In both versions, not confirmed in a car yet:** up to 60 pictures a second, a mirror of CarPlay on the driver display (also for Waze and Google Maps), High resolution, a song line with progress bar and "Up next", who is calling, a map speed gauge, range and fuel use, 8 themes, sound for music, start with the car, wireless CarPlay adapters
 
 ![The app](pictures/nordlys-app.png)
 
