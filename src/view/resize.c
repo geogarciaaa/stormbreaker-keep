@@ -1002,12 +1002,7 @@ void resize_turn(int which)
 }
 void map_turn(int on) { map_refused = 0; LOG("[map] the button: %s", on ? "on" : "off"); alone_since = 0; wanted = on ? MAP_TEST : without_it(); }
 void map_zoom(int in) { zoom = in ? ZOOM_IN : ZOOM_OUT; }
-#ifdef STABLE
-enum { RATE_TOP = RATE_CHIPS };                        /* a car has had 30, and not yet those in between */
-#else
-enum { RATE_TOP = RATE_FULL };
-#endif
-static void rate_is(int rate) { map_rate = rate_known(rate < RATE_TOP ? rate : RATE_TOP); if (look_is(LOOK_SMOOTH) != (map_rate >= RATE_CHIPS)) look_choose(LOOK_SMOOTH, map_rate >= RATE_CHIPS); }      /* those are for the unit's video chips */
+static void rate_is(int rate) { map_rate = rate_known(rate); if (look_is(LOOK_SMOOTH) != (map_rate >= RATE_CHIPS)) look_choose(LOOK_SMOOTH, map_rate >= RATE_CHIPS); }      /* those are for the unit's video chips */
 static void keep_rate(int rate)
 {
   rate_is(rate);

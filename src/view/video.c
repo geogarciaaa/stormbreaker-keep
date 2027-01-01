@@ -243,7 +243,7 @@ static int shut(void)
     LOG("[video] letting the 3.0 DirectShow filters go, %u pictures were given to them, %u kB", fed, fed_bytes >> 10);
     int r = graph30_close();
     decoder_closing = 0; stop_pending = 0;
-    if (r) second_closed(); else video_failed = 1;
+    if (r) { second_closed(); carplay_both_ended(); } else video_failed = 1;
     return r;
   }
   int ok = close_omx();
@@ -647,5 +647,5 @@ void video_end(void)
     LOGE("[video] decoder did not finish closing");
     video_failed = 1;
   }
-  if (graph30_end()) second_closed(); else video_failed = 1;
+  if (graph30_end()) { second_closed(); carplay_both_ended(); } else video_failed = 1;
 }

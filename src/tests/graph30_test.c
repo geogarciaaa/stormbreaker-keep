@@ -904,6 +904,8 @@ static int use_it(void *renderer, int (*can)(const u8 *, u32), void *about) { (v
 static int none_waits(void) { for (int n = 0; n < 200; n++, Sleep(10)) if (!two.waits && !count && two.in == two.out) return 1; return 0; }
 static HANDLE uses; static int stopped_meanwhile;
 static int uses_long(void *renderer, int (*can)(const u8 *, u32), void *about) { (void)renderer; (void)can; (void)about; SetEvent(uses); Sleep(60); stopped_meanwhile = W.runs[0] != 2 || W.runs[1] != 2; return 1; }
+static int uses_too_long(void *renderer, int (*can)(const u8 *, u32), void *about) { (void)renderer; (void)can; (void)about; SetEvent(uses); Sleep(INSIDE_MS + INSIDE_MS / 2); return 1; }
+static DWORD WINAPI uses_it_long(void *unused) { (void)unused; graph30_with_renderer(uses_too_long, 0); return 0; }
 static DWORD WINAPI uses_renderer(void *unused) { (void)unused; graph30_with_renderer(uses_long, 0); return 0; }
 static void two_videos(void)
 {
@@ -935,6 +937,8 @@ static void two_videos(void)
   map_frame++; for (int i = 0; i < 6; i++) map_picture(0, 748); u32 was = two.run; W.slow = 0; check("what was given behind a missing one is thrown away, all of it, and that is said once", none_waits() && (Sleep(50), two.run == was + 1) && two.given == 4);
   uses = CreateEventW(0, 0, 0, 0); CreateThread(0, 0, uses_renderer, 0, 0, 0); WaitForSingleObject(uses, 1000);
   check("closed while the scaler reads the decoder's memory: nothing is stopped before it is done", graph30_close() && !stopped_meanwhile && !inside && !lent && ALL_BACK() && (Sleep(20), blocks == 0));
+  runs_for_two(); map_picture(1, 748); calls[0] = 0; uses = CreateEventW(0, 0, 0, 0); CreateThread(0, 0, uses_it_long, 0, 0, 0); WaitForSingleObject(uses, 1000);
+  check("the iPhone goes while the map is being drawn, and that takes longer than the first wait for it: the decoder is stopped all the same before it is given back", graph30_close() && strstr(calls, "stop 2;") && !W.runs[0] && !W.read_late && !inside && !lent && ALL_BACK());
 
   runs_for_two(); map_picture(1, 748); W.lags = 4; W.slow = 5; int right = 1; for (int i = 0; i < 3 * TWO_LEVEL / 2; i++) { car_picture(0); right &= map_picture(0, 748); Sleep(9); }
   check("a decoder that is always some pictures behind: each video goes on, and it is held up only now and then to see that none is missing", right && until((volatile int *)&I.fed, TWO_PROVEN + 3 * TWO_LEVEL / 2, 3000) && until((volatile int *)&two.given, 1 + 3 * TWO_LEVEL / 2, 2000) && came_out((int)two.in) && W.most_late > 1 && two.held > 0 && two.held <= 4 && !two.breaks && graph30_second_done(0, &at) == (int)map_number && !W.timed && graph30_state() == G30_PICTURE && graph30_close() && ALL_BACK()); W.lags = W.slow = 0;

@@ -63,6 +63,8 @@ enum { SEEN_VIEW, SEEN_CAR, SEEN_DECODER, SEEN_GRAPH, SEEN_ALL };
 extern volatile u32 box_seen[SEEN_ALL];                /* when these threads last went round */
 #define SEEN(who) (box_seen[who] = GetTickCount())
 #define STEP_SHOWS "CarPlay is to be shown"            /* the step that begins each picture */
+extern char box_last[200];
+void carplay_both_ended(void);                         /* the decoder is closed, and all went well */
 extern int box_end_was;                                /* how the last run ended. BROKE_OFF: badly, or it cannot be told; IN_PICTURE: badly, and CarPlay's picture was up or on its way */
 enum { BOX_WELL, BOX_BROKE_OFF, BOX_IN_PICTURE };
 extern volatile unsigned box_slept;                    /* how often the unit has slept while the app was open */

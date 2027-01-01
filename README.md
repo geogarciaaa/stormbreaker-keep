@@ -46,7 +46,14 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
-**0.19.0, the beta** (on the branches `beta` and `more-fps`. No car has run it)
+**0.19.1, the beta** (on the branches `beta` and `more-fps`. No car has run it)
+- **For a head unit that froze after the iPhone was disconnected** (one car, 31 December 2026, with a beta; the cause is not proven).
+  - A mistake in closing is gone: if the driver map was just being drawn when the iPhone went, and the drawing took long, the video decoder could be given back while it was still running. This correction is from Stormbreaker 0.3.1.
+  - If a run ends badly while the display passes over the fourth bytes (the faster map, since 0.16.0), this version does without that from then on. A driver's head unit restarted twice with the same method in Stormbreaker, and nobody knows yet whether it was the reason.
+  - The same for Smoother CarPlay together with the driver map (since 0.18.0): after one bad end this version has only the map.
+- **Show report** says "LAST RUN ENDED BADLY", with what Nordlys did last.
+
+**0.19.0** (on the branches `beta` and `more-fps`. No car has run it)
 - **Wireless adapters and the driver map.** The car now says of what type its second screen is. Without that, an Ottocast U2-Air on an IHU 3.0 did not get past its own page while a map was offered; with it CarPlay and the map came, in a 2018 S90 (BlazingUFO, proposal 12 for CarPlay Core; ppftt found the same with a Carlinkit Mini Ultra 3 on a 3.2, proposal 11). In Nordlys no car has tried it.
 - **Directions and text** in five sizes, in Settings, Map: Small, Normal, Medium, Large, Extra large. It counts from the next connection. The iPhone gets more or fewer dots for the same place, so the turn, the street names and the arrival time are all of that size. The extra pictures for 60 a second come only with Normal. If the video chips do not take a size, Normal comes back by itself.
 - **What the car says**, on the line (Settings, Look, Driver display, Car), all off at first: this trip; compass, height and slope; G-force; tire pressures; and warnings for an open door, a low tire and low fuel. A **speed alert** at a speed of your own, by GPS. It does not know the road's limit. All of it also while music plays, if you like.

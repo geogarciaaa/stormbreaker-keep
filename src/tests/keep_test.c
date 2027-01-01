@@ -162,7 +162,7 @@ int main(void)
   app(1, 1, 0); run(5000); check("the last run died with the map: nothing begins by itself, and the mark is used up", phase == OFF && !wanted && !marks[1] && marks[0]);
   map_turn(1); run(400); check("a tap begins it all the same", phase == ON);
   app(1, 2, 0); run(400); check("it was only once, as after a drive of less than a minute: the map begins, and that is noted", phase == ON && marks[8] && !marks[1]); plug(); run(400); check("the first mark is there again meanwhile", marks[1] && marks[8]); run(61000); check("a good minute: all is forgotten", map_state == MAP_SHOWS && !marks[1] && !marks[8]);
-  keeps_rate = 1; app(1, 0, 0); map_choose_rate(RATE_FULL); app(1, 2, 0); run(400); check("and it has its speed still", map_rate == RATE_TOP && phase == ON); app(1, 1, 0); run(400); check("not after two", map_rate == RATE_USUAL && phase == OFF && !marks[8]); keeps_rate = 0;
+  keeps_rate = 1; app(1, 0, 0); map_choose_rate(RATE_FULL); app(1, 2, 0); run(400); check("and it has its speed still", map_rate == RATE_FULL && phase == ON); app(1, 1, 0); run(400); check("not after two", map_rate == RATE_USUAL && phase == OFF && !marks[8]); keeps_rate = 0;
   app(1, 0, 1); run(5000); check("the last start ended badly: nothing begins by itself", phase == OFF && !wanted);
   app(1, 0, 0); the_car.library = 0; run(20000); check("the car's library is not there yet: it waits", phase == OFF && wanted == MAP_TEST && !map_state); the_car.library = 0x100000; run(400); check("and begins when it is", phase == ON);
   app(1, 0, 0); the_car.library = 0; run(61000); check("it never comes: said after a minute", phase == OFF && !wanted && map_state == RESIZE_OTHER_CAR);
@@ -240,16 +240,12 @@ int main(void)
     keeps_rate = 1; app(1, 0, 0); run(400); check("chips: kept over a restart", want[MAP_TEST].map_fps == 30 && map_rate == 30 && smooth);
     app(1, 0, 0); chips_refused = 1; map_turn(0); run(3000); map_turn(1); run(400); check("chips: this unit's cannot: 15 by the processor, in the small picture, and the choice stays", want[MAP_TEST].map_fps == 15 && want[MAP_TEST].map_width == MAP_W && !part_wide && map_rate == 30);
     app(1, 1, 0); run(400); check("chips: the last run died with the map: 15 again", map_rate == 15 && !smooth && !marks[6]);
-#ifdef STABLE
-    app(1, 0, 0); map_choose_rate(60); map_turn(0); run(3000); map_turn(1); run(400); check("stable: 60 of another version is 30 here", map_rate == 30 && want[MAP_TEST].map_fps == 30 && marks[6] && !marks[7]); tells_fps = 30; plug(); run(2000); check("stable: the map shows", map_state == MAP_SHOWS); keeps_rate = 0; unplug();
-#else
     app(1, 0, 0); map_choose_rate(60); map_turn(0); run(3000); map_turn(1); run(400); check("chips: 60, a trial", want[MAP_TEST].map_fps == 60 && marks[7] && !marks[6]);
     rate_look poor = { 5000, 200, 0, 1, 0, 40, 1 }; dim_quick = 1; for (int i = 0; i < 12; i++) map_load(&poor); check("chips: too many: only our own pictures stop, and the choice stays", map_rate == RATE_FULL && !dim_quick && !marks[6] && marks[7]);
     { rate_look fine = { 5000, 150, 0, 0, 0, 150, 1 }; quick_may = 1; map_live(&fine); int early = dim_quick; run(QUICK_AGAIN_MS + 1000); map_live(&fine); check("chips: and after two minutes there are some again", !early && dim_quick); }
     dim_quick = 1; for (int i = 0; i < 24; i++) map_load(&poor); check("chips: too many also without ours: 30 the next time", map_rate == 30 && marks[6] && !marks[7]);
     tells_fps = 60; plug(); sending = 0; run(62000); check("chips: no map in the large picture within a minute: once more", wanted == MAP_TEST || phase == ON); unplug(); run(3000);
     check("chips: and then in the small one", phase == ON && want[MAP_TEST].map_width == MAP_W && want[MAP_TEST].map_fps == 15); tells_fps = 15; plug(); run(2000); check("chips: which comes", map_state == MAP_SHOWS); keeps_rate = 0; unplug();
-#endif
   }
   { /* wireless adapters: the iPhone is behind them */
     app(1, 0, 0); run(400);
