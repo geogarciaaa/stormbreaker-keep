@@ -36,11 +36,21 @@ static int get_file(void *p, unsigned n, DWORD *got) { *got = note_there && disk
 #define DeleteFileW(p) ((void)(p), note_there = 0, 1)
 #define GetFileAttributesW(p) ((void)(p), note_there ? 0u : INVALID_FILE_ATTRIBUTES)
 #define GetLastError() 0u
-volatile int player_y = 346;
+volatile int player_y = 346, player_design;
 #include "../view/dim.c"
-static u32 line_is[PLAYER_W * PLAYER_H]; static const u32 *line_now; static u32 line_changes; const u32 *player_strip(void) { return line_now; } u32 player_changes(void) { return line_changes; }
-static void line(u32 colour) { for (int i = 0; i < PLAYER_W * PLAYER_H; i++) line_is[i] = colour; line_now = colour ? line_is : 0; line_changes++; }
+static u32 line_is[PLAYER_W * PLAYER_MOST]; static const u32 *line_now; static u32 line_changes; const u32 *player_strip(void) { return line_now; } u32 player_changes(void) { return line_changes; }
+static void line(u32 colour) { for (int i = 0; i < PLAYER_W * PLAYER_MOST; i++) line_is[i] = colour; line_now = colour ? line_is : 0; line_changes++; }
 static int line_on_show(u32 colour) { const volatile u32 *d = dim_live_dots(0); int n = 0, beside = 0; for (int y = PLAYER_Y - 2; y < PLAYER_Y + PLAYER_H + 2; y++) for (int x = PLAYER_X - 2; x < PLAYER_X + PLAYER_W + 2; x++) { int in = y >= PLAYER_Y && y < PLAYER_Y + PLAYER_H && x >= PLAYER_X && x < PLAYER_X + PLAYER_W, is = d[y * GAUGE_W + x] == colour; n += in && is; beside += !in && is; } return n == PLAYER_W * PLAYER_H && !beside; }
+/* a pill or a card of one colour over a map of another one: whole dots inside, the map's outside, and the right mixture between them, also if it was laid there more than once */
+static int shape_on_show(u32 colour, u32 map)
+{
+  const volatile u32 *d = dim_live_dots(0); int wrong = 0;
+  for (int y = -2; y < player_high() + 2; y++) for (int x = -2; x < PLAYER_W + 2; x++) {
+    int part = player_part(x, y); u32 is = d[(player_y + y) * GAUGE_W + PLAYER_X + x];
+    for (int k = 0; k < 24; k += 8) { int want = (int)((map >> k & 255) * (EDGE_PARTS - part) + (colour >> k & 255) * part) / EDGE_PARTS, off = (int)(is >> k & 255) - want; wrong += off > 1 || off < -1; }
+  }
+  return !wrong;
+}
 
 static int checks, fails;
 static void check(const char *what, int ok) { checks++; if (!ok) fails++; printf("%s %s\n", ok ? "ok   " : "FAIL ", what); }
@@ -139,6 +149,15 @@ int main(void)
     line(0); dim_live_player(); for (int i = 0; i < 3; i++) show_one(); check("it goes with the next picture", !line_on_show(0xFF445566) && dim_live_dots(0)[PLAYER_Y * GAUGE_W + PLAYER_X] == (BLACK | paint)); dim_quick = 0; for (int i = 0; i < 4; i++) { dim_live_draw(grey, grey, grey, GAUGE_W, GAUGE_W / 2, 1); later(20); }
     line(0xFF778899); whole = 1; for (int i = 0; i < 4; i++) { later(120); dim_live_draw(grey, grey, grey, GAUGE_W, GAUGE_W / 2, 1); whole &= line_on_show(0xFF778899); later(20); } line(0xFF99AABB); dim_live_player(); check("the same when the processor draws", whole && line_on_show(0xFF99AABB));
     line(0); for (int i = 0; i < 2; i++) { dim_live_draw(grey, grey, grey, GAUGE_W, GAUGE_W / 2, 1); later(20); } check("and the map is there again under it", dim_live_dots(0)[PLAYER_Y * GAUGE_W + PLAYER_X] == BLACK && dim_live_dots(0)[(PLAYER_Y + PLAYER_H - 1) * GAUGE_W + PLAYER_X + PLAYER_W - 1] == BLACK); dim_quick = 1; for (int i = 0; i < 6; i++) show_one();
+    for (int k = DESIGN_PILL; k <= DESIGN_CARD; k++) {
+      player_design = k; player_y = k == DESIGN_CARD ? PLAYER_CARD_Y : PLAYER_Y; whole = 1;
+      line(0xFF2244CC); for (int i = 0; i < 9; i++) { show_one(); whole &= shape_on_show(0xFF2244CC, BLACK | paint); } line(0xFF2244CC); dim_live_player(); whole &= shape_on_show(0xFF2244CC, BLACK | paint);
+      check("a rounded one: the map is beside it in each picture of the chips, and its ends are soft, once", whole && !torn);
+      dim_quick = 0; for (int i = 0; i < 5; i++) { later(120); dim_live_draw(grey, grey, grey, GAUGE_W, GAUGE_W / 2, 1); if (i) whole &= shape_on_show(0xFF2244CC, BLACK); later(20); line(0xFF2244CC); dim_live_player(); if (i) whole &= shape_on_show(0xFF2244CC, BLACK); } check("the same when the processor draws", whole);
+      line(0); for (int i = 0; i < 3; i++) { dim_live_draw(grey, grey, grey, GAUGE_W, GAUGE_W / 2, 1); later(120); } whole = 1; for (int y = player_y; y < player_y + player_high(); y++) whole &= dim_live_dots(0)[y * GAUGE_W + PLAYER_X + PLAYER_W / 2] == BLACK; check("and the map is there again under it", whole);
+      dim_quick = 1; for (int i = 0; i < 6; i++) show_one();
+    }
+    player_design = DESIGN_LINE; player_y = PLAYER_Y;
     /* the car sets its own addresses in between, as it does now and then */
     regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + PICTURE_1] = at_map[1]; regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + PICTURE_2] = at_map[0]; later(30);
     check("the car takes its layer back once: ours is there again", dim_live_scaled(draws, 0, 0) == DRAW_DONE && is_our(regs[LAYER_1 + LAYER_MAP * NEXT_LAYER + PICTURE_1], live.at)); later(20);

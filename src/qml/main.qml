@@ -95,6 +95,7 @@ Item {
     property bool upNext: false                   // and what comes after it
     property bool gauge: false                    // how many pictures a second the map has
     property bool breaks: false                   // a word after each two hours
+    property int design: 0                        // of the song line: 0 a line, 1 a pill, 2 a card with two rows. view/player.h
     property int lineStyle: 0                     // 0 dark, 1 light, 2 the theme's colour
     property bool brief: false                    // the song goes after some seconds, until something changes
     property int mirror: 0                        // the driver display shows 0 the iPhone's map, 1 to 3 a part of CarPlay
@@ -480,6 +481,13 @@ Item {
                     }
                     Item { width: 1; height: 10; visible: lineParts.at === 0 }
                     Choice {
+                        objectName: "designs"; visible: lineParts.at === 0
+                        width: parent.width; height: 60; size: 24
+                        words: ["Line", "Pill", "Card"]; names: ["design0", "design1", "design2"]; at: plane.design
+                        onChosen: { plane.design = which; plane.command(67, which) }
+                    }
+                    Item { width: 1; height: 10; visible: lineParts.at === 0 }
+                    Choice {
                         objectName: "lineStyles"; visible: lineParts.at === 0
                         width: parent.width; height: 60; size: 24
                         words: ["Dark", "Light", "Color"]; names: ["line0", "line1", "line2"]; at: plane.lineStyle
@@ -507,7 +515,7 @@ Item {
                         onTapped: { plane.fastAt = (plane.fastAt + 1) % 9; plane.command(61, plane.fastAt) }
                     }
                     Option { objectName: "hello"; visible: lineParts.at === 2; width: parent.width; height: 72; title: "Greeting"; sub: "Good morning, and your range"; on: plane.hello; onTapped: { plane.hello = !plane.hello; plane.command(66, plane.hello ? 1 : 0) } }
-                    Option { objectName: "lineTop"; visible: lineParts.at === 2; width: parent.width; height: 72; title: "Line above the map"; sub: "Else it is below the map"; on: plane.lineTop; onTapped: { plane.lineTop = !plane.lineTop; plane.command(63, plane.lineTop ? 1 : 0) } }
+                    Option { objectName: "lineTop"; visible: lineParts.at === 2; width: parent.width; height: 72; title: "Player above the map"; sub: "Else it is below the map"; on: plane.lineTop; onTapped: { plane.lineTop = !plane.lineTop; plane.command(63, plane.lineTop ? 1 : 0) } }
                     Option { objectName: "lineDims"; visible: lineParts.at === 2; width: parent.width; height: 72; title: "Darker at night"; sub: "From 7 PM to 7 AM"; on: plane.lineDims; onTapped: { plane.lineDims = !plane.lineDims; plane.command(64, plane.lineDims ? 1 : 0) } }
                     Option { objectName: "songColor"; visible: lineParts.at === 2; width: parent.width; height: 72; title: "Color by song"; sub: "Each song has its own"; on: plane.songColor; lastOne: true; onTapped: { plane.songColor = !plane.songColor; plane.command(65, plane.songColor ? 1 : 0) } }
                     Item { width: 1; height: 16 }

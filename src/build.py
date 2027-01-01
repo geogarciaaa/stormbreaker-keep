@@ -249,7 +249,7 @@ def package():
     night_sky().save(os.path.join(PKG, "qml", "night.png"), optimize=True)
     night_sky(light=True).save(os.path.join(PKG, "qml", "day.png"), optimize=True)
     for i in range(len(GLOWS)): glow(i).save(os.path.join(PKG, "qml", "glow%d.png" % i), optimize=True)
-    shutil.copy(os.path.join(HERE, "view", "letters.bin"), PKG)      # the driver display's: tests/make_letters.py
+    for name in ("letters.bin", "letters1.bin", "letters2.bin"): shutil.copy(os.path.join(HERE, "view", name), PKG)      # the driver display's: tests/make_letters.py
     for which in SIGNS:
         for name, ink in (("dark", "#0b0f1e"), ("light", "#ffffff")): sign(which, ink).save(os.path.join(PKG, "qml", "sign-%s-%s.png" % (which, name)), optimize=True)
     if os.environ.get("NEMFAKEGRAPH"):      # 1.4 MB for tests that are not on the page any more: only the emulator needs them

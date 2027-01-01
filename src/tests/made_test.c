@@ -27,7 +27,7 @@ static int marks_there;
 #undef ROWS
 #include <stdarg.h>
 volatile int map_rate = 60; int fmt(char *to, int room, const char *f, ...) { va_list a; va_start(a, f); int n = vsnprintf(to, (size_t)room, f, a); va_end(a); return n; }
-volatile int player_y = 346;
+volatile int player_y = 346, player_design;
 #include "../view/second.c"
 
 static int checks, fails;

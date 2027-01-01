@@ -46,7 +46,14 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 
 ## What was changed
 
-**0.19.1, the beta** (on the branches `beta` and `more-fps`. No car has run it)
+**0.21.0, the beta** (on the branches `beta` and `more-fps`. No car has run it)
+- **Three designs for the player on the driver display** (Settings, Look, Driver display, Song): **Line**, as before; **Pill**, narrower and round, with a ring that fills up as the song goes on; **Card**, with the song in one row, who it is by in the next, and a square with the song's first letter, as the car has no cover. All colours and styles, calls, warnings and the car's information work with each.
+  - The map can be seen beside the round ends.
+  - iOS shows an arrival time only if 327 rows of the map are free. So the card is 44 rows high and not more, and the iPhone may use 8 more rows at the top. It hears of that when it connects, so connect it again after choosing Card.
+- "Line above the map" is called "Player above the map" now.
+- This beta also has all of stable 0.20.0.
+
+**0.19.1** (on the branches `beta` and `more-fps`. No car has run it)
 - **For a head unit that froze after the iPhone was disconnected** (one car, 31 December 2026, with a beta; the cause is not proven).
   - A mistake in closing is gone: if the driver map was just being drawn when the iPhone went, and the drawing took long, the video decoder could be given back while it was still running. This correction is from Stormbreaker 0.3.1.
   - If a run ends badly while the display passes over the fourth bytes (the faster map, since 0.16.0), this version does without that from then on. A driver's head unit restarted twice with the same method in Stormbreaker, and nobody knows yet whether it was the reason.

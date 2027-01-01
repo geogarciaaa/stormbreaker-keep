@@ -4,37 +4,45 @@
  * a jump within a song is not noticed. How long a song is, and what comes after it, is learned by listening: known.c. */
 #include "player.h"
 #include "known.h"
-volatile int player_y = PLAYER_Y;
+volatile int player_y = PLAYER_Y, player_design;
 
 typedef struct { u16 code; u8 w; signed char left; u8 on, no, no2, no3; u32 at; } letter;
 typedef char letter_is_12[sizeof(letter) == 12 ? 1 : -1];
-static const letter *letters; static const u8 *ink; static int nletters, high;
-int player_letters(const void *file, u32 bytes)
+enum { BIG, MEDIUM, SMALL, FACES };
+typedef struct { const letter *letters; const u8 *ink; int n, high; } face_of;
+static face_of faces[FACES]; static const face_of *face = faces;      /* what is written with now. Only on the thread that draws */
+static int lines_at = 26;                              /* and the row that it stands on */
+static void with(int which, int row) { face = &faces[faces[which].letters ? which : BIG]; lines_at = row; }
+int player_letters(const void *file, u32 bytes) { return player_letters_of(BIG, file, bytes); }
+int player_letters_of(int which, const void *file, u32 bytes)
 {
   const u8 *p = file;
-  letters = 0;
+  face_of *f = &faces[which];
+  f->letters = 0;
   if (bytes < 8 || p[0] != 'N' || p[1] != 'L' || p[2] != '0' || p[3] != '1') return 0;
   int n = p[4] | p[5] << 8, h = p[6] | p[7] << 8;
   if (h < 1 || h > PLAYER_H || 8 + (u32)n * sizeof(letter) > bytes) return 0;
   const letter *l = (const letter *)(const void *)(p + 8);
   u32 room = bytes - 8 - (u32)n * sizeof(letter);
   for (int i = 0; i < n; i++) if ((i && l[i].code <= l[i - 1].code) || l[i].at > room || (u32)l[i].w * (u32)h > room - l[i].at) return 0;
-  letters = l; ink = p + 8 + (u32)n * sizeof(letter); nletters = n; high = h;
+  f->letters = l; f->ink = p + 8 + (u32)n * sizeof(letter); f->n = n; f->high = h;
   return n > 0;
 }
 static const letter *find(u32 code)
 {
-  int a = 0, b = nletters - 1;
-  while (a <= b) { int m = (a + b) / 2; if (letters[m].code == code) return &letters[m]; if (letters[m].code < code) a = m + 1; else b = m - 1; }
+  const letter *is = face->letters;
+  int a = 0, b = face->n - 1;
+  while (a <= b) { int m = (a + b) / 2; if (is[m].code == code) return &is[m]; if (is[m].code < code) a = m + 1; else b = m - 1; }
   return 0;
 }
 static int width(const u16 *t) { int w = 0; for (; *t; t++) { const letter *l = find(*t); w += l ? l->on : 0; } return w; }
 /* Can it be read with our letters? Those of other scripts are not there, and half a title says less than none */
 int player_readable(const u16 *t) { int all = 0, ours = 0; for (; *t; t++) if (*t != ' ') { all++; ours += find(*t) != 0; } return ours && ours * 10 >= all * 8; }
 
+enum { DOTS = PLAYER_W * PLAYER_MOST };
 enum { STRIPS = 6 };                                   /* a new one is drawn into the one that was shown longest ago */
-static u32 strip[STRIPS][PLAYER_W * PLAYER_H] __attribute__((aligned(16)));
-static u32 sheet[PLAYER_W * PLAYER_H] __attribute__((aligned(16))), before[PLAYER_W * PLAYER_H] __attribute__((aligned(16)));      /* what is to be there, and what was there when the fade began */
+static u32 strip[STRIPS][DOTS] __attribute__((aligned(16)));
+static u32 sheet[DOTS] __attribute__((aligned(16))), before[DOTS] __attribute__((aligned(16)));      /* what is to be there, and what was there when the fade began */
 static const u32 *volatile shown; static volatile u32 changes; static int next;
 enum { GROUND = 0xFF101626, EDGE = 0xFF5FE0B5, WORDS = 0xFFFFFFFF, SOFT = 0xFFA9B4D6, DARK = 0xFF0B1220 };
 /* How the line looks: the owner's colour from the page (qml/Theme.js has the same ones), on dark, on light, or the colour itself with dark words */
@@ -57,8 +65,9 @@ static u32 mix_dots(u32 a, u32 b, u32 k)                    /* k of 256 of b. Tw
 static void publish(u32 k)                             /* 256: the new one alone */
 {
   u32 *to = strip[next];
-  if (k >= 256) memcpy(to, sheet, sizeof sheet);
-  else for (int i = 0; i < PLAYER_W * PLAYER_H; i++) to[i] = before[i] == sheet[i] ? sheet[i] : mix_dots(before[i], sheet[i], k);
+  int all = PLAYER_W * player_high();
+  if (k >= 256) memcpy(to, sheet, (u32)all * 4);
+  else for (int i = 0; i < all; i++) to[i] = before[i] == sheet[i] ? sheet[i] : mix_dots(before[i], sheet[i], k);
   __sync_synchronize();
   shown = to; next = (next + 1) % STRIPS; changes++;
 }
@@ -83,15 +92,15 @@ void player_tick(u32 now)
 }
 static int put(u32 *to, int x, int end, const u16 *t, u32 colour)      /* from x on, not beyond end. Gives where the next letter would be */
 {
-  int top = (PLAYER_H + 1 - high) / 2 + 1;
+  int high = face->high, top = lines_at - high * 3 / 4;      /* see BASE in tests/make_letters.py */
   for (; *t; t++) {
     const letter *l = find(*t);
     if (!l) continue;
     if (x + l->on > end) break;
-    const u8 *p = ink + l->at;
+    const u8 *p = face->ink + l->at;
     for (int r = 0; r < high; r++) for (int c = 0; c < l->w; c++) {
       int px = x + l->left + c, py = top + r;
-      if (p[r * l->w + c] && px >= 0 && px < PLAYER_W && py >= 0 && py < PLAYER_H) to[py * PLAYER_W + px] = blend(to[py * PLAYER_W + px], colour, p[r * l->w + c]);
+      if (p[r * l->w + c] && px >= 0 && px < PLAYER_W && py >= 0 && py < PLAYER_MOST) to[py * PLAYER_W + px] = blend(to[py * PLAYER_W + px], colour, p[r * l->w + c]);
     }
     x += l->on;
   }
@@ -108,12 +117,32 @@ static int put_short(u32 *to, int x, int end, const u16 *t, u32 colour)      /* 
   part[n] = 0;
   return put(to, put(to, x, end, part, colour), end, DOTS, colour);
 }
-static void sign(u32 *to, int plays, u32 colour)                   /* a triangle, or two bars */
+static void sign_at(u32 *to, int plays, u32 colour, int X, int MID)      /* a triangle, or two bars */
 {
-  enum { X = 14, MID = PLAYER_H / 2, HALF = 8 };
+  enum { HALF = 8 };
   for (int r = -HALF; r <= HALF; r++) for (int c = 0; c < 2 * HALF; c++) {
     int in = plays ? c <= 2 * (HALF - (r < 0 ? -r : r)) * 7 / 8 : c < 5 || (c >= 9 && c < 14);
     if (in) to[(MID + r) * PLAYER_W + X + c] = colour;
+  }
+}
+static void sign(u32 *to, int plays, u32 colour) { sign_at(to, plays, colour, 14, PLAYER_H / 2); }
+/* Where words are, for each design: from, to, and the row that they stand on */
+typedef struct { int from, to, row; } room_of;
+static room_of room(int line_from, int line_edge)
+{
+  if (player_design == DESIGN_PILL) return (room_of){ PILL_IN + 20, PLAYER_W - PILL_IN - 18, 26 };
+  if (player_design == DESIGN_CARD) return (room_of){ 16, PLAYER_W - 16, 31 };
+  return (room_of){ line_from, PLAYER_W - line_edge, 26 };
+}
+static void ground(u32 *to, u32 is, u32 edge, u32 rim)      /* what all the rest is drawn on: a line along its top, or a rim all around it */
+{
+  int w = player_wide(), h = player_high(), in = player_in(), round = player_design == DESIGN_PILL ? PILL_ROUND : CARD_ROUND;
+  for (int i = 0; i < PLAYER_W * h; i++) to[i] = i < 2 * PLAYER_W && player_design == DESIGN_LINE ? edge : is;
+  if (player_design == DESIGN_LINE) return;
+  for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+    if (x == round && y && y < h - 1) x = w - round;   /* between the rounded ends there is a rim in the first row and the last one only */
+    int part = round_part(w - 2, h - 2, round - 1, x - 1, y - 1);
+    if (part < EDGE_PARTS) to[y * PLAYER_W + in + x] = mix_dots(rim, is, (u32)part * 256 / EDGE_PARTS);
   }
 }
 
@@ -149,39 +178,64 @@ static int put_plain(u32 *to, int end, const char *s, u32 colour)      /* the sa
 }
 static void draw_call(u32 now)                         /* one that rings stands out: dark on green. One that goes on is as the song is */
 {
-  enum { TEXT_X = 40, EDGE_X = 12, MID = PLAYER_H / 2 };
+  enum { TEXT_X = 40, EDGE_X = 12 };
   static const u16 NOBODY[] = { 'P', 'h', 'o', 'n', 'e', ' ', 'c', 'a', 'l', 'l', 0 };
   static const u16 HANDSET[16] = { 0x3000, 0x7800, 0xF800, 0xF800, 0xF000, 0x7000, 0x7000, 0x3800, 0x3C00, 0x1E0C, 0x0F1E, 0x07FF, 0x03FF, 0x01FE, 0x007C, 0x0000 };
   u32 *to = sheet;
-  int rings = call.is.state == CALL_COMES, end = PLAYER_W - EDGE_X;
+  int rings = call.is.state == CALL_COMES;
+  room_of at = room(EDGE_X, EDGE_X);
+  int end = at.to, left = player_design == DESIGN_LINE ? 14 : at.from - 2, text = player_design == DESIGN_LINE ? TEXT_X : at.from + 24;
   u32 words = rings ? DARK : WORDS, soft = rings ? DARK : SOFT;
-  for (int i = 0; i < PLAYER_W * PLAYER_H; i++) to[i] = rings || i < 2 * PLAYER_W ? CALLS : GROUND;
-  for (int r = 0; r < 16; r++) for (int c = 0; c < 16; c++) if (HANDSET[r] >> (15 - c) & 1) to[(MID - 7 + r) * PLAYER_W + 14 + c] = rings ? DARK : CALLS;
+  with(BIG, at.row);
+  ground(to, rings ? CALLS : GROUND, CALLS, CALLS);
+  for (int r = 0; r < 16; r++) for (int c = 0; c < 16; c++) if (HANDSET[r] >> (15 - c) & 1) to[(player_high() / 2 - 7 + r) * PLAYER_W + left + c] = rings ? DARK : CALLS;
   if (call.is.state == CALL_ON && call.seen_begin) end = put_time(to, end, now - call.since, soft);
   else end = put_plain(to, end, rings ? "Incoming" : call.is.state == CALL_GOES_OUT ? "Calling" : call.is.state == CALL_WAITS ? "On hold" : "On a call", soft);
-  put_short(to, TEXT_X, end, player_readable(call.is.name) ? call.is.name : NOBODY, words);
+  put_short(to, text, end, player_readable(call.is.name) ? call.is.name : NOBODY, words);
   at_once();
 }
 /* How far the song is: the line at the top of it, which moves by parts of a dot, as one a second would be seen as steps */
-enum { BAR_H = 3, SMALLER = 16 };
+enum { BAR_H = 3, SMALLER = 16, RING_STEPS = 360, RING = 13, RING_IN = 10 };
 static u32 bar_at(u32 now)
 {
   u32 at = played(now);
   if (!wants.bar || !now_on.length || now_on.lost || !now_on.begun) return 0;
   if (at > now_on.length) at = now_on.length;
-  return 1 + (at / 16) * (PLAYER_W * SMALLER) / (now_on.length / 16);      /* an hour, the most that is learned, just has room in 32 bits */
+  return 1 + (at / 16) * (player_design == DESIGN_PILL ? RING_STEPS : PLAYER_W * SMALLER) / (now_on.length / 16);      /* an hour, the most that is learned, just has room in 32 bits */
+}
+static int d_inside(int x, int y) { x = 2 * x + 1; y = 2 * y + 1; return x * x + y * y <= 4 * (RING + 1) * (RING + 1); }      /* the corners beside the ring may be the rim's */
+static void draw_ring(u32 *to, u32 at)                 /* PILL: the same as a ring around the sign, from its top on with the clock. All of it anew: at 0 it is empty */
+{
+  enum { MID_X = PILL_IN + PILL_ROUND, MID_Y = PLAYER_H / 2, PER = 3, HALF = 5 };
+  static const short SIN[] = { 0, 265, 512, 724, 887, 989, 1024 };      /* of each 15 degrees, 1024 long */
+  int turn = at ? (int)at - 1 : 0, q = turn / 90 % 4, k = turn % 90;
+  int s = k / 15, sin = SIN[s] + (SIN[s < 6 ? s + 1 : 6] - SIN[s]) * (k % 15) / 15, c = 90 - k, t = c / 15, cos = SIN[t] + (SIN[t < 6 ? t + 1 : 6] - SIN[t]) * (c % 15) / 15;
+  int dx = q == 0 ? sin : q == 1 ? cos : q == 2 ? -sin : -cos, dy = q == 0 ? -cos : q == 1 ? sin : q == 2 ? cos : -sin;      /* where it ends; down is more */
+  for (int y = -RING; y < RING; y++) for (int x = -RING; x < RING; x++) {
+    int in = 0, on = 0;
+    for (int p = 0; p < PER * PER; p++) {
+      int px = (x * PER + p % PER) * 2 + 1, py = (y * PER + p / PER) * 2 + 1, d = px * px + py * py;      /* in sixths of a dot */
+      if (d > 4 * PER * PER * RING * RING || d < 4 * PER * PER * RING_IN * RING_IN) continue;
+      int before = px * dy - py * dx >= 0;             /* less than half a turn before the end */
+      in++; on += turn >= RING_STEPS || (turn && (turn <= 180 ? px >= 0 && before : px >= 0 || before));
+    }
+    if (d_inside(x, y)) to[(MID_Y + y) * PLAYER_W + MID_X + x] = blend(look.ground, blend(look.track, look.edge, in ? (u32)on * 255 / (u32)in : 0), (u32)in * 255 / (PER * PER));
+  }
+  for (int r = -HALF; r <= HALF; r++) for (int x = 0; x < 2 * HALF; x++) if (now_on.is.plays ? x <= 2 * (HALF - (r < 0 ? -r : r)) * 7 / 8 : x < 3 || (x >= 6 && x < 9)) to[(MID_Y + r) * PLAYER_W + MID_X - 4 + x] = look.words;
 }
 static void draw_bar(u32 *to, u32 at)
 {
   u32 fill = look.edge, under = look.track;
+  if (player_design == DESIGN_PILL) { draw_ring(to, at); return; }
   if (!at) return;
+  if (player_design == DESIGN_CARD) to += (PLAYER_MOST - BAR_H) * PLAYER_W;      /* along its lower edge */
   int whole = (int)(at - 1) / SMALLER;
   for (int y = 0; y < BAR_H; y++) for (int x = 0; x < PLAYER_W; x++) to[y * PLAYER_W + x] = x < whole ? fill : x == whole ? mix_dots(under, fill, (at - 1) % SMALLER * 256 / SMALLER) : under;
 }
 /* The map's pictures a second, as a half ring that fills up to 60. Whole numbers only: a direction for each 5 of them, 1024 long */
 static int put_rate(u32 *to, int end, int rate, u32 colour)
 {
-  enum { R = 14, IN = 9, MID_Y = PLAYER_H / 2 + 7, PER = 3, GAP = 14, MOST = 60, STEP = 5 };
+  enum { R = 14, IN = 9, PER = 3, GAP = 14, MOST = 60, STEP = 5 };
   static const short COS[] = { 1024, 989, 887, 724, 512, 265, 0, -265, -512, -724, -887, -989, -1024 }, SIN[] = { 0, 265, 512, 724, 887, 989, 1024, 989, 887, 724, 512, 265, 0 };
   int is = rate < 0 ? 0 : rate > MOST ? MOST : rate, k = is / STEP, part = is % STEP;
   int c = COS[k], s = SIN[k];
@@ -197,23 +251,56 @@ static int put_rate(u32 *to, int end, int rate, u32 colour)
       if (py < 0 || d > 4 * PER * PER * R * R || d < 4 * PER * PER * IN * IN) continue;
       in++; on += is && px * s + py * c <= 0;       /* from the left end on, up to its direction */
     }
-    if (in) { u32 *at = &to[(MID_Y + y) * PLAYER_W + mid + x]; *at = blend(*at, blend(look.track, lit, (u32)on * 255 / (u32)in), (u32)in * 255 / (PER * PER)); }
+    if (in) { u32 *at = &to[(lines_at - 2 + y) * PLAYER_W + mid + x]; *at = blend(*at, blend(look.track, lit, (u32)on * 255 / (u32)in), (u32)in * 255 / (PER * PER)); }
   }
   return end - 2 * R - GAP;
 }
-static void put_words(u32 *to, int x, int end, const char *s, u32 colour) { u16 t[SONG_ROOM]; int n = 0; for (; s[n] && n < SONG_ROOM - 1; n++) t[n] = (u8)s[n]; t[n] = 0; put_short(to, x, end, t, colour); }
+static void put_words(u32 *to, int x, int end, const char *s, u32 colour) { u16 t[SONG_ROOM]; int n = 0; for (; s[n] && n < SONG_ROOM - 1; n++) t[n] = (u8)s[n];  t[n] = 0; if (player_design != DESIGN_LINE && x + width(t) > end) { with(MEDIUM, lines_at - 1); if (x + width(t) > end) with(SMALL, lines_at - 1); } put_short(to, x, end, t, colour); }
 static void draw_other(u32 now, int softly)            /* no song, or something that is more important than it for a moment */
 {
-  enum { EDGE_X = 16 };
-  int end = PLAYER_W - EDGE_X;
+  room_of at = room(16, 16);
+  int end = at.to, EDGE_X = at.from;
   static const looks_of STANDS_OUT = { DARK, 0xFFFFB02E, DARK, DARK, 0xFFB87A10 };
   int warns = wants.note && wants.note[0] == '!';
   look = warns ? STANDS_OUT : calm_look;
-  for (int i = 0; i < PLAYER_W * PLAYER_H; i++) sheet[i] = i < 2 * PLAYER_W ? look.edge : look.ground;
+  with(BIG, at.row);
+  ground(sheet, look.ground, look.edge, look.track);
   if (wants.note) put_words(sheet, EDGE_X, end, wants.note + warns, look.words);
   else { if (wants.rate >= 0) end = put_rate(sheet, end, wants.rate, look.soft); put_words(sheet, EDGE_X, end, wants.info[0] ? wants.info : "Driver map speed", wants.info[0] ? look.words : look.soft); }
   wants.note_drawn = wants.note; wants.rate_drawn = wants.rate; memcpy(wants.info_drawn, wants.info, sizeof wants.info);
   ready(now, softly);
+}
+/* CARD: a square with the first letter of the song, as the car has no cover of it; then the song, and below it who it is by */
+static void draw_card(u32 now)
+{
+  enum { AT_X = 7, AT_Y = 5, SIDE = 32, TEXT = 50, EDGE = 14, ROW = 19, BELOW = 35, MID = 28 };
+  static const u16 MUSIC[] = { 'M', 'u', 's', 'i', 'c', 0 }, NEXT[] = { 'U', 'p', ' ', 'n', 'e', 'x', 't', 0 }, NEXT_IN[] = { 'N', 'e', 'x', 't', ' ', 's', 'o', 'n', 'g', ' ', 'i', 'n', 0 };
+  u32 *to = sheet;
+  const song *s = &now_on.is;
+  const u16 *title = player_readable(s->title) ? s->title : 0, *artist = player_readable(s->artist) ? s->artist : 0;
+  int end = PLAYER_W - EDGE;
+  ground(to, look.ground, look.edge, look.track);
+  now_on.bar = bar_at(now);
+  draw_bar(to, now_on.bar);
+  for (int y = 0; y < SIDE; y++) for (int x = 0; x < SIDE; x++) to[(AT_Y + y) * PLAYER_W + AT_X + x] = mix_dots(look.ground, look.edge, (u32)round_part(SIDE, SIDE, 8, x, y) * 256 / EDGE_PARTS);
+  u16 first[2] = { title ? title[0] : 0, 0 };
+  if (first[0] >= 'a' && first[0] <= 'z') first[0] -= 32;
+  with(BIG, AT_Y + SIDE / 2 + 9);
+  const letter *l = s->plays && first[0] > ' ' ? find(first[0]) : 0;
+  if (l && l->w) put(to, AT_X + (SIDE - l->w) / 2 - l->left, AT_X + SIDE + 8, first, look.ground); else sign_at(to, s->plays, look.ground, AT_X + 9, AT_Y + SIDE / 2);
+  with(MEDIUM, MID);
+  if (wants.rate >= 0 && !popping) end = put_rate(to, end, wants.rate, look.soft);
+  if (now_on.ends) {
+    const u16 *is = now_on.in_order >= known_least(now_on.key) ? known_next(now_on.key) : 0;
+    u32 at = played(now);
+    if (is && !player_readable(is)) is = 0;
+    end = put_time(to, end, at < now_on.length ? now_on.length - at + 999 : 0, look.soft);
+    if (is) { with(MEDIUM, ROW); put_short(to, TEXT, end, is, look.words); with(SMALL, BELOW); put_short(to, TEXT, end, NEXT, look.edge); } else put_short(to, TEXT, end, NEXT_IN, look.words);
+    return;
+  }
+  if (now_on.begun) end = put_time(to, end, played(now), look.soft);
+  if (title && artist) { with(MEDIUM, ROW); put_short(to, TEXT, end, title, look.words); with(SMALL, BELOW); put_short(to, TEXT, end, artist, look.soft); }
+  else put_short(to, TEXT, end, title ? title : artist ? artist : MUSIC, look.words);      /* one row, in the middle */
 }
 static void draw(u32 now, int softly)
 {
@@ -221,17 +308,20 @@ static void draw(u32 now, int softly)
   if (wants.note) { draw_other(now, softly); return; }
   wants.note_drawn = 0; wants.rate_drawn = wants.rate;
   look = popping ? pop_look : calm_look;
-  enum { TEXT_X = 40, EDGE_X = 12 };
+  if (player_design == DESIGN_CARD) { draw_card(now); ready(now, softly); return; }
+  room_of has = room(12, 12);
+  const int TEXT_X = player_design == DESIGN_PILL ? PILL_IN + 38 : 40;
   static const u16 DASH[] = { ' ', 0x2013, ' ', 0 };
   u32 *to = sheet;
   const song *s = &now_on.is;
-  int end = PLAYER_W - EDGE_X, title = player_readable(s->title), artist = player_readable(s->artist);
-  for (int i = 0; i < PLAYER_W * PLAYER_H; i++) to[i] = i < 2 * PLAYER_W ? look.edge : look.ground;
+  int end = has.to, title = player_readable(s->title), artist = player_readable(s->artist);
+  with(BIG, has.row);
+  ground(to, look.ground, look.edge, look.track);
   u32 words = look.words, soft = look.soft;
   now_on.bar = bar_at(now);
   draw_bar(to, now_on.bar);
-  sign(to, s->plays, look.edge);
-  if (wants.rate >= 0 && !popping) end = put_rate(to, end, wants.rate, soft);
+  if (player_design == DESIGN_LINE) sign(to, s->plays, look.edge);
+  if (wants.rate >= 0 && !popping && !(now_on.ends && player_design == DESIGN_PILL)) end = put_rate(to, end, wants.rate, soft);      /* there is no room for both in the pill */
   if (now_on.ends) {
     static const u16 NEXT[] = { 'U', 'p', ' ', 'n', 'e', 'x', 't', ' ', ' ', 0 };
     const u16 *is = now_on.in_order >= known_least(now_on.key) ? known_next(now_on.key) : 0;
@@ -244,8 +334,12 @@ static void draw(u32 now, int softly)
   if (now_on.begun) end = put_time(to, end, played(now), soft);
   if (!title && !artist) { static const u16 MUSIC[] = { 'M', 'u', 's', 'i', 'c', 0 }; put(to, TEXT_X, end, MUSIC, words); }
   else if (title && artist && TEXT_X + width(s->title) + width(DASH) + width(s->artist) <= end) put(to, put(to, put(to, TEXT_X, end, s->title, words), end, DASH, soft), end, s->artist, soft);
-  else if (title && (!artist || !now_on.side)) put_short(to, TEXT_X, end, s->title, words);
-  else put_short(to, TEXT_X, end, s->artist, soft);
+  else {
+    int is_title = title && (!artist || !now_on.side);
+    const u16 *is = is_title ? s->title : s->artist;
+    if (player_design == DESIGN_PILL && TEXT_X + width(is) > end) with(MEDIUM, has.row - 1);      /* it is narrower: so a little smaller, before it is cut */
+    put_short(to, TEXT_X, end, is, is_title ? words : soft);
+  }
   ready(now, softly);
 }
 void player_looks(int colour, int style)
@@ -267,13 +361,15 @@ static void nothing(void) { if (shown) { shown = 0; fade.on = 0; changes++; } }
 void player_shows(int bar, int next, int rate) { wants.bar = bar; wants.next = next; wants.rate = rate; }
 void player_info(const char *text) { int i = 0; for (; text && text[i] && i < 63; i++) wants.info[i] = text[i]; for (; i < 64; i++) wants.info[i] = 0; }
 void player_note(const char *text) { wants.note = text; }
+static void other_design(void) { static int was; if (was != player_design) { was = player_design; nothing(); wants.redraw = 1; } }      /* no map is on then */
 void player_song(const song *s, u32 now)
 {
+  other_design();
   enum { SIDE_MS = 5000, ENDS_MS = 10000, OVER_MS = 4000, BRIEF_MS = 10000 };      /* so long before its end what comes next is on show; so much longer than it should be, and what was learned is wrong */
-  if (!letters || !s || (!s->title[0] && !s->artist[0])) {
+  if (!faces[BIG].letters || !s || (!s->title[0] && !s->artist[0])) {
     now_on.any = popping = 0;
     if (call.is.state) return;
-    if (!letters || (!wants.note && wants.rate < 0 && !wants.info[0])) nothing();
+    if (!faces[BIG].letters || (!wants.note && wants.rate < 0 && !wants.info[0])) nothing();
     else if (!shown || wants.redraw || wants.note != wants.note_drawn || wants.rate != wants.rate_drawn || memcmp(wants.info, wants.info_drawn, sizeof wants.info) || now_on.second != ~0u) { now_on.second = ~0u; wants.redraw = 0; draw_other(now, wants.note != wants.note_drawn); }
     return;
   }
@@ -315,7 +411,8 @@ void player_song(const song *s, u32 now)
 void player_call(const call_is *c, u32 now)
 {
   static u32 second;
-  int was = call.is.state, is = c && letters ? c->state : CALL_NONE;
+  other_design();
+  int was = call.is.state, is = c && faces[BIG].letters ? c->state : CALL_NONE;
   if (!is) {
     if (!was) return;
     call.is.state = CALL_NONE; call.seen_begin = 0; popping = 0;
