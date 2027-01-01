@@ -27,20 +27,6 @@ STAY = os.path.join(os.path.dirname(RESIZE), "stay_stories.py")                 
 STORIES += [s + "@3.0" for s in re.findall(r"^def ((?:stays|theirs|camera)\w*)\((?:\w+=[^()]*)?\):", open(STAY).read(), re.M) if s + "@3.0" not in STORIES]
 BOOT = os.path.join(os.path.dirname(RESIZE), "boot_stories.py")                                 # and of "Open with the car"
 STORIES += [s + "@3.0" for at, name in ((BOOT, "starter"), (BOOT, "boot"), (RESIZE, "resize"), (DIM, "dim"), (GAUGE, "gauge"), (CHIP, "chip")) for s in re.findall(r"^def (%s\w*)\(\):" % name, open(at).read(), re.M)]
-def not_stable():
-    """the stories about what the stable version (app.conf) leaves out: High resolution, and "Open with the car" in the app"""
-    is_on = re.search(r"^Stable\s*=\s*1", open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.conf"), encoding="utf-8").read(), re.M)
-    out, bodies = set(), {}
-    for f in (__file__, STAY, BOOT):
-        for part in re.split(r"^(?=def )", open(f, encoding="utf-8").read(), flags=re.M):
-            m = re.match(r"def (\w+)\(", part)
-            if m: bodies[m[1]] = part.split("\n\n\n")[0]
-    for _ in range(4): out |= {n for n, b in bodies.items() if n == "finer" or re.search(r"\b(finer|%s)\(" % "|".join(sorted(out) or ["finer"]), b.split(":", 1)[1])}
-    return {n + "@3.0" for n in out if n not in ("start",)} | {s for s in STORIES if s.startswith(("boot", "high"))} if is_on else set()
-
-
-LEFT_OUT = not_stable()
-STORIES = [s for s in STORIES if s not in LEFT_OUT]
 if len(sys.argv) < 2 or sys.argv[1] not in STORIES:
     with ThreadPoolExecutor(min(len(STORIES), os.cpu_count() or 1)) as pool:       # each story is a program of its own
         done = list(pool.map(lambda s: subprocess.run([sys.executable, __file__, s] + sys.argv[1:], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT), STORIES))

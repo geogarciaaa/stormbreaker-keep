@@ -109,8 +109,9 @@ public:
   void show_report()
   {
     static char t[5200]; static wchar_t w[5200];
-    int n = fmt(t, sizeof t, "Nordlys %s | High %d, middle %d, apart %d | CarPlay size %d, best %d | map: asked %d, told %d, now %d, best %d, ours %d (%d), extra on %d, test %d, solid %d ms (%d), chips %d, state %d | keep %d, again %d\n", APP_VERSION, carplay_high, fine_middle, fine_apart,
+    int n = fmt(t, sizeof t, "Nordlys %s | WITH CARPLAY ON THE SCREEN: best %d, last %d, extra %d, bytes %d (2 is good), %d ms | High %d, middle %d, apart %d | CarPlay size %d, best %d | map: asked %d, told %d, now %d, best %d, ours %d (%d), extra on %d, test %d, solid %d ms (%d), chips %d, state %d | keep %d, again %d\n", APP_VERSION, chips_best, chips_last, chips_made, chips_solid, chips_ms, carplay_high, fine_middle, fine_apart,
       carplay_size, carplay_best, map_rate, map_told, map_now, map_best, map_made, second_own(), dim_quick, second_tested(), dim_solid_ms(), dim_passes(), map_chips, resize_state, map_keeps, carplay_again);
+    if (box_last[0]) n += fmt(t + n, (int)sizeof t - n, "LAST RUN ENDED BADLY: %s\n", box_last);
     n += log_report(t + n, (int)sizeof t - n);
     int i = 0;
     for (; i < n; i++) w[i] = (unsigned char)t[i];
@@ -174,7 +175,7 @@ public:
     else if (what == 12) map_seen(v);
     else if (what == 13) chip_turn(v);
     else if (what == 14) map_zoom(v);
-    else if (what == LOOK_AT + LOOK_LARGE) map_large(v);
+    else if (what == LOOK_AT + LOOK_LARGE) { map_large(v); choices_save(); }
     else if (what == 23) map_choose_rate(v);
     else if (what == 24) resize_fill(v);
     else if (what >= LOOK_AT && what <= LOOK_AT + LOOK_LARGE) { look_choose(what - LOOK_AT, v); choices_save(); }
@@ -190,6 +191,7 @@ public:
     else if (what == 44) second_test();
     else if ((what >= 45 && what <= 50) || (what >= 52 && what <= 54)) { static const int LINE[] = { LOOK_BAR, LOOK_NEXT, LOOK_RATE, LOOK_BREAK, LOOK_LINE, LOOK_BRIEF, 0, LOOK_MIRROR, LOOK_FIRST, LOOK_TRIP }; look_choose(LINE[what - 45], v); choices_save(); }
     else if (what == 51) songs_forget();
+    else if (what >= 56 && what <= 66) { look_choose(LOOK_TRIPS + what - 56, v); choices_save(); }
     else if (what == 55) set("saved", choices_save() ? 1 : -1);
     else if (what >= 37 && what <= 39) { sound_choose(LOOK_TONE + what - 37, v); choices_save(); }
     else if (what == 36) { look_choose(LOOK_PLACE, v); choices_save(); }
@@ -212,7 +214,7 @@ public:
   /* what choices.c has read: the page's keys begin with it */
   void kept_choices()
   {
-    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT }, { "player", LOOK_PLAYER }, { "cardAt", LOOK_PLACE }, { "tone", LOOK_TONE }, { "wide", LOOK_WIDE }, { "even", LOOK_EVEN }, { "calls", LOOK_CALLS }, { "pops", LOOK_POPS }, { "bar", LOOK_BAR }, { "upNext", LOOK_NEXT }, { "gauge", LOOK_RATE }, { "breaks", LOOK_BREAK }, { "lineStyle", LOOK_LINE }, { "brief", LOOK_BRIEF }, { "mirror", LOOK_MIRROR }, { "mapFirst", LOOK_FIRST }, { "trip", LOOK_TRIP } };
+    static const struct { const char *name; int what; } ONES[] = { { "view", LOOK_VIEW }, { "arrival", LOOK_ARRIVAL }, { "compass", LOOK_COMPASS }, { "largeMap", LOOK_LARGE }, { "dock", LOOK_DOCK }, { "night", LOOK_NIGHT }, { "menu", LOOK_MENU }, { "accent", LOOK_ACCENT }, { "player", LOOK_PLAYER }, { "cardAt", LOOK_PLACE }, { "tone", LOOK_TONE }, { "wide", LOOK_WIDE }, { "even", LOOK_EVEN }, { "calls", LOOK_CALLS }, { "pops", LOOK_POPS }, { "bar", LOOK_BAR }, { "upNext", LOOK_NEXT }, { "gauge", LOOK_RATE }, { "breaks", LOOK_BREAK }, { "lineStyle", LOOK_LINE }, { "brief", LOOK_BRIEF }, { "mirror", LOOK_MIRROR }, { "mapFirst", LOOK_FIRST }, { "trip", LOOK_TRIP }, { "trips", LOOK_TRIPS }, { "road", LOOK_ROAD }, { "force", LOOK_FORCE }, { "tires", LOOK_TIRES }, { "warns", LOOK_WARN }, { "fastAt", LOOK_FAST }, { "mix", LOOK_MIX }, { "lineTop", LOOK_TOP }, { "lineDims", LOOK_DIMS }, { "songColor", LOOK_SONGS }, { "hello", LOOK_HELLO } };
     for (unsigned i = 0; i < sizeof ONES / sizeof *ONES; i++) set(ONES[i].name, look_is(ONES[i].what));
   }
 

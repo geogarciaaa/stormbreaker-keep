@@ -8,7 +8,7 @@ static u8 mem[65536]; enum { BASE = 0x300000, GLOBAL = 0, MANAGER = 0x100, STORE
 int carplay_read(u32 at, void *to, u32 n) { if (at < BASE || at + n > BASE + sizeof mem) return 0; memmove(to, mem + at - BASE, n); return 1; }
 u32 carplay_manager(void) { return BASE + GLOBAL; }
 static int player_on = 1, extra[LOOK_CHOICES]; int look_is(int what) { return what >= LOOK_BAR || what == LOOK_ACCENT ? extra[what] : player_on; }
-volatile int map_now; volatile char car_says[64];
+volatile int map_now; volatile char car_lines[SAYS_ALL][64]; static int hour_is = 12; void GetLocalTime(void *t) { ((WORD *)t)[4] = (WORD)hour_is; } volatile int log_private;
 static u8 disk[2][40000]; static u32 disk_n[2]; static int disk_there[2], disk_bad, saves;      /* 0: the file, 1: the new one */
 HANDLE thread_start(const char *name, DWORD (*f)(void *), void *arg, u32 stack, int prio) { f(arg); return (HANDLE)(intptr_t)9; }
 const wchar_t *g_data = L""; wchar_t g_base[260];
@@ -43,6 +43,7 @@ static int path_of(int three, const wchar_t *a, const wchar_t *b, const wchar_t 
 void *ihu_alloc(size_t n) { return calloc(1, n); }
 #include <stdarg.h>
 void log_line(int level, const char *f, ...) { char t[600]; va_list a; va_start(a, f); vsnprintf(t, sizeof t, f, a); va_end(a); told_name += strstr(t, "555") || strstr(t, "Anna") || strstr(t, "Weeknd"); (void)is_logged; }
+const char *second_test_note(u32 now) { (void)now; return 0; }
 #include "../view/song.c"
 static void w32(u32 at, u32 v) { memmove(mem + at, &v, 4); }
 static void text_at(u32 field, u32 room, int how, const char *t)      /* a text of eight bytes at `field`, whose letters are at `room` */

@@ -7,6 +7,7 @@
 #include "unit.h"
 #include "player.h"
 #include "known.h"
+#include "second.h"
 
 enum { STORE = 0, WHICH = 0xC, PLAYS = 0x20, FROM_PHONE = 0x2F, ENTRIES = 44, EACH = 48, ENTRIES_MOST = 5 };      /* FROM_PHONE: a byte, the car's sound is CarPlay's */
 enum { KIND = 4, TITLE = 8, ARTIST = 16, TEXT_AT = 4, IS_MUSIC = 1 };
@@ -210,6 +211,64 @@ static const char *way_note(u32 now, int phone)
   if (is != said) { said = is; until = now + NOTE_MS; fmt(text, sizeof text, "%u h on the way. Time for a break?", is * 2); return look_is(LOOK_BREAK) ? text : 0; }
   return said && (int)(until - now) > 0 && look_is(LOOK_BREAK) ? text : 0;
 }
+/* What the car says, car.c: one line after the other, each for a while. While music plays only for a moment, now and then */
+enum { EACH_LINE_MS = 8000, MIX_EACH_MS = 40000, MIX_MS = 7000, HELLO_AFTER_MS = 4000, HELLO_MS = 8000, HELLO_AGAIN_MS = 3600000, HOUR_LOOK_MS = 30000 };
+static int hour_now(u32 now)
+{
+  static u32 at; static int is = -1;
+  if (is >= 0 && now - at < HOUR_LOOK_MS) return is;
+  WORD t[8] = { 0 };
+  GetLocalTime(t);
+  at = now; is = t[4] < 24 ? t[4] : 12;
+  return is;
+}
+static int is_night(int hour) { return hour >= 19 || hour < 7; }
+static int car_line(int which, char to[64]) { int k = 0; for (; k < 63 && car_lines[which][k]; k++) to[k] = car_lines[which][k]; to[k] = 0; return k; }
+static const char *kept_text(const char *text)         /* player.c knows by the address whether it is another one */
+{
+  static char room[2][64]; static int which;
+  if (!memcmp(room[which], text, sizeof room[0])) return room[which];
+  which = !which;
+  memcpy(room[which], text, sizeof room[0]);
+  return room[which];
+}
+static int next_line(u32 now, char to[64])             /* 0: none that is wanted says anything */
+{
+  static const u8 WANTS[] = { [SAY_RANGE] = LOOK_TRIP, [SAY_TRIP] = LOOK_TRIPS, [SAY_ROAD] = LOOK_ROAD, [SAY_FORCE] = LOOK_FORCE, [SAY_TIRES] = LOOK_TIRES };
+  static int is; static u32 since;
+  int turn = now - since >= EACH_LINE_MS;
+  for (int i = turn ? 1 : 0; i <= (int)sizeof WANTS; i++) {
+    int k = (is + i) % (int)sizeof WANTS;
+    memset(to, 0, 64);
+    if (!look_is(WANTS[k]) || !car_line(k, to)) continue;
+    if (i) { is = k; since = now; }
+    return 1;
+  }
+  to[0] = 0;
+  return 0;
+}
+static const char *car_note(u32 now, int phone, const char *line)      /* what takes the place of the song: a warning; a word at the beginning; and with MIX one of the lines, now and then */
+{
+  static u32 since, hello_at, mix_at; static int on, hello;
+  char t[64] = { 0 };
+  if (!phone) { on = 0; return 0; }
+  if (!on) { on = 1; since = mix_at = now; hello = look_is(LOOK_HELLO) && (!hello_at || now - hello_at >= HELLO_AGAIN_MS); }
+  if ((look_is(LOOK_WARN) || look_is(LOOK_FAST)) && car_line(SAY_WARN, t)) return kept_text(t);
+  if (hello && now - since >= HELLO_AFTER_MS) {
+    hello_at = now | 1;
+    if (now - since < HELLO_AFTER_MS + HELLO_MS) {
+      int h = hour_now(now), k = 0; char range[64];
+      const char *s = h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 18 ? "Good afternoon" : "Good evening";
+      if (car_line(SAY_RANGE, range)) { for (; range[k] && !(range[k] == ' ' && range[k + 1] == ' '); k++) ; range[k] = 0; }
+      fmt(t, sizeof t, "%s%s%s", s, k && range[0] == 'R' ? "    " : "", k && range[0] == 'R' ? range : "");
+      return kept_text(t);
+    }
+    hello = 0;
+  }
+  if (now - mix_at >= MIX_EACH_MS + MIX_MS) mix_at = now;
+  if (look_is(LOOK_MIX) && line[0] && now - mix_at >= MIX_EACH_MS) return kept_text(line);
+  return 0;
+}
 void song_look(u32 now, int phone)                     /* on the thread of carplay.c, which alone reads in DiPO.exe's memory */
 {
   static u32 looked;
@@ -222,13 +281,14 @@ void song_look(u32 now, int phone)                     /* on the thread of carpl
   if (now - looked < LOOK_MS) return;
   looked = now;
   songs_look(now, phone);
-  const char *note = way_note(now, phone);
-  static char says[64];
-  int k = 0; for (; k < 63 && car_says[k]; k++) says[k] = car_says[k];
-  says[k] = 0;
-  player_info(phone && look_is(LOOK_TRIP) && says[0] ? says : 0);
-  if (phone && (note || look_is(LOOK_PLAYER) || look_is(LOOK_RATE) || look_is(LOOK_TRIP))) letters_there();
-  player_looks(look_is(LOOK_ACCENT), look_is(LOOK_LINE)); player_brief(look_is(LOOK_BRIEF));
+  const char *note = way_note(now, phone), *of_test = phone ? second_test_note(now) : 0;
+  static char line[64];
+  if (!next_line(now, line)) memset(line, 0, sizeof line);
+  const char *of_car = car_note(now, phone, line);
+  if (of_test) note = of_test; else if (of_car) note = of_car;
+  player_info(phone && line[0] ? line : 0);
+  if (phone && (note || look_is(LOOK_PLAYER) || look_is(LOOK_RATE) || line[0])) letters_there();
+  player_looks(look_is(LOOK_SONGS) && kept ? (int)(known_key(last.title, last.artist) % 8) : look_is(LOOK_ACCENT), look_is(LOOK_DIMS) && is_night(hour_now(now)) ? LINE_NIGHT : look_is(LOOK_LINE)); player_brief(look_is(LOOK_BRIEF));
   player_shows(look_is(LOOK_BAR), look_is(LOOK_NEXT), phone && look_is(LOOK_RATE) ? map_now : -1); player_note(note);
   static song before; static u32 gone_at, silent_since, stands_since; static int has_before, silent, stands;      /* stands: one stands in for the song that the car has not */
   if (!phone && kept) { before = last; gone_at = now; has_before = 1; }

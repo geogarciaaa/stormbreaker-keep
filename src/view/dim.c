@@ -560,6 +560,13 @@ int dim_live_open(void)                                /* DIM_OFF: it can begin,
 enum { SOLID_BY_HAND, SOLID_WATCHED, SOLID_BY_DISPLAY, WATCH_MS = 5000, TELLS_MS = 500 };
 #define PASSES_NOT L"dim-passes-not-" APP_VERSION
 int forget_refusal;                                     /* tests/third_test.c */
+/* One driver's head unit restarted twice with this on, in Stormbreaker, and nobody knows yet whether it was the reason; and here one froze when the iPhone was disconnected (31 December 2026). So if a run with it ends badly, this
+ * version does without it from then on */
+static void went_down(void)
+{
+  LOGE("[dim] the last run ended badly while the display passed over the fourth bytes: this version does without that from now on");
+  carplay_mark(PASSES_NOT, 1);
+}
 static int refuses_it(void) { static int is = -1; if (is < 0 || forget_refusal) is = carplay_marked(PASSES_NOT); return is; }
 static void make_solid(volatile u32 *va);
 static void by_hand(void)                              /* the picture that is on show has its fourth bytes again, and then the others */
@@ -652,12 +659,13 @@ static void draw_row(int n, u32 r, u64 which, const u8 *y, const u8 *u, const u8
   }
 }
 /* The song's line, see player.h: over each picture before it is shown, whoever has drawn that. And at once into the one on show when it changes, as an iPhone sends nothing while its map stands still */
-static u32 player_was; static u8 has_player[3];        /* which of our pictures have it */
+static u32 player_was; static u8 has_player[3]; static short has_at[3];        /* where; */ /* which of our pictures have it */
 static void add_player(int n, volatile u32 *va)
 {
   const u32 *s = player_strip();
-  has_player[n] = s != 0;
-  if (s && va) for (u32 r = 0; r < PLAYER_H; r++) copy_groups((u32 *)va + (TOP + PLAYER_Y + r) * DIM_W + PLAYER_X, s + r * PLAYER_W, PLAYER_W / GROUP);
+  int y = player_y;
+  has_player[n] = s != 0; has_at[n] = (short)y;
+  if (s && va) for (u32 r = 0; r < PLAYER_H; r++) copy_groups((u32 *)va + (TOP + (u32)y + r) * DIM_W + PLAYER_X, s + r * PLAYER_W, PLAYER_W / GROUP);
 }
 static int rest(u32 *t)                                /* until the display has let go of the picture that was there before ours. 0: the car wants its layer */
 {
@@ -697,7 +705,7 @@ int dim_live_draw(const u8 *y, const u8 *u, const u8 *v, int row, int uv_row, in
   if (!is_new && !live.first && !live.chip_shows && !goes && t - live.last < SAME_MS) return DRAW_SAME;      /* what is on show has all of it */
   u32 turn = live.round[n]++ % ANYWAY;
   if (!rest(&t)) return DRAW_OVER;
-  if (has_player[n]) for (u32 r = PLAYER_Y / 2; r < (PLAYER_Y + PLAYER_H) / 2; r++) live.due[n][r] = EVERY_GROUP;      /* the map is not there under it */
+  if (has_player[n]) for (u32 r = (u32)has_at[n] / 2; r < ((u32)has_at[n] + PLAYER_H) / 2; r++) live.due[n][r] = EVERY_GROUP;      /* the map is not there under it */
   for (u32 r = 0; r < PAIRS; r++) {
     u64 which = r % ANYWAY == turn ? EVERY_GROUP : live.due[n][r];
     if (!which) continue;
@@ -982,7 +990,11 @@ void dim_crash(void)                                   /* the app is about to en
 }
 
 /* ---- for the page, on its thread ---- */
-void dim_start(void) { if ((GetFileAttributesW(path_of(NOTE)) != INVALID_FILE_ATTRIBUTES || carplay_marked(PASSES)) && claim()) begin(0); }
+void dim_start(void)
+{
+  if (box_end_was != BOX_WELL && carplay_marked(PASSES)) went_down();
+  if ((GetFileAttributesW(path_of(NOTE)) != INVALID_FILE_ATTRIBUTES || carplay_marked(PASSES)) && claim()) begin(0);
+}
 void dim_turn(int way)
 {
   if (!way) wanted = 0;

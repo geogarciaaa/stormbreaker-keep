@@ -765,6 +765,7 @@ static void finer(void)
   fresh(); check("which says nothing about the usual one", CARPLAY() == 1 && W.in_w == 960 && graph30_close()); tell_true = 0;
 }
 
+static DWORD comes_back_late(void *unused) { (void)unused; Sleep(INSIDE_MS + 200); W.stuck = 0; return 0; }
 static void own_thread(void)
 {
   int n;
@@ -813,6 +814,10 @@ static void own_thread(void)
   W.stuck = 0; until((volatile int *)&drawers, 0, 2000); graph30_close(); check("it comes back later: the decoder was never closed all the same, so the file still stays", !inside && file_there);
   for (int i = 0; i < KINDS; i++) things[i].refs = 0;
   graph30_tidy(); been_up = left_up = on = 0;
+  state = G30_NONE; blocks = 0; file_there = left_behind = 0; the_mode = 2; fresh(); W.steps = 1; SHOWN(); calls[0] = 0; W.stuck = 1; picture(0); until(&W.in_renderer, 1, 1000);
+  CreateThread(0, 0, comes_back_late, 0, 0, 0); int late_well = graph30_close(); until((volatile int *)&drawers, 0, 2000);
+  check("the iPhone goes while the renderer is slow, and it comes back just after the wait for it: a decoder that still runs is never given back", (strstr(calls, "stop 2;") || !strstr(calls, "drop")) && !W.read_late && (!late_well || ALL_BACK()));
+  for (int i = 0; i < KINDS; i++) things[i].refs = 0;
   state = G30_NONE; blocks = 0; file_there = left_behind = 0; the_mode = 2; fresh(); check("and the next one is as good as new", SHOWN() && graph30_state() == G30_PICTURE && drawers == 1 && graph30_close() && ALL_BACK());
 }
 

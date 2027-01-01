@@ -28,6 +28,9 @@ static const u32 ORDERS[] = { 0xC, 0xF };              /* of the bytes: the rend
 
 static volatile int wanted, refused, trial, looked;    /* trial: a mark is on the disk */
 static volatile u32 trial_since;
+enum { SIZES_MS = 60000 };
+static volatile int opened_for = -1, blamed;           /* the size that the decoder was opened for last; 1: it had refused two videos before this size was asked for */
+static u32 sizes_since;
 static u32 cut[4];
 enum { WRONGS_MOST = 3 };
 static struct { int state, proofs, wrongs, lean, takes, slows; bet_move at; u32 made, slow_at; } own;      /* state: 0 not looked yet, 1 may, -1 not in this version, -2 not in this run; at: how far the last picture was moved */
@@ -54,12 +57,19 @@ static void refuse_for(int good, const char *why)
   if (good) carplay_mark(REFUSED, 1);
   forget_trial();
 }
-static void refuse(const char *why) { refuse_for(1, why); }
+volatile int second_no_size;
+static void refuse(const char *why)                    /* with another size of the letters it may be that size: so that goes first, and says nothing about the usual one */
+{
+  int sized = cut[2] && cut[2] != GAUGE_W;
+  if (sized) { second_no_size = 1; LOGE("[second] with letters of another size; from the next connection on they are of the usual size"); }
+  refuse_for(!sized, why);
+}
 static void look(void)                                 /* once: what earlier starts have left */
 {
   int is_fine = carplay_high == HIGH_ON;
   if (looked && (is_fine == fine || wanted)) return;
   if (looked && is_fine != fine) refused = 0;
+  blamed = looked && graph30_second_never() != 0;
   looked = 1; fine = is_fine;
   if (is_there(REFUSED)) { refused = 1; LOG("[second] this version has found that the unit's chips do not draw the driver display"); }
   else if (is_there(TRIED_AGAIN)) { trial = 1; refuse("two starts have ended while it was new"); }
@@ -81,9 +91,11 @@ void second_begin(const u32 part[4])
   between_anew(); own.at = (bet_move){ 0, 0, 0 };
 }
 void second_end(void) { wanted = 0; graph30_two = 0; }
-void second_opens(void) { if (graph30_two && !begin_trial()) graph30_two = 0; }
+void second_opens(void) { opened_for = -1; sizes_since = 0; if (graph30_two && !begin_trial()) graph30_two = 0; }
+void second_opened(int well) { if (well) opened_for = fine; }      /* not before: while the decoder is being opened it still says what it said of the last size */
 void second_closed(void) { forget_trial(); }
 
+int second_proven(void) { return is.proven; }
 int second_state(void) { return is.state; }
 void second_here(void *event) { tell = event; }
 void second_missed(void) { is.feeding = 0; }
@@ -98,7 +110,12 @@ int second_closed_for_all(void) { return !graph30_second_run(); }
 int second_wants_whole(void) { return !is.feeding && run_now() != 0; }
 unsigned second_give(const u8 *sets, u32 nsets, const u8 *p, u32 n, int is_whole, u32 came)
 {
-  if (wanted && !refused && graph30_second_never()) refuse_for(!is.proven, "the decoder does not take two videos");      /* it has gone well before: then only until the next start */
+  /* While High resolution is turned on or off, CarPlay's picture has the new size already and the map the old one, or the other way round. Until 0.17.0 that counted as a decoder that does not take two videos, for this version for
+   * good, and High resolution or the map was given up. Now it has time until the iPhone has connected again. And what the decoder said of the last size says nothing about this one. As in Stormbreaker 0.3.1 */
+  int never = wanted && !refused && opened_for == fine ? graph30_second_never() : 0;
+  if (never != TWO_SIZES) sizes_since = 0; else if (!sizes_since) { sizes_since = (GetTickCount() - 1) | 1; LOG("[second] CarPlay's picture and the map have not the same size: until the iPhone has connected again"); }
+  if (never == TWO_SIZES && GetTickCount() - sizes_since > SIZES_MS) refuse_for(0, "CarPlay's picture goes on having another size than the map");
+  else if (never && never != TWO_SIZES) refuse_for(!is.proven && !blamed, "the decoder does not take two videos");      /* it has gone well before, or it was about the other size: then only until the next start */
   unsigned run = run_now();
   if (run != is.run) { is.run = run; is.feeding = 0; is.missing = 0; }
   if (!run || (!is.feeding && !is_whole)) return 0;
@@ -120,6 +137,7 @@ unsigned second_give(const u8 *sets, u32 nsets, const u8 *p, u32 n, int is_whole
 enum { AHEAD_MS = 17, SPARE_MS = 4, PROOF_WRONG = 8 };
 enum { PROOFS = 6, PROOF_DOTS = 900, PROOF_NEAR = 12, PROOF_LEAST = 24, PROOF_BESIDE = 4, LOOKS_JUDGED = 40, LOOK_LEAN_MS = 12, LOOK_MOST_MS = 18 };      /* so many of them are compared with what was on the display before, at so many places */
 enum { SOLID_MOST_MS = 9, SLOW_AGAIN_MS = 30000, SLOWS_MOST = 4 };      /* setting the fourth bytes may take so long; the unit was too slow: tried again after so long, and so often. It is slow while CarPlay begins */
+extern volatile int map_rate;
 enum { TEST_MS = 8000, TEST_UP = 12, TEST_ENDS_MS = 500 };      /* so long, so many dots up and down; and then the map goes back to its place */
 static volatile u32 test_wanted; static volatile int test_says;
 static struct { u32 since, shown, own_ones, ms, most, last, long_ones; } test;
@@ -129,21 +147,39 @@ static bet_move test_at(u32 due)                       /* one dot for each refre
   u32 n = (due - test.since) * 3 / 50 % (2 * TEST_UP);
   return (bet_move){ 0, 0, (int)(n < TEST_UP ? n : 2 * TEST_UP - n) * 16 };
 }
-static volatile u32 test_asked;
+static volatile u32 test_asked, test_over;
+/* The chips draw the map only while CarPlay is on the middle screen, and the key for the test is on a page of ours, over it (seen in a car, 31 December 2026: "Show the map first", each time). So the test waits for them: the page
+ * goes back to CarPlay, and what came out is written on the driver display itself */
+enum { TEST_WAITS_MS = 90000, TEST_CALM_MS = 4000, TEST_TELLS_MS = 30000 };      /* so long for the chips; so long they have drawn before; so long the result is there */
 int second_tested(void)                                /* it always ends, also if the map goes meanwhile */
 {
-  if (test_says == TEST_RUNS && GetTickCount() - test_asked > TEST_MS + 4 * TEST_ENDS_MS) { test_wanted = 0; test_says = TEST_FAILED; }
+  if (test_says == TEST_WAITS && GetTickCount() - test_asked > TEST_WAITS_MS) { LOG("[test] the chips did not draw the map within %d s: no test", TEST_WAITS_MS / 1000); test_over = GetTickCount(); test_says = TEST_NO_CHIPS; }
+  if (test_says == TEST_RUNS && GetTickCount() - test_asked > TEST_MS + 4 * TEST_ENDS_MS) { test_wanted = 0; test_over = GetTickCount(); test_says = TEST_FAILED; }
   return test_says;
 }
 void second_test(void)
 {
-  if (second_tested() == TEST_RUNS) return;
-  if (is.state != SECOND_RUNS) { test_says = TEST_NO_CHIPS; LOG("[test] the display's test did not begin: the chips do not draw the map"); return; }
-  test_asked = GetTickCount(); test_says = TEST_RUNS; test_wanted = 1;
+  int says = second_tested();
+  if (says == TEST_RUNS || says == TEST_WAITS) return;
+  if (map_rate < RATE_FULL) { test_over = GetTickCount(); test_says = TEST_NOT_QUICK; return; }
+  test_asked = GetTickCount(); test_says = TEST_WAITS;
+  LOG("[test] the display's test is wanted, and waits until the chips draw the map");
   if (tell) SetEvent(tell);
+}
+const char *second_test_note(u32 now)
+{
+  static char t[64];
+  int says = second_tested();
+  if (says == TEST_WAITS) return "Test 60: getting ready";
+  if (says == TEST_RUNS) return "Test 60: running";
+  if (!says || now - test_over > TEST_TELLS_MS) return 0;
+  if (says > 0) fmt(t, sizeof t, "Test: your display shows %d a second", says);
+  else fmt(t, sizeof t, "%s", says == TEST_NOT_QUICK ? "Test: choose Smoothest first" : "Test: it did not work");
+  return t;
 }
 static void test_ends(int says)
 {
+  test_over = GetTickCount();
   test_says = says;
   if (test.since) LOG("[test] the display's test: %u pictures in %u ms, %u of them came more than 25 ms after the one before, at most %u; the scaler took %u ms each; the fourth bytes: %s, %d ms", test.shown, (u32)TEST_MS, test.long_ones, test.most, test.shown ? test.ms / test.shown : 0, is.solid ? "set by the processor" : "right", dim_solid_ms());
   else LOG("[test] the display's test did not begin: %d (-2 the chips do not draw the map, -3 the map speed is not Smoothest)", says);
@@ -151,6 +187,7 @@ static void test_ends(int says)
 }
 void second_test_tick(void)                            /* gauge.c's thread, often */
 {
+  if (test_says == TEST_WAITS && is.state == SECOND_RUNS && is.seen && GetTickCount() - is.since > TEST_CALM_MS) { test_asked = GetTickCount(); test_wanted = 1; __sync_synchronize(); test_says = TEST_RUNS; }
   if (test_wanted) {
     test_wanted = 0;
     if (is.state != SECOND_RUNS || !is.seen) { test_ends(TEST_NO_CHIPS); return; }
@@ -167,7 +204,8 @@ static int may_make(void)
 {
   if (own.state == -2 && own.slows < SLOWS_MOST && GetTickCount() - own.slow_at > SLOW_AGAIN_MS) { own.state = 1; sum.look = sum.looks = 0; }
   if (!own.state) own.state = 1;                       /* until 0.13.0 one "no" counted for this version for good. But the decoder may have used the picture's place again meanwhile, which says nothing about the scaler */
-  return own.state > 0 && dim_quick && (!is.solid || dim_solid_ms() <= SOLID_MOST_MS);
+  return own.state > 0 && dim_quick && cut[2] == GAUGE_W && cut[3] == GAUGE_H &&      /* with letters of another size the parts would not lie on whole dots. Until 0.18.0 the same picture was shown again there, and counted as one of ours */
+         (!is.solid || dim_solid_ms() <= SOLID_MOST_MS);
 }
 static u32 came_of(unsigned number) { return is.came[number % TIMES].number == number ? is.came[number % TIMES].came : GetTickCount(); }
 static bet_move moved_now(unsigned number)      /* where the map is when the picture is shown, not when it is drawn: so it moves by the same from each to the next */
@@ -181,7 +219,7 @@ static bet_move moved_now(unsigned number)      /* where the map is when the pic
 }
 static int is_same(bet_move a, bet_move b) { return a.tilt == b.tilt && a.x == b.x && a.y16 == b.y16; }
 static int in_still(const bet_part *p, int map, int n, int x, int y) { for (int i = map; i < n; i++) if (x >= p[i].to_x && x < p[i].to_x + p[i].w && y >= p[i].to_y && y < p[i].to_y + p[i].h) return 1; return 0; }
-static int in_player(int x, int y) { return x >= PLAYER_X && x < PLAYER_X + PLAYER_W && y >= PLAYER_Y - PROOF_BESIDE && y < PLAYER_Y + PLAYER_H && player_strip() != 0; }      /* the song's line lies over the map in what was shown before, and is not drawn yet in the new one */
+static int in_player(int x, int y) { return x >= PLAYER_X && x < PLAYER_X + PLAYER_W && y >= player_y - PROOF_BESIDE && y < player_y + PLAYER_H && player_strip() != 0; }      /* the song's line lies over the map in what was shown before, and is not drawn yet in the new one */
 static int differs(u32 a, u32 b) { for (int k = 0; k < 24; k += 8) { int d = (int)(a >> k & 255) - (int)(b >> k & 255); if (d > PROOF_NEAR || d < -PROOF_NEAR) return 1; } return 0; }
 /* The same picture of the iPhone is on the display already, moved as `was` says. So each dot of the new one is there as well, at a place that is known: that the scaler does with a part of a picture, and with a place of its own for
  * it, what we think, is not taken for granted. Only dots count beside which
@@ -375,7 +413,7 @@ int second_draw(u32 *came)
     is.undrawn = 0;
     u32 t = GetTickCount();
     const volatile u32 *dots = may_make() && !test.since ? dim_live_dots(0) : 0;
-    if (dots) { between_cover((bet_box){ PLAYER_X, PLAYER_Y, PLAYER_W, player_strip() ? PLAYER_H : 0 }); between_saw((const volatile unsigned *)dots, d.at, came_of(is.seen)); sum.look += GetTickCount() - t; sum.looks++; }
+    if (dots) { between_cover((bet_box){ PLAYER_X, player_y, PLAYER_W, player_strip() ? PLAYER_H : 0 }); between_saw((const volatile unsigned *)dots, d.at, came_of(is.seen)); sum.look += GetTickCount() - t; sum.looks++; }
     if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_LEAN_MS && !own.lean) { LOG("[second] looking at a picture takes %u ms: from now on at half of it", sum.look / sum.looks); own.lean = 1; between_lean(1); sum.look = sum.looks = 0; }
     if (sum.looks >= LOOKS_JUDGED && sum.look > sum.looks * LOOK_MOST_MS) { LOGE("[second] looking at a picture takes %u ms: too long here, so there are no pictures of our own in this run", sum.look / sum.looks); own.state = -2; own.slow_at = GetTickCount(); own.slows++; }
   }

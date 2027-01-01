@@ -660,11 +660,12 @@ static hr draw(void *sample, int newer)                /* by one thread at a tim
   u32 t = GetTickCount();
   drawn_since = now_not_0();
   int direct = may && d ? direct_draw(renderer(), *(u32 *)d, plane_is_ours) : 0;
-  hr r = direct ? 0 : M(mid.to_mem, 6, void *)(mid.to_mem, sample);
+  void *to = mid.to_mem;                               /* 0: down() has not waited for this any longer, and left all as it was */
+  hr r = direct || !to ? 0 : M(to, 6, void *)(to, sample);
   drawn_since = 0;
   u32 now = GetTickCount();
   t = now - t;
-  if (direct < 0) { if (moved) *(u32 *)d -= (u32)P.from; return 0; }
+  if (direct < 0 || (!direct && !to)) { if (moved) *(u32 *)d -= (u32)P.from; return 0; }
   if (direct) { on_way = 1; direct_no = number_of(sample); } else if (!r) seen(number_of(sample), now);
   hold.n++; hold.sum += t; hold.quick += t <= QUICK_MS; if (t > hold.most) hold.most = t;
   if (!r && !direct && may && d) direct_check(renderer(), *(u32 *)d, readable, plane_is_ours);
@@ -790,7 +791,7 @@ static void two_break(const char *what)                /* any thread; the graph 
 }
 void graph30_second_bad(void) { if (two.on) { two.alone = 1; two_break("the pictures are not decoded as they should be"); } }
 static void two_anew(void) { two.anew = two.in; FENCE(); two.proven = 0; ADD(two.run, 1); }      /* the second video has to begin with a whole picture again. What went in before does not prove anything any more */
-int graph30_second_never(void) { return two.never || two.alone; }
+int graph30_second_never(void) { return two.never == TURNS_SIZES && !two.alone ? TWO_SIZES : two.never || two.alone; }
 /* How soon does the decoder use a picture's place again when no later one needs that picture any more? Its chip decides that, and its program cannot be read here, so it is measured for the log. The driver
  * display's scaler reads the newest picture of the second video for some ms, and that one may be free as soon as the next one has come: with long-term pictures often only the newest one is kept without a gap */
 static void places_seen(u32 at, u32 number, int second)      /* before two.came counts it */
@@ -1263,10 +1264,14 @@ static int down(void)                                  /* the renderer first: it
   if (G.ren) M(G.ren, 4)(G.ren);
   if (draw_thread) { drawn = !WaitForSingleObject(draw_thread, INSIDE_MS); CloseHandle(draw_thread); draw_thread = 0; }
   drop_waiting();
-  if (G.dec && drawn && !lent) M(G.dec, 4)(G.dec);              /* only now: it does not know that drawer() reads its memory, and may give that back. If that goes on, it is left running */
+  int stops = G.dec && drawn && !lent;
+  if (stops) M(G.dec, 4)(G.dec);                       /* only now: it does not know that drawer() reads its memory, and may give that back. If that goes on, it is left running */
   for (int i = 0; inside && i < INSIDE_MS / INSIDE_POLL_MS; i++) Sleep(INSIDE_POLL_MS);
+  int busy = inside || !drawn;                         /* looked at once: who gets out of there only after this has not let the decoder be stopped. Until 0.19.0 that decoder was given back while it still ran, if the map was just being
+                                                        * drawn when the iPhone went. This, and draw()'s look at mid.to_mem, are from Stormbreaker 0.3.1 */
+  if (G.dec && !stops && !busy) M(G.dec, 4)(G.dec);
   drop_waiting();                                      /* laid down when drawer() had ended already */
-  if (inside || !drawn) {                              /* never seen. What it is using is not given back then */
+  if (busy) {                              /* never seen. What it is using is not given back then */
     fail("a picture is still on its way through the filters", 0);
     memset(&G, 0, sizeof G); src.peer = 0; mid.to = 0; mid.to_mem = 0;
     left_behind++;

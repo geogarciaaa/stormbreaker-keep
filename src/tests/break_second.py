@@ -67,7 +67,7 @@ break_resize.BREAKS = [
     # what the reviews of 29 December found
     (R, "gauge_end(); second_end();\n  if (look_is(LOOK_FINGERS))", "gauge_end();\n  if (look_is(LOOK_FINGERS))", "(the car's program has ended: the first look at the new one ends it as well)"),
     (G, "int ran = second_state() == SECOND_RUNS;", "int ran = second_state() == SECOND_RUNS && !graph30_second_never();", "given up while the chips draw: the processor goes on in the middle of the stream"),
-    (S, "if (wanted && !refused && graph30_second_never())", "if (0)", "the decoder does not take two, and the iPhone is asked for the large map again and again"),
+    (S, "int never = wanted && !refused && opened_for == fine ? graph30_second_never() : 0;", "int never = 0;", "the decoder does not take two, and the iPhone is asked for the large map again and again"),
     (S, "refuse_for(!is.proven,", "refuse_for(1,", "it went well before, and one bad run ends it for good"),
     (S, "is.right++; is.wrong = 0;", "is.right++;", "one wrong picture now and then adds up"),
     (S, "return is.state == SECOND_RUNS && is.undrawn >= UNDRAWN_MOST;", "return 0;", "nothing comes out any more, and the last map stays"),

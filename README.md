@@ -4,11 +4,11 @@ Full-screen CarPlay **and your iPhone's map between the gauges**, on a Volvo wit
 
 | Head unit | Version | Seen in a car |
 |---|---|---|
-| **IHU 3.0** | Nordlys 0.17.2 | Yes, in a 2017 XC90 with earlier versions. This build: not yet |
+| **IHU 3.0** | Nordlys 0.20.0 | Yes, in a 2017 XC90 with earlier versions. This build: not yet |
 | **IHU 3.2** | Nordlys 0.4.0 | Its core, [Sensus CarPlay Core](https://github.com/nis057489/Sensus-CarPlay-Core), yes. This app: not yet |
 | **IHU 3.1** | Nordlys 0.4.0 | Not yet. If your car is not a known one, it changes nothing and shows a number |
 
-"Stable" says what is in it: only what has worked in a car, and corrections. It is no promise that nothing goes wrong. What is new and not yet seen in a car is in the beta, `mortymortmort/Nordlys@beta` (IHU 3.0). The rest of this page is about the IHU 3.0; for the others see the [branch ihu32](../../tree/ihu32).
+Since 0.20.0 the IHU 3.0 version has **every feature of the beta** and its newest pages. What no car has confirmed yet is **off until you turn it on**, and it is marked below. Only the two newest ways to draw are left out: the faster map way ("Faster DIM" in Stormbreaker), and Smoother CarPlay at the same time as the smoother driver map. They are in the beta, `mortymortmort/Nordlys@beta`. "Stable" is no promise that nothing goes wrong. The rest of this page is about the IHU 3.0; for the others see the [branch ihu32](../../tree/ihu32).
 
 Nordlys (Norwegian for *northern lights*, called Storm Keep before 0.2.0) is a changed version of [mazzarin's Stormbreaker](https://github.com/mazzarin/sensus-apps) 0.1.10. It has its own app number, so **it installs next to the original** and does not replace it.
 
@@ -53,6 +53,17 @@ Only one of these apps can run at a time: Nordlys, Stormbreaker, Mjolnir or Nemo
 **Map speed** and **Large text** count from the next time that you turn the driver map on *and* connect the iPhone again. **Smoother CarPlay** counts from the next time that you open CarPlay.
 
 ## What was changed
+
+**0.20.0** (on the branch `stable`. No car has run it)
+- **Every feature is here now.** New since 0.17.2, all in Settings:
+  - **CarPlay:** High resolution, and Driver map first
+  - **Map:** Smoothest (up to 60; the iPhone sends about 30, Nordlys makes the others), and directions and text in five sizes
+  - **Sound:** tone, width and even volume for CarPlay's music
+  - **Look, Driver display:** a song line with progress bar and "Up next", above or below the map, who is calling, a mirror of CarPlay, a map speed gauge, this trip, compass, height and slope, G-force, tires, warnings for doors, tires and fuel, and a speed alert at your own speed
+  - **Car:** Open with the car, and Wireless check
+- **For a head unit that froze after the iPhone was disconnected** (one car, 31 December 2026, with a beta; the cause is not proven): a mistake in closing is gone. The video decoder could be given back while it was still running, if the driver map was just being drawn when the iPhone went. 0.17.2 had that mistake, too. The two newest ways to draw, which are also possible causes, are not in this version.
+- High resolution together with the driver map has the corrections of 0.18.0. No car has confirmed them.
+- **Show report** says how the last run ended, if it ended badly.
 
 **0.17.2** (on the branch `stable` only, no car has run it)
 - **Wireless adapters and the driver map**: the car now says of what type its second screen is. Without that, an Ottocast U2-Air on an IHU 3.0 did not get past its own page while a map was offered. With it CarPlay and the map came, in a 2018 S90 with another app (BlazingUFO, proposal 12 for CarPlay Core).

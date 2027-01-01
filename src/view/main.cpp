@@ -67,6 +67,7 @@ extern "C" int ihu_main(void)
   dim_end();
   chip_end();
   door_end();
+  car_end();
   carplay_end();
   video_end();
   carplay_closed();

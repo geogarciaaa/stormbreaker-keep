@@ -4,6 +4,7 @@
  * a jump within a song is not noticed. How long a song is, and what comes after it, is learned by listening: known.c. */
 #include "player.h"
 #include "known.h"
+volatile int player_y = PLAYER_Y;
 
 typedef struct { u16 code; u8 w; signed char left; u8 on, no, no2, no3; u32 at; } letter;
 typedef char letter_is_12[sizeof(letter) == 12 ? 1 : -1];
@@ -205,9 +206,11 @@ static void draw_other(u32 now, int softly)            /* no song, or something 
 {
   enum { EDGE_X = 16 };
   int end = PLAYER_W - EDGE_X;
-  look = calm_look;
+  static const looks_of STANDS_OUT = { DARK, 0xFFFFB02E, DARK, DARK, 0xFFB87A10 };
+  int warns = wants.note && wants.note[0] == '!';
+  look = warns ? STANDS_OUT : calm_look;
   for (int i = 0; i < PLAYER_W * PLAYER_H; i++) sheet[i] = i < 2 * PLAYER_W ? look.edge : look.ground;
-  if (wants.note) put_words(sheet, EDGE_X, end, wants.note, look.words);
+  if (wants.note) put_words(sheet, EDGE_X, end, wants.note + warns, look.words);
   else { if (wants.rate >= 0) end = put_rate(sheet, end, wants.rate, look.soft); put_words(sheet, EDGE_X, end, wants.info[0] ? wants.info : "Driver map speed", wants.info[0] ? look.words : look.soft); }
   wants.note_drawn = wants.note; wants.rate_drawn = wants.rate; memcpy(wants.info_drawn, wants.info, sizeof wants.info);
   ready(now, softly);
@@ -254,8 +257,9 @@ void player_looks(int colour, int style)
   was = is;
   u32 c = COLOURS[n];
   looks_of dark = { c, GROUND, WORDS, SOFT, 0xFF33436B }, full = { DARK, c, DARK, DARK, mix_dots(c, DARK, 72) }, light = { DEEP[n], 0xFFF2F5FA, DARK, 0xFF47556F, 0xFFC6D0E2 };
-  calm_look = style == LINE_LIGHT ? light : style == LINE_FULL ? full : dark;
-  pop_look = style == LINE_FULL ? dark : full;
+  looks_of night = { mix_dots(c, DARK, 128), 0xFF080B12, 0xFF9AA3BC, 0xFF5E6884, 0xFF1C2438 };
+  calm_look = style == LINE_NIGHT ? night : style == LINE_LIGHT ? light : style == LINE_FULL ? full : dark;
+  pop_look = style == LINE_NIGHT ? dark : style == LINE_FULL ? dark : full;
   wants.redraw = 1;
 }
 void player_brief(int on) { wants.brief = on; }
