@@ -21,7 +21,13 @@ static u32 sum_of(u32 sum, const u32 *w, u32 n) { for (u32 i = 0; i < n; i++) su
 static u32 code_at(void) { return (u32)insound_begin & ~1u; }
 static u32 code_bytes(void) { return ((u32)insound_end & ~1u) - code_at(); }
 static u32 build_is(void) { return sum_of((u32)SUM_IS ^ sizeof(insound), (const u32 *)code_at(), code_bytes() / 4); }
-static int chosen(void) { return look_is(LOOK_TONE) | look_is(LOOK_WIDE) << 4 | look_is(LOOK_EVEN) << 8; }
+enum { TONE_MINE = TONES - 1, EQ_AT = 9 };
+static int chosen(void)
+{
+  int is = look_is(LOOK_TONE) | look_is(LOOK_WIDE) << 4 | look_is(LOOK_EVEN) << 8;
+  if (look_is(LOOK_TONE) == TONE_MINE) for (int b = 0; b < EQ_BANDS; b++) is |= look_is(LOOK_EQ + b) << (EQ_AT + 4 * b);      /* the owner's own bands count only then */
+  return is;
+}
 static int is_known(const resize_car *c)               /* 1, 0, -1: it cannot be read */
 {
   u32 sum = (u32)SUM_IS, w[64];
@@ -44,10 +50,15 @@ static void tell(const resize_car *c, int what, u32 rate)      /* into the set t
 {
   static sound_set s;
   u32 now[2] = { 0 }, wanted = 0;
-  int r = rate == (u32)SOUND_RATE[1], tone = what & 15, wide = what >> 4 & 15, even = what >> 8;
+  int r = rate == (u32)SOUND_RATE[1], tone = what & 15, wide = what >> 4 & 15, even = what >> 8 & 1;
   if (!c->peek(AT(there, now), now, 4) || !c->peek(AT(there, wanted), &wanted, 4) || now[0] != wanted) return;      /* the last change is not through yet */
   memset(&s, 0, sizeof s);
   s.on = what != 0; s.bands = TONE_BANDS[tone]; s.rate = SOUND_RATE[r]; s.before = BEFORE[tone]; memcpy(s.filter, FILTERS[r][tone], sizeof s.filter);
+  if (tone == TONE_MINE) {
+    int most = 0;
+    for (int b = 0; b < EQ_BANDS; b++) { int step = what >> (EQ_AT + 4 * b) & 15; if (step >= EQ_STEPS) step = 0; memcpy(s.filter[b], EQ[r][b][step], sizeof s.filter[b]); if (step <= EQ_MOST && step > most) most = step; }
+    s.bands = EQ_BANDS; s.before = EQ_BEFORE[most];    /* as for the others: half of it is taken away before, the limiter has the rest */
+  }
   s.wide = WIDTH[wide].wide; s.room = WIDTH[wide].room; s.room_by = (s32)(WIDTH[wide].ms10 * (SOUND_RATE[r] / 100) / 100); s.low = LOW[r]; s.high = HIGH[r];
   s.even = even; s.even_from = EVEN_FROM; s.even_up = EVEN_UP;
   wanted++;
