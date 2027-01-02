@@ -79,6 +79,7 @@ Item {
     property int eq2: 0
     property int eq3: 0
     property int eq4: 0
+    property int loud: 0                         // 0 as loud as the original, 1 and 2 louder
     property bool tuning: false                  // the page with them is open
     property var sounds: [{ tone: 0, name: "Flat", wide: 0, even: 0, says: "As your iPhone sends it" }, { tone: 5, name: "Studio", wide: 0, even: 0, says: "Clean and balanced, with less boom from the doors" },
         { tone: 8, name: "Signature", wide: 1, even: 0, says: "Deep bass, clear highs and a wider sound" }, { tone: 6, name: "Stage", wide: 1, even: 0, says: "Singers up front, the band wide around them" },
@@ -752,7 +753,7 @@ Item {
                 Column {                          // the sound of CarPlay's music
                     objectName: "tabPage4"
                     visible: plane.tab === 4
-                    x: 36; y: 190; width: parent.width - 72
+                    x: 36; y: 184; width: parent.width - 72
                     Words { objectName: "toneTitle"; text: "Sound profile"; color: plane.c.text; font.pixelSize: 28 }
                     Item { width: 1; height: 10 }
                     Grid {
@@ -774,25 +775,34 @@ Item {
                     }
                     Item { width: 1; height: 10 }
                     Words { objectName: "toneSays"; color: plane.c.text2; font.pixelSize: 20; text: { var is = ""; for (var i = 0; i < plane.sounds.length; i++) if (plane.sounds[i].tone === plane.tone) is = plane.sounds[i].says; return is } }
-                    Item { width: 1; height: 16 }
+                    Item { width: 1; height: 14 }
+                    Words { objectName: "loudTitle"; text: "Loudness"; color: plane.c.text; font.pixelSize: 28 }
+                    Item { width: 1; height: 8 }
+                    Choice {
+                        objectName: "louds"
+                        width: parent.width; height: 60; size: 24
+                        words: ["Normal", "Loud", "Louder"]; names: ["loud0", "loud1", "loud2"]; at: plane.loud
+                        onChosen: { plane.loud = which; plane.command(73, which) }
+                    }
+                    Item { width: 1; height: 14 }
                     Words { objectName: "wideTitle"; text: "Width"; color: plane.c.text; font.pixelSize: 28 }
-                    Item { width: 1; height: 10 }
+                    Item { width: 1; height: 8 }
                     Choice {
                         objectName: "wides"
-                        width: parent.width; height: 64; size: 24
+                        width: parent.width; height: 60; size: 24
                         words: ["Off", "Wide", "Extra wide"]; names: ["wide0", "wide1", "wide2"]; at: plane.wide
                         onChosen: { plane.wide = which; plane.command(38, which) }
                     }
-                    Item { width: 1; height: 22 }
+                    Item { width: 1; height: 8 }
                     Option {
                         objectName: "even"
-                        width: parent.width; height: 80; title: "Even volume"; sub: "Brings loud and quiet parts closer"; on: plane.even === 1; lastOne: true
+                        width: parent.width; height: 72; title: "Even volume"; sub: "Brings loud and quiet parts closer"; on: plane.even === 1; lastOne: true
                         onTapped: { plane.even = plane.even ? 0 : 1; plane.command(39, plane.even) }
                     }
-                    Item { width: 1; height: 14 }
+                    Item { width: 1; height: 8 }
                     Words {
                         objectName: "soundSays"
-                        width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 24; color: plane.sound === 2 ? plane.c.text : plane.c.text2
+                        width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 22; color: plane.sound === 2 ? plane.c.text : plane.c.text2
                         text: plane.sound === -2 ? "This does not work with your head unit's software." : plane.sound === -1 ? "It did not go well, so it is off. Choose something to try again."
                             : plane.sound === 1 ? "Ready. Pause your music, and play it again after 10 seconds." : plane.sound === 2 ? "On. It changes CarPlay's music only, not calls, Siri or directions."
                             : plane.sound === 3 ? "It waits for music. What plays now is left as it is." : "Off. CarPlay's music plays exactly as your iPhone sends it."
